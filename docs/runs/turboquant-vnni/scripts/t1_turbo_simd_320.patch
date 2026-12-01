@@ -1,0 +1,79 @@
+diff --git a/lib/quantization/benches/turbo_simd.rs b/lib/quantization/benches/turbo_simd.rs
+index b64dfdd..0f6632a 100644
+--- a/lib/quantization/benches/turbo_simd.rs
++++ b/lib/quantization/benches/turbo_simd.rs
+@@ -4,8 +4,9 @@ use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_m
+ use quantization::encoded_vectors_binary::BitsStoreType;
+ use quantization::turboquant::simd::{
+     Query1bitSimd, Query1bitWideSimd, QuerySimd, score_1bit_internal, score_1bit_internal_scalar,
+-    score_2bit_internal, score_2bit_internal_scalar, score_4bit_internal,
+-    score_4bit_internal_scalar,
++    score_2bit_internal, score_2bit_internal_scalar, score_2bit_internal_weighted,
++    score_2bit_internal_weighted_scalar, score_4bit_internal, score_4bit_internal_scalar,
++    score_4bit_internal_weighted, score_4bit_internal_weighted_scalar,
+ };
+ #[cfg(target_arch = "x86_64")]
+ use quantization::turboquant::simd::{
+@@ -27,9 +28,9 @@ use rand::{RngExt, SeedableRng};
+ /// that hits the worst-case tail for that pipeline:
+ ///   • odd chunk count → SDOT / AVX2 / AVX-512 leftover branch fires.
+ ///   • `dim % chunk_dim` at its maximum → scalar tail helper does the most work.
+-const DIMS_4BIT: &[usize] = &[128, 1534, 1536]; // 1534 = 95 chunks (odd) + 14-dim tail
+-const DIMS_2BIT: &[usize] = &[128, 1532, 1536]; // 1532 = 95 chunks (odd) + 12-dim tail
+-const DIMS_1BIT: &[usize] = &[128, 1528, 1536]; // 1528 = 11 blocks (odd) + 120-dim tail
++const DIMS_4BIT: &[usize] = &[128, 320, 1534, 1536]; // 1534 = 95 chunks (odd) + 14-dim tail
++const DIMS_2BIT: &[usize] = &[128, 320, 1532, 1536]; // 1532 = 95 chunks (odd) + 12-dim tail
++const DIMS_1BIT: &[usize] = &[128, 320, 1528, 1536]; // 1528 = 11 blocks (odd) + 120-dim tail
+ 
+ /// Pool size ≫ L2. Indices are shuffled so the hardware prefetcher can't stream
+ /// vectors into cache — each iteration pays a real DRAM fetch.  Override with
+@@ -732,6 +733,42 @@ fn bench_score_2bit_cold(c: &mut Criterion) {
+     group.finish();
+ }
+ 
++/// T1 scratch addition (not upstream): cold vector-vs-vector score with the
++/// TQ+ `D'^2` weights, the kernel that the HNSW neighbour selection calls
++/// (`score_symmetric_ec`). `dispatch` is the runtime choice: on x86 both the
++/// `Avx512Vnni` and `Avx2` backends run the AVX2 weighted kernel. The weight
++/// values do not change the time; they span the real range `0..i16::MAX-1`.
++fn bench_score_weighted_cold(c: &mut Criterion) {
++    type Kernel = fn(&[u8], &[u8], &[i16]) -> i64;
++    let cases: [(&str, &[usize], usize, Kernel, Kernel); 2] = [
++        ("query4bit_score_weighted_cold", DIMS_4BIT, 2,
++         score_4bit_internal_weighted_scalar, score_4bit_internal_weighted),
++        ("query2bit_score_weighted_cold", DIMS_2BIT, 4,
++         score_2bit_internal_weighted_scalar, score_2bit_internal_weighted),
++    ];
++    for (name, default_dims, planes, scalar, dispatch) in cases {
++        let mut group = c.benchmark_group(name);
++        for dim in dims(default_dims) {
++            let pool = VectorPool::with_packed_bytes(dim / planes, 7);
++            let mut rng = SmallRng::seed_from_u64(11);
++            let weights: Vec<i16> = (0..dim).map(|_| rng.random_range(0..=i16::MAX - 1)).collect();
++            group.throughput(Throughput::Elements(dim as u64));
++            for (id, kernel) in [("scalar", scalar), ("dispatch", dispatch)] {
++                group.bench_with_input(BenchmarkId::new(id, dim), &dim, |b, _| {
++                    let mut cursor = 0usize;
++                    b.iter(|| {
++                        let va = pool.vector(cursor);
++                        let vb = pool.vector(cursor + 1);
++                        cursor = cursor.wrapping_add(2);
++                        kernel(black_box(va), black_box(vb), black_box(&weights))
++                    });
++                });
++            }
++        }
++        group.finish();
++    }
++}
++
+ criterion_group!(
+     benches,
+     bench_dotprod_cold,
+@@ -740,5 +777,6 @@ criterion_group!(
+     bench_score_2bit_cold,
+     bench_score_1bit_cold,
+     bench_query1bit_vs_bq_hot,
++    bench_score_weighted_cold,
+ );
+ criterion_main!(benches);

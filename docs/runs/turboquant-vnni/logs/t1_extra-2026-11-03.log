@@ -1,0 +1,168 @@
+## weighted symmetric kernels, cold (64 MB pool)
+Gnuplot not found, using plotters backend
+Benchmarking query4bit_score_weighted_cold/scalar/320
+Benchmarking query4bit_score_weighted_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_weighted_cold/scalar/320: Collecting 100 samples in estimated 5.0003 s (7.6M iterations)
+Benchmarking query4bit_score_weighted_cold/scalar/320: Analyzing
+query4bit_score_weighted_cold/scalar/320
+                        time:   [619.85 ns 623.55 ns 626.64 ns]
+                        thrpt:  [510.66 Melem/s 513.19 Melem/s 516.25 Melem/s]
+Benchmarking query4bit_score_weighted_cold/dispatch/320
+Benchmarking query4bit_score_weighted_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_weighted_cold/dispatch/320: Collecting 100 samples in estimated 5.0005 s (23M iterations)
+Benchmarking query4bit_score_weighted_cold/dispatch/320: Analyzing
+query4bit_score_weighted_cold/dispatch/320
+                        time:   [214.90 ns 216.09 ns 217.06 ns]
+                        thrpt:  [1.4742 Gelem/s 1.4809 Gelem/s 1.4891 Gelem/s]
+Found 5 outliers among 100 measurements (5.00%)
+  5 (5.00%) low mild
+
+Benchmarking query2bit_score_weighted_cold/scalar/320
+Benchmarking query2bit_score_weighted_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_weighted_cold/scalar/320: Collecting 100 samples in estimated 5.0015 s (7.4M iterations)
+Benchmarking query2bit_score_weighted_cold/scalar/320: Analyzing
+query2bit_score_weighted_cold/scalar/320
+                        time:   [618.64 ns 622.63 ns 626.78 ns]
+                        thrpt:  [510.55 Melem/s 513.95 Melem/s 517.27 Melem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  2 (2.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query2bit_score_weighted_cold/dispatch/320
+Benchmarking query2bit_score_weighted_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_weighted_cold/dispatch/320: Collecting 100 samples in estimated 5.0008 s (25M iterations)
+Benchmarking query2bit_score_weighted_cold/dispatch/320: Analyzing
+query2bit_score_weighted_cold/dispatch/320
+                        time:   [196.51 ns 197.81 ns 198.83 ns]
+                        thrpt:  [1.6094 Gelem/s 1.6177 Gelem/s 1.6284 Gelem/s]
+
+41.489300 sec
+CPU	Busy%	Bzy_MHz
+-	99.96	2799
+2	99.96	2799
+## weighted symmetric kernels, hot (16 KB pool)
+Gnuplot not found, using plotters backend
+Benchmarking query4bit_score_weighted_cold/scalar/320
+Benchmarking query4bit_score_weighted_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_weighted_cold/scalar/320: Collecting 100 samples in estimated 5.0002 s (9.2M iterations)
+Benchmarking query4bit_score_weighted_cold/scalar/320: Analyzing
+query4bit_score_weighted_cold/scalar/320
+                        time:   [539.98 ns 540.27 ns 540.73 ns]
+                        thrpt:  [591.79 Melem/s 592.30 Melem/s 592.61 Melem/s]
+Found 11 outliers among 100 measurements (11.00%)
+  4 (4.00%) low mild
+  4 (4.00%) high mild
+  3 (3.00%) high severe
+Benchmarking query4bit_score_weighted_cold/dispatch/320
+Benchmarking query4bit_score_weighted_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_weighted_cold/dispatch/320: Collecting 100 samples in estimated 5.0001 s (59M iterations)
+Benchmarking query4bit_score_weighted_cold/dispatch/320: Analyzing
+query4bit_score_weighted_cold/dispatch/320
+                        time:   [84.311 ns 84.360 ns 84.405 ns]
+                        thrpt:  [3.7913 Gelem/s 3.7933 Gelem/s 3.7955 Gelem/s]
+Found 2 outliers among 100 measurements (2.00%)
+  1 (1.00%) low mild
+  1 (1.00%) high mild
+
+Benchmarking query2bit_score_weighted_cold/scalar/320
+Benchmarking query2bit_score_weighted_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_weighted_cold/scalar/320: Collecting 100 samples in estimated 5.0002 s (8.8M iterations)
+Benchmarking query2bit_score_weighted_cold/scalar/320: Analyzing
+query2bit_score_weighted_cold/scalar/320
+                        time:   [566.75 ns 566.89 ns 567.06 ns]
+                        thrpt:  [564.31 Melem/s 564.48 Melem/s 564.63 Melem/s]
+Found 5 outliers among 100 measurements (5.00%)
+  2 (2.00%) high mild
+  3 (3.00%) high severe
+Benchmarking query2bit_score_weighted_cold/dispatch/320
+Benchmarking query2bit_score_weighted_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_weighted_cold/dispatch/320: Collecting 100 samples in estimated 5.0002 s (45M iterations)
+Benchmarking query2bit_score_weighted_cold/dispatch/320: Analyzing
+query2bit_score_weighted_cold/dispatch/320
+                        time:   [110.21 ns 110.36 ns 110.47 ns]
+                        thrpt:  [2.8967 Gelem/s 2.8996 Gelem/s 2.9036 Gelem/s]
+Found 7 outliers among 100 measurements (7.00%)
+  2 (2.00%) low severe
+  2 (2.00%) low mild
+  3 (3.00%) high mild
+
+33.941965 sec
+CPU	Busy%	Bzy_MHz
+-	99.95	2799
+2	99.95	2799
+## clock of one core: 4-bit VNNI kernel, hot
+Gnuplot not found, using plotters backend
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0001 s (199M iterations)
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Analyzing
+query4bit_dotprod_cold/avx512_vnni/320
+                        time:   [25.270 ns 25.392 ns 25.514 ns]
+                        thrpt:  [12.542 Gelem/s 12.602 Gelem/s 12.663 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  3 (3.00%) low mild
+  1 (1.00%) high mild
+
+9.136321 sec
+CPU	Busy%	Bzy_MHz
+-	99.82	2427
+2	99.82	2427
+## clock of one core: 4-bit AVX2 kernel, hot
+Gnuplot not found, using plotters backend
+Benchmarking query4bit_dotprod_cold/avx2/320
+Benchmarking query4bit_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0001 s (149M iterations)
+Benchmarking query4bit_dotprod_cold/avx2/320: Analyzing
+query4bit_dotprod_cold/avx2/320
+                        time:   [32.897 ns 33.153 ns 33.349 ns]
+                        thrpt:  [9.5954 Gelem/s 9.6522 Gelem/s 9.7275 Gelem/s]
+Found 18 outliers among 100 measurements (18.00%)
+  3 (3.00%) low severe
+  13 (13.00%) high mild
+  2 (2.00%) high severe
+
+7.909886 sec
+CPU	Busy%	Bzy_MHz
+-	99.82	2792
+2	99.82	2792
+## clock of one core: scalar integer loop (no vector code), 5 s
+5.019925 sec
+CPU	Busy%	Bzy_MHz
+-	99.68	2794
+2	99.68	2794
+## inline-asm VPDPBUSD test
+
+/home/<user>/tq-t1/vpdpbusd_asm:     file format elf64-x86-64
+
+
+Disassembly of section .init:
+
+0000000000001000 <_init>:
+    1000:	sub    $0x8,%rsp
+    1004:	mov    0x2fc5(%rip),%rax        # 3fd0 <__gmon_start__@Base>
+    100b:	test   %rax,%rax
+    100e:	je     1012 <_init+0x12>
+    1010:	call   *%rax
+    1012:	add    $0x8,%rsp
+    1016:	ret
+
+Disassembly of section .plt:
+
+0000000000001020 <clock_gettime@plt-0x10>:
+    1020:	push   0x2fca(%rip)        # 3ff0 <_GLOBAL_OFFSET_TABLE_+0x8>
+    1026:	jmp    *0x2fcc(%rip)        # 3ff8 <_GLOBAL_OFFSET_TABLE_+0x10>
+fma512_acc16                  3.953 G instr/s
+fma512_acc16                  3.994 G instr/s
+vpdpbusd512_acc16             3.988 G instr/s
+vpdpbusd512_acc8              2.906 G instr/s
+fma512_acc16                  3.995 G instr/s
+3.779753 sec
+CPU	Busy%	Bzy_MHz
+-	99.65	1995
+2	99.65	1995
+## inline-asm test, 48 copies (CPUs 0-47)
+3.796670 sec
+Busy%	Bzy_MHz	PkgWatt
+49.80	1994	198.95
+fma512_acc16: sum 191.7 G instr/s over 48 processes
+vpdpbusd512_acc8: sum 139.5 G instr/s over 48 processes
+vpdpbusd512_acc16: sum 191.7 G instr/s over 48 processes

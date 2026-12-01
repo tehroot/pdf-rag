@@ -1,0 +1,1097 @@
+## host state at start
+2026-11-03T03:43:14-05:00
+ 03:43:14 up 15 days,  1:26,  2 users,  load average: 0.97, 1.16, 0.54
+pdf-rag-http Up 2 weeks (unhealthy)
+pdf-rag-colpali Up 2 weeks (healthy)
+pdf-rag-llama Up 2 weeks (healthy)
+pdf-rag-qdrant Up 2 weeks (healthy)
+## part 1a: 1 core, cold (64 MB pool)
+Gnuplot not found, using plotters backend
+Benchmarking query4bit_dotprod_cold/scalar/320
+Benchmarking query4bit_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0023 s (11M iterations)
+Benchmarking query4bit_dotprod_cold/scalar/320: Analyzing
+query4bit_dotprod_cold/scalar/320
+                        time:   [401.94 ns 403.77 ns 405.32 ns]
+                        thrpt:  [789.50 Melem/s 792.53 Melem/s 796.13 Melem/s]
+Found 2 outliers among 100 measurements (2.00%)
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query4bit_dotprod_cold/dotprod/320
+Benchmarking query4bit_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0002 s (54M iterations)
+Benchmarking query4bit_dotprod_cold/dotprod/320: Analyzing
+query4bit_dotprod_cold/dotprod/320
+                        time:   [89.260 ns 89.896 ns 90.459 ns]
+                        thrpt:  [3.5375 Gelem/s 3.5597 Gelem/s 3.5850 Gelem/s]
+Found 11 outliers among 100 measurements (11.00%)
+  11 (11.00%) low mild
+Benchmarking query4bit_dotprod_cold/sse/320
+Benchmarking query4bit_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0007 s (36M iterations)
+Benchmarking query4bit_dotprod_cold/sse/320: Analyzing
+query4bit_dotprod_cold/sse/320
+                        time:   [129.63 ns 130.46 ns 131.13 ns]
+                        thrpt:  [2.4403 Gelem/s 2.4528 Gelem/s 2.4686 Gelem/s]
+Benchmarking query4bit_dotprod_cold/avx2/320
+Benchmarking query4bit_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0006 s (37M iterations)
+Benchmarking query4bit_dotprod_cold/avx2/320: Analyzing
+query4bit_dotprod_cold/avx2/320
+                        time:   [124.09 ns 125.35 ns 126.33 ns]
+                        thrpt:  [2.5331 Gelem/s 2.5529 Gelem/s 2.5787 Gelem/s]
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0001 s (59M iterations)
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Analyzing
+query4bit_dotprod_cold/avx512_vnni/320
+                        time:   [83.069 ns 83.417 ns 83.685 ns]
+                        thrpt:  [3.8239 Gelem/s 3.8362 Gelem/s 3.8522 Gelem/s]
+Found 14 outliers among 100 measurements (14.00%)
+  14 (14.00%) low mild
+
+Benchmarking query2bit_dotprod_cold/scalar/320
+Benchmarking query2bit_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0011 s (12M iterations)
+Benchmarking query2bit_dotprod_cold/scalar/320: Analyzing
+query2bit_dotprod_cold/scalar/320
+                        time:   [385.63 ns 386.38 ns 387.06 ns]
+                        thrpt:  [826.75 Melem/s 828.20 Melem/s 829.82 Melem/s]
+Found 8 outliers among 100 measurements (8.00%)
+  3 (3.00%) high mild
+  5 (5.00%) high severe
+Benchmarking query2bit_dotprod_cold/dotprod/320
+Benchmarking query2bit_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0004 s (45M iterations)
+Benchmarking query2bit_dotprod_cold/dotprod/320: Analyzing
+query2bit_dotprod_cold/dotprod/320
+                        time:   [99.628 ns 102.46 ns 104.71 ns]
+                        thrpt:  [3.0561 Gelem/s 3.1230 Gelem/s 3.2119 Gelem/s]
+Benchmarking query2bit_dotprod_cold/sse/320
+Benchmarking query2bit_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0002 s (35M iterations)
+Benchmarking query2bit_dotprod_cold/sse/320: Analyzing
+query2bit_dotprod_cold/sse/320
+                        time:   [122.73 ns 126.21 ns 129.05 ns]
+                        thrpt:  [2.4797 Gelem/s 2.5355 Gelem/s 2.6073 Gelem/s]
+Benchmarking query2bit_dotprod_cold/avx2/320
+Benchmarking query2bit_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0000 s (35M iterations)
+Benchmarking query2bit_dotprod_cold/avx2/320: Analyzing
+query2bit_dotprod_cold/avx2/320
+                        time:   [110.78 ns 114.55 ns 117.67 ns]
+                        thrpt:  [2.7194 Gelem/s 2.7936 Gelem/s 2.8887 Gelem/s]
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0002 s (51M iterations)
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320: Analyzing
+query2bit_dotprod_cold/avx512_vnni/320
+                        time:   [89.274 ns 91.046 ns 92.481 ns]
+                        thrpt:  [3.4602 Gelem/s 3.5147 Gelem/s 3.5845 Gelem/s]
+
+Benchmarking query1bit_dotprod_cold/scalar/320
+Benchmarking query1bit_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0006 s (16M iterations)
+Benchmarking query1bit_dotprod_cold/scalar/320: Analyzing
+query1bit_dotprod_cold/scalar/320
+                        time:   [283.38 ns 284.51 ns 285.61 ns]
+                        thrpt:  [1.1204 Gelem/s 1.1247 Gelem/s 1.1292 Gelem/s]
+Found 5 outliers among 100 measurements (5.00%)
+  3 (3.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query1bit_dotprod_cold/dotprod/320
+Benchmarking query1bit_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0001 s (66M iterations)
+Benchmarking query1bit_dotprod_cold/dotprod/320: Analyzing
+query1bit_dotprod_cold/dotprod/320
+                        time:   [68.786 ns 70.164 ns 71.249 ns]
+                        thrpt:  [4.4913 Gelem/s 4.5607 Gelem/s 4.6521 Gelem/s]
+Benchmarking query1bit_dotprod_cold/sse/320
+Benchmarking query1bit_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0001 s (39M iterations)
+Benchmarking query1bit_dotprod_cold/sse/320: Analyzing
+query1bit_dotprod_cold/sse/320
+                        time:   [92.073 ns 94.318 ns 96.281 ns]
+                        thrpt:  [3.3236 Gelem/s 3.3928 Gelem/s 3.4755 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+Benchmarking query1bit_dotprod_cold/avx2/320
+Benchmarking query1bit_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0003 s (42M iterations)
+Benchmarking query1bit_dotprod_cold/avx2/320: Analyzing
+query1bit_dotprod_cold/avx2/320
+                        time:   [83.519 ns 85.583 ns 87.301 ns]
+                        thrpt:  [3.6655 Gelem/s 3.7391 Gelem/s 3.8314 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0002 s (72M iterations)
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320: Analyzing
+query1bit_dotprod_cold/avx512_vnni/320
+                        time:   [62.750 ns 63.950 ns 64.892 ns]
+                        thrpt:  [4.9312 Gelem/s 5.0039 Gelem/s 5.0996 Gelem/s]
+
+Benchmarking query1bit_wide_dotprod_cold/scalar/320
+Benchmarking query1bit_wide_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0009 s (12M iterations)
+Benchmarking query1bit_wide_dotprod_cold/scalar/320: Analyzing
+query1bit_wide_dotprod_cold/scalar/320
+                        time:   [390.20 ns 390.64 ns 391.11 ns]
+                        thrpt:  [818.19 Melem/s 819.17 Melem/s 820.09 Melem/s]
+Found 15 outliers among 100 measurements (15.00%)
+  10 (10.00%) high mild
+  5 (5.00%) high severe
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0003 s (41M iterations)
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320: Analyzing
+query1bit_wide_dotprod_cold/dotprod/320
+                        time:   [85.220 ns 88.193 ns 90.874 ns]
+                        thrpt:  [3.5214 Gelem/s 3.6284 Gelem/s 3.7550 Gelem/s]
+Benchmarking query1bit_wide_dotprod_cold/sse/320
+Benchmarking query1bit_wide_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0003 s (33M iterations)
+Benchmarking query1bit_wide_dotprod_cold/sse/320: Analyzing
+query1bit_wide_dotprod_cold/sse/320
+                        time:   [106.36 ns 108.16 ns 109.67 ns]
+                        thrpt:  [2.9180 Gelem/s 2.9586 Gelem/s 3.0086 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high severe
+Benchmarking query1bit_wide_dotprod_cold/avx2/320
+Benchmarking query1bit_wide_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0006 s (36M iterations)
+Benchmarking query1bit_wide_dotprod_cold/avx2/320: Analyzing
+query1bit_wide_dotprod_cold/avx2/320
+                        time:   [95.660 ns 96.794 ns 97.789 ns]
+                        thrpt:  [3.2723 Gelem/s 3.3060 Gelem/s 3.3452 Gelem/s]
+Found 3 outliers among 100 measurements (3.00%)
+  2 (2.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0002 s (49M iterations)
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320: Analyzing
+query1bit_wide_dotprod_cold/avx512_vnni/320
+                        time:   [79.635 ns 81.728 ns 83.467 ns]
+                        thrpt:  [3.8338 Gelem/s 3.9154 Gelem/s 4.0183 Gelem/s]
+
+Benchmarking query4bit_dotprod_scan/per_vector/320
+Benchmarking query4bit_dotprod_scan/per_vector/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/per_vector/320: Collecting 100 samples in estimated 5.0466 s (384k iterations)
+Benchmarking query4bit_dotprod_scan/per_vector/320: Analyzing
+query4bit_dotprod_scan/per_vector/320
+                        time:   [12.664 µs 12.697 µs 12.731 µs]
+                        thrpt:  [12.869 Gelem/s 12.904 Gelem/s 12.937 Gelem/s]
+Found 6 outliers among 100 measurements (6.00%)
+  3 (3.00%) low severe
+  2 (2.00%) low mild
+  1 (1.00%) high mild
+Benchmarking query4bit_dotprod_scan/batch/320
+Benchmarking query4bit_dotprod_scan/batch/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/batch/320: Collecting 100 samples in estimated 5.0462 s (460k iterations)
+Benchmarking query4bit_dotprod_scan/batch/320: Analyzing
+query4bit_dotprod_scan/batch/320
+                        time:   [10.860 µs 10.883 µs 10.905 µs]
+                        thrpt:  [15.024 Gelem/s 15.055 Gelem/s 15.086 Gelem/s]
+Found 10 outliers among 100 measurements (10.00%)
+  6 (6.00%) low severe
+  4 (4.00%) low mild
+Benchmarking query4bit_dotprod_scan/batch_avx2/320
+Benchmarking query4bit_dotprod_scan/batch_avx2/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/batch_avx2/320: Collecting 100 samples in estimated 5.0055 s (343k iterations)
+Benchmarking query4bit_dotprod_scan/batch_avx2/320: Analyzing
+query4bit_dotprod_scan/batch_avx2/320
+                        time:   [14.200 µs 14.239 µs 14.281 µs]
+                        thrpt:  [11.472 Gelem/s 11.507 Gelem/s 11.538 Gelem/s]
+Found 17 outliers among 100 measurements (17.00%)
+  8 (8.00%) low severe
+  4 (4.00%) low mild
+  3 (3.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320: Collecting 100 samples in estimated 5.0431 s (460k iterations)
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320: Analyzing
+query4bit_dotprod_scan/batch_avx512_vnni/320
+                        time:   [10.857 µs 10.884 µs 10.912 µs]
+                        thrpt:  [15.015 Gelem/s 15.053 Gelem/s 15.090 Gelem/s]
+Found 12 outliers among 100 measurements (12.00%)
+  6 (6.00%) low severe
+  4 (4.00%) low mild
+  2 (2.00%) high mild
+
+Benchmarking query2bit_dotprod_scan/per_vector/320
+Benchmarking query2bit_dotprod_scan/per_vector/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/per_vector/320: Collecting 100 samples in estimated 5.0029 s (379k iterations)
+Benchmarking query2bit_dotprod_scan/per_vector/320: Analyzing
+query2bit_dotprod_scan/per_vector/320
+                        time:   [13.205 µs 13.213 µs 13.223 µs]
+                        thrpt:  [12.391 Gelem/s 12.399 Gelem/s 12.408 Gelem/s]
+Found 15 outliers among 100 measurements (15.00%)
+  5 (5.00%) low severe
+  8 (8.00%) low mild
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_dotprod_scan/batch/320
+Benchmarking query2bit_dotprod_scan/batch/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/batch/320: Collecting 100 samples in estimated 5.0291 s (515k iterations)
+Benchmarking query2bit_dotprod_scan/batch/320: Analyzing
+query2bit_dotprod_scan/batch/320
+                        time:   [9.7344 µs 9.7406 µs 9.7481 µs]
+                        thrpt:  [16.807 Gelem/s 16.820 Gelem/s 16.831 Gelem/s]
+Found 16 outliers among 100 measurements (16.00%)
+  9 (9.00%) low severe
+  4 (4.00%) low mild
+  2 (2.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_dotprod_scan/batch_avx2/320
+Benchmarking query2bit_dotprod_scan/batch_avx2/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/batch_avx2/320: Collecting 100 samples in estimated 5.0562 s (242k iterations)
+Benchmarking query2bit_dotprod_scan/batch_avx2/320: Analyzing
+query2bit_dotprod_scan/batch_avx2/320
+                        time:   [20.829 µs 20.842 µs 20.857 µs]
+                        thrpt:  [7.8554 Gelem/s 7.8611 Gelem/s 7.8659 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  2 (2.00%) low mild
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320: Collecting 100 samples in estimated 5.0378 s (515k iterations)
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320: Analyzing
+query2bit_dotprod_scan/batch_avx512_vnni/320
+                        time:   [9.7073 µs 9.7203 µs 9.7330 µs]
+                        thrpt:  [16.833 Gelem/s 16.855 Gelem/s 16.878 Gelem/s]
+Found 10 outliers among 100 measurements (10.00%)
+  7 (7.00%) low severe
+  2 (2.00%) low mild
+  1 (1.00%) high mild
+
+Benchmarking query1bit_dotprod_scan/per_vector/320
+Benchmarking query1bit_dotprod_scan/per_vector/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/per_vector/320: Collecting 100 samples in estimated 5.0069 s (530k iterations)
+Benchmarking query1bit_dotprod_scan/per_vector/320: Analyzing
+query1bit_dotprod_scan/per_vector/320
+                        time:   [9.3889 µs 9.4130 µs 9.4281 µs]
+                        thrpt:  [17.378 Gelem/s 17.406 Gelem/s 17.450 Gelem/s]
+Found 12 outliers among 100 measurements (12.00%)
+  2 (2.00%) low severe
+  10 (10.00%) low mild
+Benchmarking query1bit_dotprod_scan/batch/320
+Benchmarking query1bit_dotprod_scan/batch/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/batch/320: Collecting 100 samples in estimated 5.0192 s (874k iterations)
+Benchmarking query1bit_dotprod_scan/batch/320: Analyzing
+query1bit_dotprod_scan/batch/320
+                        time:   [5.7272 µs 5.7310 µs 5.7349 µs]
+                        thrpt:  [28.569 Gelem/s 28.589 Gelem/s 28.607 Gelem/s]
+Found 13 outliers among 100 measurements (13.00%)
+  11 (11.00%) low mild
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query1bit_dotprod_scan/batch_avx2/320
+Benchmarking query1bit_dotprod_scan/batch_avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/batch_avx2/320: Collecting 100 samples in estimated 5.0470 s (278k iterations)
+Benchmarking query1bit_dotprod_scan/batch_avx2/320: Analyzing
+query1bit_dotprod_scan/batch_avx2/320
+                        time:   [18.156 µs 18.180 µs 18.203 µs]
+                        thrpt:  [9.0007 Gelem/s 9.0120 Gelem/s 9.0239 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  1 (1.00%) low severe
+  3 (3.00%) high mild
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320: Collecting 100 samples in estimated 5.0012 s (874k iterations)
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320: Analyzing
+query1bit_dotprod_scan/batch_avx512_vnni/320
+                        time:   [5.7157 µs 5.7184 µs 5.7214 µs]
+                        thrpt:  [28.636 Gelem/s 28.651 Gelem/s 28.665 Gelem/s]
+Found 14 outliers among 100 measurements (14.00%)
+  7 (7.00%) low severe
+  1 (1.00%) low mild
+  6 (6.00%) high mild
+
+Benchmarking query4bit_score_cold/scalar/320
+Benchmarking query4bit_score_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/scalar/320: Collecting 100 samples in estimated 5.0025 s (9.9M iterations)
+Benchmarking query4bit_score_cold/scalar/320: Analyzing
+query4bit_score_cold/scalar/320
+                        time:   [470.14 ns 476.50 ns 481.68 ns]
+                        thrpt:  [664.34 Melem/s 671.57 Melem/s 680.65 Melem/s]
+Benchmarking query4bit_score_cold/dispatch/320
+Benchmarking query4bit_score_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/dispatch/320: Collecting 100 samples in estimated 5.0004 s (29M iterations)
+Benchmarking query4bit_score_cold/dispatch/320: Analyzing
+query4bit_score_cold/dispatch/320
+                        time:   [165.20 ns 165.72 ns 166.15 ns]
+                        thrpt:  [1.9260 Gelem/s 1.9310 Gelem/s 1.9370 Gelem/s]
+Found 18 outliers among 100 measurements (18.00%)
+  10 (10.00%) low severe
+  8 (8.00%) low mild
+Benchmarking query4bit_score_cold/sse/320
+Benchmarking query4bit_score_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/sse/320: Collecting 100 samples in estimated 5.0003 s (24M iterations)
+Benchmarking query4bit_score_cold/sse/320: Analyzing
+query4bit_score_cold/sse/320
+                        time:   [200.01 ns 201.03 ns 201.90 ns]
+                        thrpt:  [1.5849 Gelem/s 1.5918 Gelem/s 1.5999 Gelem/s]
+Found 9 outliers among 100 measurements (9.00%)
+  9 (9.00%) low mild
+Benchmarking query4bit_score_cold/avx2/320
+Benchmarking query4bit_score_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/avx2/320: Collecting 100 samples in estimated 5.0008 s (26M iterations)
+Benchmarking query4bit_score_cold/avx2/320: Analyzing
+query4bit_score_cold/avx2/320
+                        time:   [182.07 ns 182.91 ns 183.61 ns]
+                        thrpt:  [1.7428 Gelem/s 1.7495 Gelem/s 1.7576 Gelem/s]
+Found 10 outliers among 100 measurements (10.00%)
+  10 (10.00%) low mild
+Benchmarking query4bit_score_cold/avx512_vnni/320
+Benchmarking query4bit_score_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0003 s (30M iterations)
+Benchmarking query4bit_score_cold/avx512_vnni/320: Analyzing
+query4bit_score_cold/avx512_vnni/320
+                        time:   [165.21 ns 165.73 ns 166.18 ns]
+                        thrpt:  [1.9256 Gelem/s 1.9308 Gelem/s 1.9369 Gelem/s]
+Found 17 outliers among 100 measurements (17.00%)
+  10 (10.00%) low severe
+  7 (7.00%) low mild
+
+Benchmarking query2bit_score_cold/scalar/320
+Benchmarking query2bit_score_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/scalar/320: Collecting 100 samples in estimated 5.0002 s (10M iterations)
+Benchmarking query2bit_score_cold/scalar/320: Analyzing
+query2bit_score_cold/scalar/320
+                        time:   [439.18 ns 444.32 ns 448.99 ns]
+                        thrpt:  [712.71 Melem/s 720.20 Melem/s 728.64 Melem/s]
+Found 2 outliers among 100 measurements (2.00%)
+  2 (2.00%) high mild
+Benchmarking query2bit_score_cold/dispatch/320
+Benchmarking query2bit_score_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/dispatch/320: Collecting 100 samples in estimated 5.0004 s (29M iterations)
+Benchmarking query2bit_score_cold/dispatch/320: Analyzing
+query2bit_score_cold/dispatch/320
+                        time:   [164.39 ns 165.25 ns 165.98 ns]
+                        thrpt:  [1.9280 Gelem/s 1.9365 Gelem/s 1.9466 Gelem/s]
+Benchmarking query2bit_score_cold/sse/320
+Benchmarking query2bit_score_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/sse/320: Collecting 100 samples in estimated 5.0008 s (20M iterations)
+Benchmarking query2bit_score_cold/sse/320: Analyzing
+query2bit_score_cold/sse/320
+                        time:   [235.42 ns 239.96 ns 243.55 ns]
+                        thrpt:  [1.3139 Gelem/s 1.3336 Gelem/s 1.3593 Gelem/s]
+Benchmarking query2bit_score_cold/avx2/320
+Benchmarking query2bit_score_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/avx2/320: Collecting 100 samples in estimated 5.0000 s (25M iterations)
+Benchmarking query2bit_score_cold/avx2/320: Analyzing
+query2bit_score_cold/avx2/320
+                        time:   [192.55 ns 194.60 ns 196.29 ns]
+                        thrpt:  [1.6302 Gelem/s 1.6444 Gelem/s 1.6619 Gelem/s]
+Benchmarking query2bit_score_cold/avx512_vnni/320
+Benchmarking query2bit_score_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0003 s (29M iterations)
+Benchmarking query2bit_score_cold/avx512_vnni/320: Analyzing
+query2bit_score_cold/avx512_vnni/320
+                        time:   [164.04 ns 164.93 ns 165.68 ns]
+                        thrpt:  [1.9314 Gelem/s 1.9402 Gelem/s 1.9507 Gelem/s]
+
+Benchmarking query1bit_score_cold/scalar/320
+Benchmarking query1bit_score_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/scalar/320: Collecting 100 samples in estimated 5.0002 s (30M iterations)
+Benchmarking query1bit_score_cold/scalar/320: Analyzing
+query1bit_score_cold/scalar/320
+                        time:   [159.02 ns 160.73 ns 162.01 ns]
+                        thrpt:  [1.9752 Gelem/s 1.9910 Gelem/s 2.0123 Gelem/s]
+Benchmarking query1bit_score_cold/dispatch/320
+Benchmarking query1bit_score_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/dispatch/320: Collecting 100 samples in estimated 5.0003 s (42M iterations)
+Benchmarking query1bit_score_cold/dispatch/320: Analyzing
+query1bit_score_cold/dispatch/320
+                        time:   [116.65 ns 117.48 ns 118.10 ns]
+                        thrpt:  [2.7096 Gelem/s 2.7239 Gelem/s 2.7433 Gelem/s]
+Benchmarking query1bit_score_cold/sse/320
+Benchmarking query1bit_score_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/sse/320: Collecting 100 samples in estimated 5.0004 s (44M iterations)
+Benchmarking query1bit_score_cold/sse/320: Analyzing
+query1bit_score_cold/sse/320
+                        time:   [111.89 ns 112.56 ns 113.07 ns]
+                        thrpt:  [2.8300 Gelem/s 2.8428 Gelem/s 2.8598 Gelem/s]
+Benchmarking query1bit_score_cold/avx2/320
+Benchmarking query1bit_score_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/avx2/320: Collecting 100 samples in estimated 5.0005 s (42M iterations)
+Benchmarking query1bit_score_cold/avx2/320: Analyzing
+query1bit_score_cold/avx2/320
+                        time:   [116.34 ns 117.22 ns 117.87 ns]
+                        thrpt:  [2.7148 Gelem/s 2.7300 Gelem/s 2.7505 Gelem/s]
+
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320: Warming up for 2.0000 s
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320: Collecting 100 samples in estimated 5.0004 s (66M iterations)
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320: Analyzing
+query1bit_vs_bq_scalar8bits/query1bit/320
+                        time:   [68.044 ns 69.464 ns 70.610 ns]
+                        thrpt:  [4.5319 Gelem/s 4.6067 Gelem/s 4.7028 Gelem/s]
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320: Warming up for 2.0000 s
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320: Collecting 100 samples in estimated 5.0002 s (42M iterations)
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320: Analyzing
+query1bit_vs_bq_scalar8bits/query1bit_wide/320
+                        time:   [85.176 ns 88.447 ns 91.521 ns]
+                        thrpt:  [3.4965 Gelem/s 3.6180 Gelem/s 3.7569 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320: Warming up for 2.0000 s
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320: Collecting 100 samples in estimated 5.0010 s (20M iterations)
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320: Analyzing
+query1bit_vs_bq_scalar8bits/bq_scalar8bits/320
+                        time:   [196.00 ns 198.42 ns 202.28 ns]
+                        thrpt:  [1.5819 Gelem/s 1.6127 Gelem/s 1.6327 Gelem/s]
+Found 9 outliers among 100 measurements (9.00%)
+  6 (6.00%) high mild
+  3 (3.00%) high severe
+
+## part 1b: 1 core, hot L1 (16 KB pool), no scan groups
+Gnuplot not found, using plotters backend
+Benchmarking query4bit_dotprod_cold/scalar/320
+Benchmarking query4bit_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0008 s (14M iterations)
+Benchmarking query4bit_dotprod_cold/scalar/320: Analyzing
+query4bit_dotprod_cold/scalar/320
+                        time:   [362.30 ns 362.42 ns 362.63 ns]
+                        thrpt:  [882.45 Melem/s 882.95 Melem/s 883.23 Melem/s]
+Found 7 outliers among 100 measurements (7.00%)
+  4 (4.00%) high mild
+  3 (3.00%) high severe
+Benchmarking query4bit_dotprod_cold/dotprod/320
+Benchmarking query4bit_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0001 s (181M iterations)
+Benchmarking query4bit_dotprod_cold/dotprod/320: Analyzing
+query4bit_dotprod_cold/dotprod/320
+                        time:   [27.685 ns 27.731 ns 27.774 ns]
+                        thrpt:  [11.522 Gelem/s 11.540 Gelem/s 11.558 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+Benchmarking query4bit_dotprod_cold/sse/320
+Benchmarking query4bit_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0001 s (100M iterations)
+Benchmarking query4bit_dotprod_cold/sse/320: Analyzing
+query4bit_dotprod_cold/sse/320
+                        time:   [50.162 ns 50.216 ns 50.273 ns]
+                        thrpt:  [6.3653 Gelem/s 6.3724 Gelem/s 6.3794 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+Benchmarking query4bit_dotprod_cold/avx2/320
+Benchmarking query4bit_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0001 s (142M iterations)
+Benchmarking query4bit_dotprod_cold/avx2/320: Analyzing
+query4bit_dotprod_cold/avx2/320
+                        time:   [34.884 ns 34.917 ns 34.950 ns]
+                        thrpt:  [9.1559 Gelem/s 9.1647 Gelem/s 9.1732 Gelem/s]
+Found 5 outliers among 100 measurements (5.00%)
+  4 (4.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0000 s (195M iterations)
+Benchmarking query4bit_dotprod_cold/avx512_vnni/320: Analyzing
+query4bit_dotprod_cold/avx512_vnni/320
+                        time:   [25.614 ns 25.659 ns 25.694 ns]
+                        thrpt:  [12.454 Gelem/s 12.471 Gelem/s 12.493 Gelem/s]
+Found 17 outliers among 100 measurements (17.00%)
+  17 (17.00%) low severe
+
+Benchmarking query2bit_dotprod_cold/scalar/320
+Benchmarking query2bit_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0011 s (14M iterations)
+Benchmarking query2bit_dotprod_cold/scalar/320: Analyzing
+query2bit_dotprod_cold/scalar/320
+                        time:   [353.57 ns 353.74 ns 354.06 ns]
+                        thrpt:  [903.81 Melem/s 904.62 Melem/s 905.07 Melem/s]
+Found 8 outliers among 100 measurements (8.00%)
+  3 (3.00%) high mild
+  5 (5.00%) high severe
+Benchmarking query2bit_dotprod_cold/dotprod/320
+Benchmarking query2bit_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0001 s (154M iterations)
+Benchmarking query2bit_dotprod_cold/dotprod/320: Analyzing
+query2bit_dotprod_cold/dotprod/320
+                        time:   [32.547 ns 32.594 ns 32.633 ns]
+                        thrpt:  [9.8059 Gelem/s 9.8178 Gelem/s 9.8318 Gelem/s]
+Found 13 outliers among 100 measurements (13.00%)
+  5 (5.00%) low severe
+  8 (8.00%) low mild
+Benchmarking query2bit_dotprod_cold/sse/320
+Benchmarking query2bit_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0000 s (99M iterations)
+Benchmarking query2bit_dotprod_cold/sse/320: Analyzing
+query2bit_dotprod_cold/sse/320
+                        time:   [50.367 ns 50.391 ns 50.425 ns]
+                        thrpt:  [6.3460 Gelem/s 6.3504 Gelem/s 6.3534 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high severe
+Benchmarking query2bit_dotprod_cold/avx2/320
+Benchmarking query2bit_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0002 s (99M iterations)
+Benchmarking query2bit_dotprod_cold/avx2/320: Analyzing
+query2bit_dotprod_cold/avx2/320
+                        time:   [47.905 ns 48.372 ns 48.808 ns]
+                        thrpt:  [6.5563 Gelem/s 6.6154 Gelem/s 6.6799 Gelem/s]
+Found 15 outliers among 100 measurements (15.00%)
+  15 (15.00%) low mild
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0001 s (155M iterations)
+Benchmarking query2bit_dotprod_cold/avx512_vnni/320: Analyzing
+query2bit_dotprod_cold/avx512_vnni/320
+                        time:   [31.490 ns 31.534 ns 31.573 ns]
+                        thrpt:  [10.135 Gelem/s 10.148 Gelem/s 10.162 Gelem/s]
+Found 11 outliers among 100 measurements (11.00%)
+  7 (7.00%) low severe
+  2 (2.00%) low mild
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+
+Benchmarking query1bit_dotprod_cold/scalar/320
+Benchmarking query1bit_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0012 s (20M iterations)
+Benchmarking query1bit_dotprod_cold/scalar/320: Analyzing
+query1bit_dotprod_cold/scalar/320
+                        time:   [249.46 ns 249.51 ns 249.58 ns]
+                        thrpt:  [1.2822 Gelem/s 1.2825 Gelem/s 1.2828 Gelem/s]
+Found 8 outliers among 100 measurements (8.00%)
+  3 (3.00%) high mild
+  5 (5.00%) high severe
+Benchmarking query1bit_dotprod_cold/dotprod/320
+Benchmarking query1bit_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0001 s (175M iterations)
+Benchmarking query1bit_dotprod_cold/dotprod/320: Analyzing
+query1bit_dotprod_cold/dotprod/320
+                        time:   [28.463 ns 28.539 ns 28.590 ns]
+                        thrpt:  [11.193 Gelem/s 11.213 Gelem/s 11.243 Gelem/s]
+Found 6 outliers among 100 measurements (6.00%)
+  2 (2.00%) low severe
+  2 (2.00%) low mild
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query1bit_dotprod_cold/sse/320
+Benchmarking query1bit_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0000 s (100M iterations)
+Benchmarking query1bit_dotprod_cold/sse/320: Analyzing
+query1bit_dotprod_cold/sse/320
+                        time:   [49.888 ns 49.923 ns 49.986 ns]
+                        thrpt:  [6.4018 Gelem/s 6.4099 Gelem/s 6.4143 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  1 (1.00%) low mild
+  1 (1.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query1bit_dotprod_cold/avx2/320
+Benchmarking query1bit_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0000 s (117M iterations)
+Benchmarking query1bit_dotprod_cold/avx2/320: Analyzing
+query1bit_dotprod_cold/avx2/320
+                        time:   [43.355 ns 43.376 ns 43.403 ns]
+                        thrpt:  [7.3727 Gelem/s 7.3774 Gelem/s 7.3809 Gelem/s]
+Found 9 outliers among 100 measurements (9.00%)
+  1 (1.00%) low severe
+  4 (4.00%) low mild
+  2 (2.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0000 s (199M iterations)
+Benchmarking query1bit_dotprod_cold/avx512_vnni/320: Analyzing
+query1bit_dotprod_cold/avx512_vnni/320
+                        time:   [24.504 ns 24.561 ns 24.614 ns]
+                        thrpt:  [13.001 Gelem/s 13.029 Gelem/s 13.059 Gelem/s]
+Found 15 outliers among 100 measurements (15.00%)
+  11 (11.00%) low severe
+  2 (2.00%) low mild
+  2 (2.00%) high severe
+
+Benchmarking query1bit_wide_dotprod_cold/scalar/320
+Benchmarking query1bit_wide_dotprod_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/scalar/320: Collecting 100 samples in estimated 5.0013 s (14M iterations)
+Benchmarking query1bit_wide_dotprod_cold/scalar/320: Analyzing
+query1bit_wide_dotprod_cold/scalar/320
+                        time:   [362.99 ns 363.16 ns 363.46 ns]
+                        thrpt:  [880.43 Melem/s 881.16 Melem/s 881.56 Melem/s]
+Found 3 outliers among 100 measurements (3.00%)
+  1 (1.00%) low mild
+  2 (2.00%) high severe
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320: Collecting 100 samples in estimated 5.0001 s (145M iterations)
+Benchmarking query1bit_wide_dotprod_cold/dotprod/320: Analyzing
+query1bit_wide_dotprod_cold/dotprod/320
+                        time:   [34.375 ns 34.388 ns 34.401 ns]
+                        thrpt:  [9.3020 Gelem/s 9.3055 Gelem/s 9.3092 Gelem/s]
+Found 6 outliers among 100 measurements (6.00%)
+  4 (4.00%) low mild
+  2 (2.00%) high mild
+Benchmarking query1bit_wide_dotprod_cold/sse/320
+Benchmarking query1bit_wide_dotprod_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/sse/320: Collecting 100 samples in estimated 5.0003 s (74M iterations)
+Benchmarking query1bit_wide_dotprod_cold/sse/320: Analyzing
+query1bit_wide_dotprod_cold/sse/320
+                        time:   [67.078 ns 67.093 ns 67.108 ns]
+                        thrpt:  [4.7684 Gelem/s 4.7695 Gelem/s 4.7706 Gelem/s]
+Found 9 outliers among 100 measurements (9.00%)
+  2 (2.00%) low severe
+  2 (2.00%) low mild
+  4 (4.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query1bit_wide_dotprod_cold/avx2/320
+Benchmarking query1bit_wide_dotprod_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/avx2/320: Collecting 100 samples in estimated 5.0003 s (90M iterations)
+Benchmarking query1bit_wide_dotprod_cold/avx2/320: Analyzing
+query1bit_wide_dotprod_cold/avx2/320
+                        time:   [54.947 ns 55.032 ns 55.118 ns]
+                        thrpt:  [5.8058 Gelem/s 5.8148 Gelem/s 5.8238 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  3 (3.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0000 s (149M iterations)
+Benchmarking query1bit_wide_dotprod_cold/avx512_vnni/320: Analyzing
+query1bit_wide_dotprod_cold/avx512_vnni/320
+                        time:   [33.496 ns 33.532 ns 33.565 ns]
+                        thrpt:  [9.5337 Gelem/s 9.5432 Gelem/s 9.5534 Gelem/s]
+Found 5 outliers among 100 measurements (5.00%)
+  3 (3.00%) low severe
+  2 (2.00%) high severe
+
+Benchmarking query4bit_score_cold/scalar/320
+Benchmarking query4bit_score_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/scalar/320: Collecting 100 samples in estimated 5.0005 s (15M iterations)
+Benchmarking query4bit_score_cold/scalar/320: Analyzing
+query4bit_score_cold/scalar/320
+                        time:   [341.35 ns 341.51 ns 341.77 ns]
+                        thrpt:  [936.31 Melem/s 937.02 Melem/s 937.44 Melem/s]
+Found 3 outliers among 100 measurements (3.00%)
+  2 (2.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query4bit_score_cold/dispatch/320
+Benchmarking query4bit_score_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/dispatch/320: Collecting 100 samples in estimated 5.0002 s (76M iterations)
+Benchmarking query4bit_score_cold/dispatch/320: Analyzing
+query4bit_score_cold/dispatch/320
+                        time:   [65.702 ns 65.716 ns 65.729 ns]
+                        thrpt:  [4.8685 Gelem/s 4.8694 Gelem/s 4.8704 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+Benchmarking query4bit_score_cold/sse/320
+Benchmarking query4bit_score_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/sse/320: Collecting 100 samples in estimated 5.0001 s (56M iterations)
+Benchmarking query4bit_score_cold/sse/320: Analyzing
+query4bit_score_cold/sse/320
+                        time:   [89.206 ns 89.217 ns 89.229 ns]
+                        thrpt:  [3.5863 Gelem/s 3.5867 Gelem/s 3.5872 Gelem/s]
+Found 3 outliers among 100 measurements (3.00%)
+  1 (1.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query4bit_score_cold/avx2/320
+Benchmarking query4bit_score_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/avx2/320: Collecting 100 samples in estimated 5.0000 s (73M iterations)
+Benchmarking query4bit_score_cold/avx2/320: Analyzing
+query4bit_score_cold/avx2/320
+                        time:   [67.998 ns 68.009 ns 68.020 ns]
+                        thrpt:  [4.7045 Gelem/s 4.7052 Gelem/s 4.7060 Gelem/s]
+Found 5 outliers among 100 measurements (5.00%)
+  2 (2.00%) high mild
+  3 (3.00%) high severe
+Benchmarking query4bit_score_cold/avx512_vnni/320
+Benchmarking query4bit_score_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query4bit_score_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0000 s (78M iterations)
+Benchmarking query4bit_score_cold/avx512_vnni/320: Analyzing
+query4bit_score_cold/avx512_vnni/320
+                        time:   [63.852 ns 63.881 ns 63.923 ns]
+                        thrpt:  [5.0060 Gelem/s 5.0093 Gelem/s 5.0116 Gelem/s]
+Found 3 outliers among 100 measurements (3.00%)
+  2 (2.00%) high mild
+  1 (1.00%) high severe
+
+Benchmarking query2bit_score_cold/scalar/320
+Benchmarking query2bit_score_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/scalar/320: Collecting 100 samples in estimated 5.0011 s (14M iterations)
+Benchmarking query2bit_score_cold/scalar/320: Analyzing
+query2bit_score_cold/scalar/320
+                        time:   [359.50 ns 359.72 ns 360.03 ns]
+                        thrpt:  [888.81 Melem/s 889.57 Melem/s 890.13 Melem/s]
+Found 5 outliers among 100 measurements (5.00%)
+  1 (1.00%) low severe
+  1 (1.00%) low mild
+  2 (2.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_score_cold/dispatch/320
+Benchmarking query2bit_score_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/dispatch/320: Collecting 100 samples in estimated 5.0002 s (60M iterations)
+Benchmarking query2bit_score_cold/dispatch/320: Analyzing
+query2bit_score_cold/dispatch/320
+                        time:   [83.422 ns 83.437 ns 83.452 ns]
+                        thrpt:  [3.8345 Gelem/s 3.8352 Gelem/s 3.8359 Gelem/s]
+Found 6 outliers among 100 measurements (6.00%)
+  5 (5.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_score_cold/sse/320
+Benchmarking query2bit_score_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/sse/320: Collecting 100 samples in estimated 5.0005 s (42M iterations)
+Benchmarking query2bit_score_cold/sse/320: Analyzing
+query2bit_score_cold/sse/320
+                        time:   [117.87 ns 117.88 ns 117.89 ns]
+                        thrpt:  [2.7143 Gelem/s 2.7146 Gelem/s 2.7149 Gelem/s]
+Found 3 outliers among 100 measurements (3.00%)
+  2 (2.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_score_cold/avx2/320
+Benchmarking query2bit_score_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/avx2/320: Collecting 100 samples in estimated 5.0001 s (55M iterations)
+Benchmarking query2bit_score_cold/avx2/320: Analyzing
+query2bit_score_cold/avx2/320
+                        time:   [90.354 ns 90.366 ns 90.379 ns]
+                        thrpt:  [3.5406 Gelem/s 3.5411 Gelem/s 3.5416 Gelem/s]
+Found 7 outliers among 100 measurements (7.00%)
+  1 (1.00%) low mild
+  5 (5.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_score_cold/avx512_vnni/320
+Benchmarking query2bit_score_cold/avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query2bit_score_cold/avx512_vnni/320: Collecting 100 samples in estimated 5.0002 s (61M iterations)
+Benchmarking query2bit_score_cold/avx512_vnni/320: Analyzing
+query2bit_score_cold/avx512_vnni/320
+                        time:   [81.233 ns 81.286 ns 81.329 ns]
+                        thrpt:  [3.9346 Gelem/s 3.9367 Gelem/s 3.9393 Gelem/s]
+Found 7 outliers among 100 measurements (7.00%)
+  4 (4.00%) low severe
+  1 (1.00%) low mild
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+
+Benchmarking query1bit_score_cold/scalar/320
+Benchmarking query1bit_score_cold/scalar/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/scalar/320: Collecting 100 samples in estimated 5.0000 s (71M iterations)
+Benchmarking query1bit_score_cold/scalar/320: Analyzing
+query1bit_score_cold/scalar/320
+                        time:   [70.760 ns 70.778 ns 70.805 ns]
+                        thrpt:  [4.5194 Gelem/s 4.5212 Gelem/s 4.5223 Gelem/s]
+Found 8 outliers among 100 measurements (8.00%)
+  1 (1.00%) low mild
+  3 (3.00%) high mild
+  4 (4.00%) high severe
+Benchmarking query1bit_score_cold/dispatch/320
+Benchmarking query1bit_score_cold/dispatch/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/dispatch/320: Collecting 100 samples in estimated 5.0000 s (157M iterations)
+Benchmarking query1bit_score_cold/dispatch/320: Analyzing
+query1bit_score_cold/dispatch/320
+                        time:   [31.899 ns 32.097 ns 32.326 ns]
+                        thrpt:  [9.8992 Gelem/s 9.9699 Gelem/s 10.032 Gelem/s]
+Found 21 outliers among 100 measurements (21.00%)
+  1 (1.00%) low mild
+  20 (20.00%) high severe
+Benchmarking query1bit_score_cold/sse/320
+Benchmarking query1bit_score_cold/sse/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/sse/320: Collecting 100 samples in estimated 5.0001 s (166M iterations)
+Benchmarking query1bit_score_cold/sse/320: Analyzing
+query1bit_score_cold/sse/320
+                        time:   [30.186 ns 30.191 ns 30.196 ns]
+                        thrpt:  [10.597 Gelem/s 10.599 Gelem/s 10.601 Gelem/s]
+Benchmarking query1bit_score_cold/avx2/320
+Benchmarking query1bit_score_cold/avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_score_cold/avx2/320: Collecting 100 samples in estimated 5.0001 s (158M iterations)
+Benchmarking query1bit_score_cold/avx2/320: Analyzing
+query1bit_score_cold/avx2/320
+                        time:   [31.623 ns 31.637 ns 31.652 ns]
+                        thrpt:  [10.110 Gelem/s 10.115 Gelem/s 10.119 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  3 (3.00%) high mild
+  1 (1.00%) high severe
+
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320: Warming up for 2.0000 s
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320: Collecting 100 samples in estimated 5.0000 s (179M iterations)
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit/320: Analyzing
+query1bit_vs_bq_scalar8bits/query1bit/320
+                        time:   [27.957 ns 28.052 ns 28.134 ns]
+                        thrpt:  [11.374 Gelem/s 11.407 Gelem/s 11.446 Gelem/s]
+Found 8 outliers among 100 measurements (8.00%)
+  4 (4.00%) low severe
+  2 (2.00%) low mild
+  2 (2.00%) high severe
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320: Warming up for 2.0000 s
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320: Collecting 100 samples in estimated 5.0001 s (144M iterations)
+Benchmarking query1bit_vs_bq_scalar8bits/query1bit_wide/320: Analyzing
+query1bit_vs_bq_scalar8bits/query1bit_wide/320
+                        time:   [34.807 ns 34.824 ns 34.845 ns]
+                        thrpt:  [9.1836 Gelem/s 9.1891 Gelem/s 9.1936 Gelem/s]
+Found 3 outliers among 100 measurements (3.00%)
+  1 (1.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320: Warming up for 2.0000 s
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320: Collecting 100 samples in estimated 5.0008 s (30M iterations)
+Benchmarking query1bit_vs_bq_scalar8bits/bq_scalar8bits/320: Analyzing
+query1bit_vs_bq_scalar8bits/bq_scalar8bits/320
+                        time:   [165.71 ns 165.78 ns 165.89 ns]
+                        thrpt:  [1.9290 Gelem/s 1.9303 Gelem/s 1.9310 Gelem/s]
+Found 8 outliers among 100 measurements (8.00%)
+  2 (2.00%) low mild
+  1 (1.00%) high mild
+  5 (5.00%) high severe
+
+## part 1c: 1 core, hot L2 (512 KB pool), scan groups
+Gnuplot not found, using plotters backend
+Benchmarking query4bit_dotprod_scan/per_vector/320
+Benchmarking query4bit_dotprod_scan/per_vector/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/per_vector/320: Collecting 100 samples in estimated 5.0377 s (470k iterations)
+Benchmarking query4bit_dotprod_scan/per_vector/320: Analyzing
+query4bit_dotprod_scan/per_vector/320
+                        time:   [10.733 µs 10.735 µs 10.737 µs]
+                        thrpt:  [15.260 Gelem/s 15.262 Gelem/s 15.265 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  1 (1.00%) low mild
+  3 (3.00%) high mild
+Benchmarking query4bit_dotprod_scan/batch/320
+Benchmarking query4bit_dotprod_scan/batch/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/batch/320: Collecting 100 samples in estimated 5.0259 s (606k iterations)
+Benchmarking query4bit_dotprod_scan/batch/320: Analyzing
+query4bit_dotprod_scan/batch/320
+                        time:   [8.2853 µs 8.2887 µs 8.2916 µs]
+                        thrpt:  [19.760 Gelem/s 19.767 Gelem/s 19.775 Gelem/s]
+Found 13 outliers among 100 measurements (13.00%)
+  9 (9.00%) low severe
+  2 (2.00%) high mild
+  2 (2.00%) high severe
+Benchmarking query4bit_dotprod_scan/batch_avx2/320
+Benchmarking query4bit_dotprod_scan/batch_avx2/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/batch_avx2/320: Collecting 100 samples in estimated 5.0025 s (394k iterations)
+Benchmarking query4bit_dotprod_scan/batch_avx2/320: Analyzing
+query4bit_dotprod_scan/batch_avx2/320
+                        time:   [12.636 µs 12.663 µs 12.682 µs]
+                        thrpt:  [12.919 Gelem/s 12.938 Gelem/s 12.966 Gelem/s]
+Found 4 outliers among 100 measurements (4.00%)
+  4 (4.00%) low severe
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320: Collecting 100 samples in estimated 5.0229 s (606k iterations)
+Benchmarking query4bit_dotprod_scan/batch_avx512_vnni/320: Analyzing
+query4bit_dotprod_scan/batch_avx512_vnni/320
+                        time:   [8.2703 µs 8.2774 µs 8.2836 µs]
+                        thrpt:  [19.779 Gelem/s 19.794 Gelem/s 19.811 Gelem/s]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+
+Benchmarking query2bit_dotprod_scan/per_vector/320
+Benchmarking query2bit_dotprod_scan/per_vector/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/per_vector/320: Collecting 100 samples in estimated 5.0556 s (394k iterations)
+Benchmarking query2bit_dotprod_scan/per_vector/320: Analyzing
+query2bit_dotprod_scan/per_vector/320
+                        time:   [12.845 µs 12.858 µs 12.878 µs]
+                        thrpt:  [12.723 Gelem/s 12.743 Gelem/s 12.755 Gelem/s]
+Found 11 outliers among 100 measurements (11.00%)
+  1 (1.00%) low severe
+  4 (4.00%) low mild
+  3 (3.00%) high mild
+  3 (3.00%) high severe
+Benchmarking query2bit_dotprod_scan/batch/320
+Benchmarking query2bit_dotprod_scan/batch/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/batch/320: Collecting 100 samples in estimated 5.0188 s (540k iterations)
+Benchmarking query2bit_dotprod_scan/batch/320: Analyzing
+query2bit_dotprod_scan/batch/320
+                        time:   [9.2847 µs 9.2898 µs 9.2968 µs]
+                        thrpt:  [17.623 Gelem/s 17.637 Gelem/s 17.646 Gelem/s]
+Found 22 outliers among 100 measurements (22.00%)
+  12 (12.00%) low severe
+  7 (7.00%) low mild
+  2 (2.00%) high mild
+  1 (1.00%) high severe
+Benchmarking query2bit_dotprod_scan/batch_avx2/320
+Benchmarking query2bit_dotprod_scan/batch_avx2/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/batch_avx2/320: Collecting 100 samples in estimated 5.0558 s (247k iterations)
+Benchmarking query2bit_dotprod_scan/batch_avx2/320: Analyzing
+query2bit_dotprod_scan/batch_avx2/320
+                        time:   [20.478 µs 20.487 µs 20.494 µs]
+                        thrpt:  [7.9946 Gelem/s 7.9973 Gelem/s 8.0007 Gelem/s]
+Found 14 outliers among 100 measurements (14.00%)
+  3 (3.00%) low severe
+  2 (2.00%) low mild
+  4 (4.00%) high mild
+  5 (5.00%) high severe
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320: Collecting 100 samples in estimated 5.0013 s (540k iterations)
+Benchmarking query2bit_dotprod_scan/batch_avx512_vnni/320: Analyzing
+query2bit_dotprod_scan/batch_avx512_vnni/320
+                        time:   [9.2533 µs 9.2600 µs 9.2652 µs]
+                        thrpt:  [17.683 Gelem/s 17.693 Gelem/s 17.706 Gelem/s]
+Found 9 outliers among 100 measurements (9.00%)
+  4 (4.00%) low severe
+  2 (2.00%) high mild
+  3 (3.00%) high severe
+
+Benchmarking query1bit_dotprod_scan/per_vector/320
+Benchmarking query1bit_dotprod_scan/per_vector/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/per_vector/320: Collecting 100 samples in estimated 5.0203 s (480k iterations)
+Benchmarking query1bit_dotprod_scan/per_vector/320: Analyzing
+query1bit_dotprod_scan/per_vector/320
+                        time:   [9.3168 µs 9.3211 µs 9.3267 µs]
+                        thrpt:  [17.567 Gelem/s 17.577 Gelem/s 17.585 Gelem/s]
+Found 17 outliers among 100 measurements (17.00%)
+  17 (17.00%) high severe
+Benchmarking query1bit_dotprod_scan/batch/320
+Benchmarking query1bit_dotprod_scan/batch/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/batch/320: Collecting 100 samples in estimated 5.0153 s (899k iterations)
+Benchmarking query1bit_dotprod_scan/batch/320: Analyzing
+query1bit_dotprod_scan/batch/320
+                        time:   [5.5719 µs 5.5758 µs 5.5792 µs]
+                        thrpt:  [29.366 Gelem/s 29.384 Gelem/s 29.405 Gelem/s]
+Found 9 outliers among 100 measurements (9.00%)
+  3 (3.00%) low severe
+  1 (1.00%) high mild
+  5 (5.00%) high severe
+Benchmarking query1bit_dotprod_scan/batch_avx2/320
+Benchmarking query1bit_dotprod_scan/batch_avx2/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/batch_avx2/320: Collecting 100 samples in estimated 5.0679 s (283k iterations)
+Benchmarking query1bit_dotprod_scan/batch_avx2/320: Analyzing
+query1bit_dotprod_scan/batch_avx2/320
+                        time:   [17.813 µs 17.852 µs 17.892 µs]
+                        thrpt:  [9.1571 Gelem/s 9.1776 Gelem/s 9.1980 Gelem/s]
+Found 10 outliers among 100 measurements (10.00%)
+  1 (1.00%) low severe
+  4 (4.00%) low mild
+  5 (5.00%) high mild
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320: Warming up for 2.0000 s
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320: Collecting 100 samples in estimated 5.0045 s (899k iterations)
+Benchmarking query1bit_dotprod_scan/batch_avx512_vnni/320: Analyzing
+query1bit_dotprod_scan/batch_avx512_vnni/320
+                        time:   [5.5633 µs 5.5638 µs 5.5644 µs]
+                        thrpt:  [29.444 Gelem/s 29.447 Gelem/s 29.450 Gelem/s]
+Found 9 outliers among 100 measurements (9.00%)
+  1 (1.00%) low mild
+  5 (5.00%) high mild
+  3 (3.00%) high severe
+
+## part 2: n24-pool64M-query4bit_dotprod_cold_avx2_320
+16.739539 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+696	25.00	2784	181.53
+per-process mid time (ns): min 178.47 median 179.55 max 181.99 n 24
+## part 2: n24-pool64M-query4bit_dotprod_cold_avx512_vnni_320
+15.829596 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+653	24.98	2612	182.97
+per-process mid time (ns): min 122.72 median 123.76 max 124.50 n 24
+## part 2: n24-pool64M-query2bit_dotprod_cold_avx2_320
+16.769357 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+657	24.84	2645	175.14
+per-process mid time (ns): min 178.92 median 183.93 max 187.98 n 24
+## part 2: n24-pool64M-query2bit_dotprod_cold_avx512_vnni_320
+15.881392 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+651	24.96	2610	181.14
+per-process mid time (ns): min 126.46 median 128.01 max 131.91 n 24
+## part 2: n24-pool64M-query4bit_score_cold_avx2_320
+16.140428 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+698	24.99	2792	186.89
+per-process mid time (ns): min 278.31 median 283.26 max 287.50 n 24
+## part 2: n24-pool64M-query4bit_score_cold_avx512_vnni_320
+15.990292 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+652	24.96	2611	182.41
+per-process mid time (ns): min 256.46 median 264.78 max 266.82 n 24
+## part 2: n48-pool64M-query4bit_dotprod_cold_avx2_320
+16.774902 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1387	49.72	2790	261.70
+per-process mid time (ns): min 177.09 median 179.41 max 181.51 n 48
+## part 2: n48-pool64M-query4bit_dotprod_cold_avx512_vnni_320
+15.850279 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1302	49.75	2617	263.19
+per-process mid time (ns): min 122.02 median 123.33 max 125.01 n 48
+## part 2: n48-pool64M-query2bit_dotprod_cold_avx2_320
+16.825354 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1315	49.58	2653	248.18
+per-process mid time (ns): min 179.46 median 185.61 max 188.17 n 48
+## part 2: n48-pool64M-query2bit_dotprod_cold_avx512_vnni_320
+15.909403 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1301	49.73	2615	260.35
+per-process mid time (ns): min 125.78 median 127.62 max 132.71 n 48
+## part 2: n48-pool64M-query4bit_score_cold_avx2_320
+16.122039 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1392	49.79	2796	271.01
+per-process mid time (ns): min 273.33 median 277.31 max 288.22 n 48
+## part 2: n48-pool64M-query4bit_score_cold_avx512_vnni_320
+15.990225 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1300	49.73	2615	261.97
+per-process mid time (ns): min 255.86 median 258.46 max 268.05 n 48
+## part 2: n24-pool16-query4bit_dotprod_cold_avx2_320
+8.755021 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+620	22.98	2699	184.89
+per-process mid time (ns): min 32.666 median 34.649 max 40.477 n 24
+## part 2: n24-pool16-query4bit_dotprod_cold_avx512_vnni_320
+9.280121 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+599	24.73	2423	192.57
+per-process mid time (ns): min 25.366 median 25.588 max 26.219 n 24
+## part 2: n24-pool16-query2bit_dotprod_cold_avx2_320
+9.129708 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+603	24.85	2426	171.25
+per-process mid time (ns): min 48.549 median 49.812 max 50.580 n 24
+## part 2: n24-pool16-query2bit_dotprod_cold_avx512_vnni_320
+7.774804 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+602	24.82	2427	189.75
+per-process mid time (ns): min 30.079 median 31.356 max 31.567 n 24
+## part 2: n24-pool16-query4bit_score_cold_avx2_320
+8.003010 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+698	25.04	2788	191.05
+per-process mid time (ns): min 68.012 median 68.064 max 68.171 n 24
+## part 2: n24-pool16-query4bit_score_cold_avx512_vnni_320
+7.874898 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+607	25.00	2427	173.13
+per-process mid time (ns): min 63.792 median 63.905 max 64.017 n 24
+## part 2: n48-pool16-query4bit_dotprod_cold_avx2_320
+8.763515 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1256	46.04	2728	262.84
+per-process mid time (ns): min 34.493 median 34.747 max 40.561 n 48
+## part 2: n48-pool16-query4bit_dotprod_cold_avx512_vnni_320
+9.282866 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1199	49.43	2426	278.04
+per-process mid time (ns): min 25.371 median 25.573 max 26.238 n 48
+## part 2: n48-pool16-query2bit_dotprod_cold_avx2_320
+9.338574 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1190	48.64	2446	236.49
+per-process mid time (ns): min 49.102 median 49.875 max 51.260 n 48
+## part 2: n48-pool16-query2bit_dotprod_cold_avx512_vnni_320
+7.979802 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1180	48.57	2430	269.70
+per-process mid time (ns): min 30.093 median 31.409 max 32.782 n 48
+## part 2: n48-pool16-query4bit_score_cold_avx2_320
+8.015112 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1393	49.89	2793	276.65
+per-process mid time (ns): min 67.992 median 68.045 max 68.212 n 48
+## part 2: n48-pool16-query4bit_score_cold_avx512_vnni_320
+8.045847 sec
+Avg_MHz	Busy%	Bzy_MHz	PkgWatt
+1189	48.92	2430	239.66
+per-process mid time (ns): min 63.834 median 63.936 max 66.256 n 48
+## end
+2026-11-03T04:01:57-05:00

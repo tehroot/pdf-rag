@@ -217,6 +217,7 @@ grows with every rewrite; decide whether to keep it before step 3.
 3. TurboQuant: test it on a separate collection (for example 50,000 pages
    copied from `dtic_archive_pages`), never on the production collection
    first. A `PATCH` on production rebuilds all 18 segments of 79–99 GB.
+   The test plan is [turboquant-vnni-test-v1.md](turboquant-vnni-test-v1.md).
 
 ## Open questions
 
