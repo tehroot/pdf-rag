@@ -138,3 +138,4 @@ For the planned lexical (BM25/sparse) + dense hybrid on the text side, see
 [../plans/lexical-bm25-hybrid-neu-v1.md](../plans/lexical-bm25-hybrid-neu-v1.md).
 - [query-path.md](query-path.md) — one search end to end: the top_k chain, the Qdrant request, per-segment work, speedups in production and proposed.
 - [qdrant-segments-and-hnsw.md](qdrant-segments-and-hnsw.md) — segments, per-segment HNSW, storage tiers, ZFS caching, the DTIC measurements and consolidation plan.
+- [qdrant-internals.md](qdrant-internals.md) — Qdrant 1.19.2 from the source: object hierarchy, write path, optimizers, segment files, memory placement, io_uring, every quantization type (TurboQuant in depth), the SIMD kernel per CPU, and the query path of the service request.

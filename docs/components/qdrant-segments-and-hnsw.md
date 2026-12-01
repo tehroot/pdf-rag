@@ -5,6 +5,8 @@ graphs relate to them, and which storage tier each kind of vector sits
 in. Written from the `dtic_archive` load on the R530 (2026-09-16 to 20),
 where a 934k-page collection ended up in 1,150 segments and visual search
 took minutes per query. The numbers in this document are from that host.
+The file layout below is from Qdrant 1.13.4. For the 1.19.2 layout and
+internals, see [qdrant-internals.md](qdrant-internals.md).
 
 ## 1. Segments
 

@@ -6,6 +6,8 @@ costs, which speedups are in production, and which are proposed.
 State: 2026-10-15, Qdrant 1.13.4, C1 merged. Most measurements are from
 the R530. Section 4.5 also has the C240 (`vector-store`) step 0 baseline
 of [../plans/qdrant-upgrade-1.19-v1.md](../plans/qdrant-upgrade-1.19-v1.md).
+The 1.19.2 internals behind each stage are in
+[qdrant-internals.md](qdrant-internals.md).
 
 ## 1. The path
 
@@ -220,7 +222,7 @@ engines below exist because the RAM need grows with the corpus.
 | Proposal | State | Expected effect | Cost and risk |
 |---|---|---|---|
 | Upgrade to 1.19.2 | in progress: C1, C2 on the branch; steps 0–6 not started | faster AVX2 code, io_uring reads, batched HNSW search; no number yet | 5 migrations on HDD; ZFS snapshot before each |
-| TurboQuant on 1.19.2 | after the upgrade | the only AVX-512 VNNI path in Qdrant; the current int8 and binary scoring stay on AVX2 | config `PATCH` rebuilds all 18 segments; test on a copy collection first |
+| TurboQuant on 1.19.2 | test plan drafted 2026-10-19: [turboquant-vnni-test-v1](../plans/turboquant-vnni-test-v1.md) | the only AVX-512 VNNI path in Qdrant; the current int8 and binary scoring stay on AVX2 | config `PATCH` rebuilds all 18 segments; test on a copy collection first |
 | NVMe (B650 card, about 4 TB) | after step 6 (decided 2026-10-15) | cold f32 reads from NVMe: the pooled rescore (about 340 MB per query cold) and `rerank-rescore: true` (2.34 s, about 410 MB per query on the mirrors) | the defective ADATA must not be used |
 | 8 segments instead of 18 | deferred (2026-09-21) | about 2× throughput at the same recall | every future merge builds 300 GB segments |
 
