@@ -350,6 +350,13 @@ tokens; the stored page tokens are already normalized, check V2):
 S(q, p) = Σᵢ maxⱼ ⟨q̂ᵢ, p̂ⱼ⟩      i over the tokens of q, j over the tokens of p
 ```
 
+For each query token i, take the best score over all tokens j of the
+page; then add these maxima over i. A worked example is in
+[`qdrant-internals.md`](../components/qdrant-internals.md), below
+formula (M1). In the scan, the matrix product gives every ⟨q̂ᵢ, p̂ⱼ⟩,
+`maximum.reduceat` gives the max over j for each page, and
+`add.reduceat` gives the sum over i for each query.
+
 1. Load the 820 query tokens into one matrix Q (820 × 320, 1 MB) and
    normalize each row. Record which rows belong to each query.
 2. Read the pages in blocks of about 256 pages (about 326,000 tokens,

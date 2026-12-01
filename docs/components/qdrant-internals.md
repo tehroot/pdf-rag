@@ -1127,7 +1127,23 @@ $$
 $$
 
 For each query row, Qdrant keeps the best stored row, and then adds the
-$n$ maxima. There is no batch across rows: each pair $(t, r)$ is one
+$n$ maxima. The maximum goes over the rows of the page, one query row
+at a time. The sum goes over the query rows.
+
+Example: a query with 2 rows, a page with 3 rows. Each cell is
+$s(q_t, p_r)$.
+
+| | $p_1$ | $p_2$ | $p_3$ | max over $r$ |
+|---|---|---|---|---|
+| $q_1$ | 0.2 | **0.9** | 0.1 | 0.9 |
+| $q_2$ | **0.7** | 0.3 | 0.4 | 0.7 |
+
+$\operatorname{MaxSim}(q, p) = 0.9 + 0.7 = 1.6$. Each query row finds
+its best match somewhere on the page ($q_1$ in $p_2$, $q_2$ in $p_1$).
+A page scores high when every part of the query has a good match on it.
+The order of the rows has no effect.
+
+There is no batch across rows: each pair $(t, r)$ is one
 kernel call, so one point costs $n \times m$ calls. For `original`, a page has up to
 1,280 rows (about 1,275 on average).
 
