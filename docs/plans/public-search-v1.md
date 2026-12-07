@@ -1,6 +1,7 @@
 # Public search v1: broker, search-only home service, edge
 
-Status: **plan for review, 2026-11-01. Nothing built, bought or changed.**
+Status: **plan for review, 2026-11-01; revised 2026-12-04 (home data
+goes only to the user's AWS brokers). Nothing built, bought or changed.**
 Scope: public search over `dtic_archive`, served from home hardware,
 through a broker that the user writes. Planning only.
 
@@ -28,7 +29,9 @@ Number labels used in this document:
 3. **The broker: Quarkus, two instances in two AWS availability zones.**
    A home agent dials out to each broker over WebSocket with mutual TLS
    and grants explicit credits from one global semaphore. No inbound
-   port at home.
+   port at home. **The home side sends results and page images only to
+   the user's brokers.** The brokers alone serve the public (decision
+   D8, closed 2026-12-04).
 4. **Edge recommendation: mixed.** Cloudflare in front (DNS, TLS, WAF,
    rate limit, Turnstile, Pages for the UI, R2 + cache for page images);
    the user's broker in AWS behind it. Reason: the domain is already on
@@ -71,11 +74,11 @@ queue size is fixed.
   API/MCP        │            │
   client         │            └──► Pages: static web UI
                  │            └──► img.<domain>: R2 bucket + edge cache (page images)
-                 ▼
-          ┌──────────────── AWS, one region, two AZs ─────────────────┐
-          │  load balancer (Cloudflare LB, or ALB)                     │
-          │      ▼                       ▼                             │
-          │  broker-a (AZ a)         broker-b (AZ b)    Quarkus, EC2   │
+                 ▼                                 ▲ PUT by the brokers only
+          ┌──────────────── AWS, one region, two AZs ┼────────────────┐
+          │  load balancer (Cloudflare LB, or ALB)     │               │
+          │      ▼                       ▼             │               │
+          │  broker-a (AZ a)         broker-b (AZ b) ──┘ Quarkus, EC2  │
           │  queue, credits,         same                              │
           │  caches, query log ──► S3 (log, embeddings)                │
           │      ▲ wss + mTLS           ▲ wss + mTLS (agent port)      │
@@ -96,6 +99,11 @@ queue size is fixed.
 Direction of every connection: the public connects to Cloudflare;
 Cloudflare connects to the brokers; the home agent connects to the
 brokers. Nothing connects to the home network from outside.
+
+Direction of data from home: the agent sends results and page images
+only to the user's two brokers in AWS. The home side has no connection
+to Cloudflare, R2 or any public client. The brokers publish images to
+R2 and send results to the public through Cloudflare.
 
 ## 3. The search-only home service (`server-search`)
 
@@ -198,8 +206,8 @@ simpler to debug. Either way the frame set is fixed:
 | `CREDIT` | agent → broker | `+k` slots granted to this broker |
 | `SEARCH` | broker → agent | request id, absolute deadline, query, kb, top_k, mode, embedding? |
 | `RESULT` | agent → broker | request id, status, body |
-| `PAGE` | broker → agent | request id, doc id, page, width, presigned R2 PUT URL for one object key |
-| `PAGE_DONE` | agent → broker | request id, SHA-256, byte count |
+| `PAGE` | broker → agent | request id, doc id, page, width |
+| `PAGE_DATA` | agent → broker | request id, SHA-256, byte count, WebP bytes (binary frame, cap 1 MB) |
 | `CANCEL` | broker → agent | request id |
 | `PING` / `PONG` | both | every 15 s; 3 missed = close |
 
@@ -319,18 +327,31 @@ work shows text recovery from embeddings, so treat them as the text.
 - URL: `https://img.<domain>/<sha256>.webp`. Content-addressed and
   immutable: `Cache-Control: public, max-age=31536000, immutable`.
 - Fill: lazy. On the first request for an image that is not in the
-  bucket, the broker sends the agent a `PAGE` frame with a presigned
-  R2 PUT URL for that one object. The agent gets the image from
-  `server-search` and uploads it to R2 directly. The broker never
-  carries image bytes, so the images cause no AWS egress charge
-  (section 12). Later requests come from the edge cache or R2.
-- The EDGE egress rule then also needs the R2 endpoint
-  (`<account>.r2.cloudflarestorage.com`, Cloudflare addresses, 443).
+  bucket, the broker sends the agent a `PAGE` frame. The agent gets the
+  image from `server-search` and returns it to that broker in a
+  `PAGE_DATA` frame. The broker checks the bytes (size cap, WebP
+  header, SHA-256 equal to the frame value) and then PUTs the object
+  to R2. Later requests come from the edge cache or R2; the home side
+  sees each page at most once.
+- The home side sends image bytes only to the brokers. The EDGE egress
+  rule stays one destination set: the broker addresses, port 443.
+- Cost of this route: each first fill crosses AWS egress once (broker →
+  R2). The first 100 GB a month are free; section 12.2 has the totals.
+  The serve path (R2 → edge → public) has no egress fee.
+- The R2 write token lives in AWS Systems Manager Parameter Store
+  (SecureString), read by the broker's instance role. The token can
+  write only the image bucket.
 - The home side converts PNG to WebP at width 1024 for the web [E: a
   large reduction from 352 KB; not measured]. The full PNG stays
   internal.
-- Bulk pre-fill of all 329 GB is optional. It depends on the home upload
-  bandwidth, which is not known (decision D9).
+- No bulk pre-fill (user, 2026-12-04). The full corpus does not go to
+  R2. R2 holds only the pages that search results show. 257 GB is only
+  the upper bound if every page is shown at least once.
+- Optional storage cap (decision D9): an R2 lifecycle rule deletes
+  objects N days after upload (proposal 90). The broker keeps the upload
+  time of each hash. For an object older than N − 1 days, the broker
+  puts `/img/<doc_id>/<page>` in the response, not the hash URL, and
+  fills the page again on request.
 - The search response contains the `sha256` only after the first image
   fill. Before that, it contains `/img/<doc_id>/<page>`, which the
   broker resolves. The home service computes the hash when it serves the
@@ -377,11 +398,12 @@ p50 ≤ 3 s and p95 ≤ 8 s, measured end to end through `server-search`.
 | Home link | agent → broker, wss + mTLS | agent → Durable Object WebSocket, or a Cloudflare Tunnel | agent → broker, wss + mTLS |
 | Bot control | AWS WAF Bot Control, CAPTCHA (paid) | Turnstile (free) | Turnstile |
 | UI hosting | S3 + CloudFront | Pages | Pages |
-| Page images | S3 + CloudFront | R2 + cache | R2 + cache |
+| Page images | S3 + CloudFront | R2 + cache | R2 + cache (alternative: S3 + CloudFront, 6.2) |
 | Query log | S3 | R2 / Analytics Engine | S3 |
 | Fits stack choice (Java/Quarkus) | yes | **no** | yes |
 | Fits "a service I write in AWS" | yes | no | yes |
 | Fits network decision 2026-10-23 | partly (no tunnel) | yes | partly (edge yes, tunnel replaced by the agent) |
+| Home sends data only to the user's own AWS service (D8) | yes | **no** (home connects to Cloudflare) | yes |
 | Who sees plaintext | AWS | Cloudflare | Cloudflare and AWS |
 
 ### 6.2 Recommendation: C, mixed
@@ -390,7 +412,16 @@ p50 ≤ 3 s and p95 ≤ 8 s, measured end to end through `server-search`.
   Turnstile and Pages cost nothing at this scale (section 12).
 - The broker is the user's Java service, as decided, and it is the part
   that holds the research value (queue, credits, log).
-- R2 has no egress fee, so images cost storage only (section 12).
+- R2 has no egress fee, so the serve path costs storage only. The
+  fill path (broker → R2) costs AWS egress once per page (section 12).
+- The home side sends data only to the user's brokers (D8).
+
+Image alternative (kept, not chosen, 2026-12-04): S3 + CloudFront in
+place of R2. The fill is free (EC2 → S3 in the same region), but
+serving costs about $33 a month at 1M searches pay-as-you-go, or $15
+on the flat-rate Pro plan [E, about 1.4 TB served]. If chosen, set
+`img.<domain>` to DNS-only in Cloudflare: a proxied non-R2 image origin
+is the case that Cloudflare's terms allow it to limit (12.1).
 - Plaintext in two third parties is acceptable under the stated rule
   (public services only).
 
@@ -462,13 +493,13 @@ through a configuration error.
 | T7 | Agent link interception or impersonation | TLS 1.3 + client certificates from a private CA (offline root); the agent pins the broker CA |
 | T8 | Home IP disclosure | outbound connections only; no A record for home; images come from R2, not home; no `Via` or internal host names in errors |
 | T9 | Corpus scraping through image URLs (home upload bandwidth) | separate page credit pool (2 slots); edge cache; Turnstile; per-client image limits |
-| T9a | Misuse of a presigned R2 URL | each URL is for one object key, PUT only, expiry 5 min; the broker checks the object's SHA-256 against `PAGE_DONE` before it publishes the key |
+| T9a | Bad image bytes, or theft of the R2 write token | the broker accepts `PAGE_DATA` only for a `PAGE` it sent, caps the size at 1 MB, checks the WebP header and the SHA-256 before the PUT; the token writes only the image bucket and lives in Parameter Store, not on disk |
 | T10 | AWS bill from an attack or a bug | origin locked to Cloudflare; AWS Budgets alarm; no autoscaling in v1 |
 | T11 | Personal data in the log | HMAC client key with monthly key, 30-day retention, no raw IP, notice |
 | T12 | Cache poisoning | cache key includes every parameter and the generation; only `RESULT` frames from authenticated agents fill it |
 | T13 | Document text used as prompt injection by MCP clients | results are data; state it in the MCP tool description; no tool in the broker acts on result content |
 | T14 | AWS credentials | instance roles, no long-lived keys; SSM Session Manager, no SSH port |
-| T15 | Comcast terms | the Xfinity AUP prohibits "servers from the Premises that provide network content or any other services to anyone outside of your Premises" [X]. The outbound design still provides a service. Policy risk, not a technical one (decision D8) |
+| T15 | Comcast terms | the Xfinity AUP prohibits "servers from the Premises that provide network content or any other services to anyone outside of your Premises" [X]. User's position (2026-12-04): the home services are reachable only by a service that the user owns and operates in AWS, and the user's service serves the public. The design enforces that position: the home side sends results and images only to the brokers (sections 2, 4.8); the EDGE egress rule allows only the broker addresses. This is the user's reading of the AUP; Comcast has not confirmed it (D8) |
 | T16 | Redistribution of corpus content | page images and text go public. The DTIC documents came from archive.org; their distribution statements are not checked (decision D10) |
 
 ### 9.2 What each layer enforces
@@ -490,7 +521,7 @@ through a configuration error.
 | 1 | `server-search` module + core change (return embeddings) + field mapper; run on LAN | unit: mapper output has only allowlisted fields; caps return 400; route list = 3 routes; Qdrant write with the search JWT returns 403; `mvn -pl core test` green |
 | 2 | broker + agent on the LAN (two broker processes) | credits never exceed N under 50 parallel clients; kill one broker → the other serves; kill the agent → 503 and cache hits; deadline expiry drops work; 429 at the bound; coalescing = 1 dispatch for 10 identical requests |
 | 3 | AWS: two EC2 in two AZs, log to S3; Cloudflare Access in front (private preview); `edge1` and the EDGE rules | doc 16 tests 1, 5, 6; the agent reconnects after a broker restart; the log has one record per request; a replay script counts probes against a dummy map |
-| 4 | Public UI with Turnstile, page images, embedding cache sent home | external scan of the home IP: no new open port; load test to 429; image fill and edge hit; AWS budget alarm fires in a test |
+| 4 | Public UI with Turnstile, page images, embedding cache sent home | external scan of the home IP: no new open port; OPNsense log on `edge1`: no egress except the broker addresses; load test to 429; image fill through the broker and edge hit; a `PAGE_DATA` with a bad hash is refused; AWS budget alarm fires in a test |
 | 5 | API keys, REST docs, public MCP | key revoke works in under 1 min; MCP tool lists one tool |
 | 6 | Heatmap replay when Strategy D's map exists | replay of the full log against map generation g |
 
@@ -554,9 +585,11 @@ Terms that matter:
 ### 12.2 Monthly estimate, design C (recommended) [E]
 
 Assumptions: the broker work fits a t4g.small at these loads (not
-measured); images go home → R2 directly (4.8), so they create no AWS
-egress; a log record is about 15 KB on average (section 4.6); the
-Cloudflare Free plan.
+measured); images go home → broker → R2 (4.8), so each first fill is
+AWS egress; worst case 5 new distinct images of 275 KB per search
+(0 % cache hit), capped by the corpus (934,834 pages ≈ 257 GB); a log
+record is about 15 KB on average (section 4.6); the Cloudflare Free
+plan.
 
 | Line | 10k searches | 100k | 1M | Arithmetic |
 |---|---|---|---|---|
@@ -565,11 +598,11 @@ Cloudflare Free plan.
 | EBS 2 × 8 GB gp3 | 1.28 | 1.28 | 1.28 | 16 GB × ~$0.08 (price not confirmed) |
 | Load balancer: Cloudflare LB | ~5 | ~5 | ~5 | unconfirmed |
 | S3 log storage (month 1) + PUTs | 0.44 | 0.47 | 0.79 | 0.15 / 1.5 / 15 GB × 0.023 + 87,600 PUTs × 0.005/1k |
-| AWS egress (JSON to Cloudflare, 20 KB a search) | 0 | 0 | 0 | 0.2 / 2 / 20 GB, inside the 100 GB free |
-| R2 page images | 0 – 3.71 | 0 – 3.71 | 0 – 3.71 | grows with distinct pages: up to 257 GB (at 275 KB a page) − 10 GB free × 0.015 |
-| R2 writes (one-time, all pages) | — | — | — | 934,834 × 4.50/M ≈ $4.20 once |
+| AWS egress, JSON (20 KB a search) + image fills (broker → R2) | 0 | 0 – 3.56 | 0 – 15.93 | JSON 0.2 / 2 / 20 GB; fills ≤ 13.75 / 137.5 / 257 GB (1M: corpus cap); (total − 100 GB free) × 0.09. Fills stop when a page is in R2, so after the corpus is filled only JSON remains (0) |
+| R2 page images | 0 – 3.71 | 0 – 3.71 | 0 – 3.71 | only pages that results show (no pre-fill); 10 GB free; 3.71 is the bound if all 257 GB (275 KB a page) are shown: (257 − 10) × 0.015 |
+| R2 writes | 0 | 0 | 0 | $4.50 per M new pages; 1 M writes a month free |
 | Cloudflare plan, Turnstile, Pages | 0 | 0 | 0 | Free plan |
-| **Total per month** | **≈ 39–42** | **≈ 39–42** | **≈ 39–43** | |
+| **Total per month** | **≈ 39–42** | **≈ 39–46** | **≈ 39–59** (the high end only in fill months) | |
 
 Variants:
 
@@ -590,7 +623,7 @@ through CloudFront and the ALB):
 |---|---|---|---|---|
 | A. All AWS (2 × t4g.small, ALB, WAF 1 ACL + 5 rules, CloudFront, S3) | ≈ 68 | ≈ 72 | ≈ 141 (≈ 124 with CloudFront flat-rate Pro) | EC2 24.53, ALB 16.43 + LCU, IPv4 14.60, WAF 10–14, CloudFront 0–32 |
 | B. All Cloudflare (Workers Paid + Durable Objects + R2) | ≈ 5 | ≈ 5 | ≈ 6–10 | Workers $5; the rest inside included amounts |
-| C. Mixed (12.2) | ≈ 39–42 | ≈ 39–42 | ≈ 39–43 | EC2, IPv4 |
+| C. Mixed (12.2) | ≈ 39–42 | ≈ 39–46 | ≈ 39–59 | EC2, IPv4, image-fill egress |
 
 B is the cheapest by far. It is not recommended because it breaks two
 user decisions (Java/Quarkus; a broker that the user writes and runs in
@@ -601,15 +634,15 @@ becomes the main driver, B is the fallback to reopen.
 
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | Public path: the 2026-10-23 network decision (Cloudflare Tunnel to a LAB service, Access login) or this plan (agent to an AWS broker, Cloudflare edge in front) | C, mixed; update the network decision log and doc 16 if accepted |
+| D1 | Public path: the 2026-10-23 network decision (Cloudflare Tunnel to a LAB service, Access login) or this plan (agent to an AWS broker, Cloudflare edge in front) | C, mixed; update the network decision log and doc 16 if accepted. The D8 position also favors C: in doc 16 the home connector serves Cloudflare, not a service of the user's own |
 | D2 | Phase 0 capacity fix: page-cache warm, GPU (where is the A4500?), NVMe, or big-dumb replicas | test the page-cache warm first (no purchase), then a GPU for the sidecar |
 | D3 | Agent channel: WebSocket or gRPC | WebSocket |
 | D4 | Auth: anonymous, keys, or both | both |
 | D5 | Interface: REST + UI, MCP, or both | both, MCP in phase 5 |
 | D6 | Load balancer for the two brokers: Cloudflare Load Balancing or ALB | Cloudflare LB (about $24 a month less), after its price is confirmed in the dashboard |
 | D7 | Log retention and the public notice text | section 4.7 |
-| D8 | Accept the Comcast AUP risk | user's call |
-| D9 | Home upload bandwidth (Comcast plan) and image pre-fill | measure the upload; lazy fill until then |
+| D8 | Comcast AUP | **closed 2026-12-04 (user):** the home services serve only the user's own AWS service; that service serves the public. Design rule: home data goes only to the brokers (T15) |
+| D9 | Image storage: lazy fill only (decided 2026-12-04, no pre-fill); optional R2 expiry after N days; home upload bandwidth | expiry off at launch; turn it on if R2 passes the 10 GB free tier; measure the home upload in phase 0 |
 | D10 | Check DTIC distribution statements before images and text go public | yes, before phase 4 |
 | D11 | Broker and agent in this repo or a new repo | this repo, new modules (shared request types) |
 | D12 | Qdrant API key + JWT on vector-store (production change) | yes, in phase 1, with a go |
