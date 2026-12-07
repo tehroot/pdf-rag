@@ -1,0 +1,112 @@
+## TC 2026-12-05T03:13:11-05:00
+governor powersave, no_turbo 0, max 3700000 kHz, EPP balance_performance
+model name	: Intel(R) Xeon(R) Gold 6252 CPU @ 2.10GHz
+## bits2
+green 2026-12-05T03:13:25-05:00
+binary official: 984f46488bca713d 2026-12-05T03:13:25-05:00
+2026-12-05 03:13:26 TC-bits2: PATCH original quantization_config {"turbo": {"bits": "bits2", "always_ram": true}}
+2026-12-05 03:13:26 TC-bits2: GET now shows original quantization_config = {"turbo": {"always_ram": true, "bits": "bits2"}}
+2026-12-05 03:13:41 TC-bits2: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-05 04:31:27 TC-bits2: 4681 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-05 04:31:27 TC-bits2: done, start 15 s, end 4681 s, rebuild True, P PASS: indexed segment original = [{"turbo": {"always_ram": true, "bits": "bits2"}}]
+zfs settled: 84.9G	315G
+green 2026-12-05T04:31:49-05:00
+binary stock: ed0aa7756bcb3b9f 2026-12-05T04:31:49-05:00
+2026-12-05 04:32:01 TC2-stock nors K3 warm {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.908, "overlap10_vs_G2": 0.9, "ties_in_top10_mean": 0.42} p50 0.115 s, disk 0.0 MB
+2026-12-05 04:32:19 TC2-stock nors K3 1 clients 8.65 q/s, p50 0.1139 s, p99 0.1483 s, disk 0.0 MB
+2026-12-05 04:32:21 TC2-stock nors K3 8 clients 58.18 q/s, p50 0.1291 s, p99 0.1773 s, disk 0.0 MB
+2026-12-05 04:32:23 TC2-stock nors K3 16 clients 81.86 q/s, p50 0.1773 s, p99 0.3018 s, disk 0.0 MB
+2026-12-05 04:33:41 TC2-stock K2 warm {"top1_vs_R": 0.8, "overlap10_vs_R": 0.858, "top1_vs_P0rs2": 0.56, "overlap10_vs_P0rs2": 0.726} p50 1.5162 s
+2026-12-05 04:34:30 TC2-stock K2 1 clients 3.1 q/s, p50 0.3164 s, p99 0.3766 s, disk 0.0 MB
+2026-12-05 04:34:36 TC2-stock K2 8 clients 23.22 q/s, p50 0.3276 s, p99 0.4249 s, disk 0.0 MB
+2026-12-05 04:34:41 TC2-stock K2 16 clients 33.08 q/s, p50 0.4355 s, p99 0.826 s, disk 0.0 MB
+## perf stat TC2-stock K3 nors (20 s, 8 clients)
+ Performance counter stats for process id '2983891':
+   247,642,081,561      cycles                           #    2.107 GHz                         (56.98%)
+   245,748,498,728      ref-cycles                       #    2.091 G/sec                       (71.37%)
+   659,822,797,529      instructions                     #    2.66  insn per cycle              (85.72%)
+        117,516.09 msec task-clock                       #    5.871 CPUs utilized             
+     3,482,447,116      core_power.lvl0_turbo_license    #   29.634 M/sec                       (85.77%)
+   244,192,521,369      core_power.lvl1_turbo_license    #    2.078 G/sec                       (85.77%)
+        11,067,761      core_power.lvl2_turbo_license    #   94.181 K/sec                       (85.88%)
+        75,442,128      core_power.throttle              #  641.973 K/sec                       (85.63%)
+      20.014895983 seconds time elapsed
+2026-12-05 04:35:27 load K3 nors: 2350 queries in 45 s
+green 2026-12-05T04:35:49-05:00
+binary optg: 68fa275d450e7457 2026-12-05T04:35:49-05:00
+2026-12-05 04:35:58 TC2-optg nors K3 warm {"top1_vs_G2": 0.84, "overlap5_vs_G2": 0.908, "overlap10_vs_G2": 0.9, "ties_in_top10_mean": 0.42} p50 0.0853 s, disk 0.0 MB
+2026-12-05 04:36:11 TC2-optg nors K3 1 clients 11.55 q/s, p50 0.085 s, p99 0.1059 s, disk 0.0 MB
+2026-12-05 04:36:14 TC2-optg nors K3 8 clients 66.32 q/s, p50 0.1142 s, p99 0.1642 s, disk 0.0 MB
+2026-12-05 04:36:15 TC2-optg nors K3 16 clients 87.66 q/s, p50 0.1556 s, p99 0.3034 s, disk 0.0 MB
+2026-12-05 04:36:30 TC2-optg K2 warm {"top1_vs_R": 0.8, "overlap10_vs_R": 0.858, "top1_vs_P0rs2": 0.56, "overlap10_vs_P0rs2": 0.726} p50 0.2884 s
+2026-12-05 04:37:14 TC2-optg K2 1 clients 3.43 q/s, p50 0.2873 s, p99 0.3405 s, disk 0.0 MB
+2026-12-05 04:37:20 TC2-optg K2 8 clients 23.67 q/s, p50 0.3242 s, p99 0.436 s, disk 0.0 MB
+2026-12-05 04:37:25 TC2-optg K2 16 clients 35.41 q/s, p50 0.4132 s, p99 0.6442 s, disk 0.0 MB
+## perf stat TC2-optg K3 nors (20 s, 8 clients)
+ Performance counter stats for process id '2988594':
+   182,791,857,646      cycles                           #    1.751 GHz                         (56.88%)
+   218,082,863,059      ref-cycles                       #    2.089 G/sec                       (71.30%)
+   385,318,613,330      instructions                     #    2.11  insn per cycle              (85.73%)
+        104,416.28 msec task-clock                       #    5.217 CPUs utilized             
+     4,050,951,661      core_power.lvl0_turbo_license    #   38.796 M/sec                       (85.82%)
+       470,350,469      core_power.lvl1_turbo_license    #    4.505 M/sec                       (85.85%)
+   178,058,219,558      core_power.lvl2_turbo_license    #    1.705 G/sec                       (85.91%)
+        88,612,717      core_power.throttle              #  848.648 K/sec                       (85.60%)
+      20.014355864 seconds time elapsed
+2026-12-05 04:38:10 load K3 nors: 2750 queries in 45 s
+green 2026-12-05T04:38:32-05:00
+binary stock: ed0aa7756bcb3b9f 2026-12-05T04:38:33-05:00
+2026-12-05 04:38:45 TC2-stock-r nors K3 warm {"top1_vs_G2": 0.84, "overlap5_vs_G2": 0.908, "overlap10_vs_G2": 0.9, "ties_in_top10_mean": 0.42} p50 0.1169 s, disk 0.0 MB
+2026-12-05 04:39:03 TC2-stock-r nors K3 1 clients 8.61 q/s, p50 0.1149 s, p99 0.1407 s, disk 0.0 MB
+2026-12-05 04:39:05 TC2-stock-r nors K3 8 clients 55.15 q/s, p50 0.1375 s, p99 0.1947 s, disk 0.0 MB
+2026-12-05 04:39:07 TC2-stock-r nors K3 16 clients 73.34 q/s, p50 0.1939 s, p99 0.338 s, disk 0.0 MB
+2026-12-05 04:39:24 TC2-stock-r K2 warm {"top1_vs_R": 0.78, "overlap10_vs_R": 0.858, "top1_vs_P0rs2": 0.58, "overlap10_vs_P0rs2": 0.726} p50 0.3152 s
+2026-12-05 04:40:12 TC2-stock-r K2 1 clients 3.11 q/s, p50 0.3167 s, p99 0.3767 s, disk 0.0 MB
+2026-12-05 04:40:19 TC2-stock-r K2 8 clients 22.13 q/s, p50 0.3401 s, p99 0.4923 s, disk 0.0 MB
+2026-12-05 04:40:23 TC2-stock-r K2 16 clients 35.89 q/s, p50 0.407 s, p99 0.5639 s, disk 0.0 MB
+## perf stat TC2-stock-r K3 nors (20 s, 8 clients)
+ Performance counter stats for process id '2992280':
+   243,964,494,445      cycles                           #    2.109 GHz                         (56.97%)
+   241,843,057,423      ref-cycles                       #    2.091 G/sec                       (71.39%)
+   646,872,657,701      instructions                     #    2.65  insn per cycle              (85.75%)
+        115,674.08 msec task-clock                       #    5.779 CPUs utilized             
+     3,323,374,768      core_power.lvl0_turbo_license    #   28.731 M/sec                       (85.70%)
+   240,534,132,812      core_power.lvl1_turbo_license    #    2.079 G/sec                       (85.82%)
+        46,736,676      core_power.lvl2_turbo_license    #  404.038 K/sec                       (85.91%)
+        71,871,857      core_power.throttle              #  621.331 K/sec                       (85.62%)
+      20.016040017 seconds time elapsed
+2026-12-05 04:41:08 load K3 nors: 2300 queries in 45 s
+green 2026-12-05T04:41:30-05:00
+binary optg: 68fa275d450e7457 2026-12-05T04:41:31-05:00
+2026-12-05 04:41:40 TC2-optg-r nors K3 warm {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.908, "overlap10_vs_G2": 0.9, "ties_in_top10_mean": 0.42} p50 0.088 s, disk 0.0 MB
+2026-12-05 04:41:53 TC2-optg-r nors K3 1 clients 11.48 q/s, p50 0.0851 s, p99 0.1104 s, disk 0.0 MB
+2026-12-05 04:41:56 TC2-optg-r nors K3 8 clients 65.11 q/s, p50 0.1159 s, p99 0.1832 s, disk 0.0 MB
+2026-12-05 04:41:57 TC2-optg-r nors K3 16 clients 82.94 q/s, p50 0.1671 s, p99 0.3318 s, disk 0.0 MB
+2026-12-05 04:42:12 TC2-optg-r K2 warm {"top1_vs_R": 0.82, "overlap10_vs_R": 0.858, "top1_vs_P0rs2": 0.58, "overlap10_vs_P0rs2": 0.726} p50 0.2905 s
+2026-12-05 04:42:57 TC2-optg-r K2 1 clients 3.39 q/s, p50 0.2901 s, p99 0.3507 s, disk 0.0 MB
+2026-12-05 04:43:03 TC2-optg-r K2 8 clients 21.76 q/s, p50 0.3573 s, p99 0.4699 s, disk 0.0 MB
+2026-12-05 04:43:08 TC2-optg-r K2 16 clients 37.38 q/s, p50 0.3783 s, p99 0.6429 s, disk 0.0 MB
+## perf stat TC2-optg-r K3 nors (20 s, 8 clients)
+ Performance counter stats for process id '2996158':
+   181,306,661,809      cycles                           #    1.749 GHz                         (56.83%)
+   216,524,488,245      ref-cycles                       #    2.088 G/sec                       (71.32%)
+   383,708,893,834      instructions                     #    2.12  insn per cycle              (85.70%)
+        103,680.77 msec task-clock                       #    5.180 CPUs utilized             
+     4,574,512,616      core_power.lvl0_turbo_license    #   44.121 M/sec                       (85.82%)
+       510,631,691      core_power.lvl1_turbo_license    #    4.925 M/sec                       (85.85%)
+   176,241,738,551      core_power.lvl2_turbo_license    #    1.700 G/sec                       (85.91%)
+        89,624,511      core_power.throttle              #  864.428 K/sec                       (85.65%)
+      20.015200059 seconds time elapsed
+2026-12-05 04:43:53 load K3 nors: 2700 queries in 45 s
+## back to binary, official binary, baseline check
+green 2026-12-05T04:44:15-05:00
+binary official: 984f46488bca713d 2026-12-05T04:44:16-05:00
+2026-12-05 04:44:16 TC-back: PATCH original quantization_config {"binary": {"always_ram": true}}
+2026-12-05 04:44:16 TC-back: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-05 04:44:31 TC-back: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-05 06:02:17 TC-back: 4681 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-05 06:02:17 TC-back: done, start 15 s, end 4681 s, rebuild True, P PASS: indexed segment original = [{"binary": {"always_ram": true}}]
+zfs settled: 82.5G	318G
+green 2026-12-05T06:02:27-05:00
+2026-12-05 06:02:27 baseline-check PASS config equals the config after part 1
+## end rc=0

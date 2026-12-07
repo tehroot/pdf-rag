@@ -1,0 +1,48 @@
+## start qdrant-tq
+qdrant-tq
+qdrant-tq memory.swap.max 0
+production memory.swap.max 0
+qdrant-tq ready after 15 s
+## state: before
+2026-12-02T21:55:05-05:00
+Mem:             282         129           8           0         147         153
+Swap:             47           0          47
+node0 free 7 GB  node1 free 2 GB  
+pswpout 2
+tank/qdrant-tq	82.2G	168G
+production qdrant VmSwap:	       0 kB
+## step 6b (resume): pooled_rows back to int8
+2026-12-02 21:55:05 6b-back-int8: resume, no PATCH sent
+2026-12-02 21:55:05 6b-back-int8: GET now shows pooled_rows quantization_config = null
+2026-12-02 21:55:20 6b-back-int8: 15 s status grey, optimizer ok, segments 2, indexed vectors 150261
+2026-12-02 21:55:35 6b-back-int8: 30 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-02 22:44:51 6b-back-int8: 2986 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-02 22:44:51 6b-back-int8: done, start 15 s, end 2986 s, rebuild True, P PASS: indexed segment pooled_rows = [{"scalar": {"type": "int8", "quantile": 0.99, "always_ram": true}}]
+## state: after-6b
+2026-12-02T22:44:51-05:00
+Mem:             282         132          22           0         130         150
+Swap:             47           2          44
+node0 free 11 GB  node1 free 11 GB  
+pswpout 709037
+tank/qdrant-tq	165G	85.3G
+production qdrant VmSwap:	       0 kB
+## step 7a: original query_encoding scalar8bits
+2026-12-02 22:44:51 7a-qenc-8bit: PATCH original quantization_config {"binary": {"always_ram": true, "query_encoding": "scalar8bits"}}
+2026-12-02 22:44:53 7a-qenc-8bit: GET now shows original quantization_config = {"binary": {"always_ram": true, "query_encoding": "scalar8bits"}}
+2026-12-02 22:45:08 7a-qenc-8bit: 16 s status red, optimizer error, segments 2, indexed vectors 150261
+2026-12-03 03:57:56 7a-qenc-8bit: 18785 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-03 03:57:56 7a-qenc-8bit: done, start 16 s, end 18785 s, rebuild True, P PASS: indexed segment original = [{"binary": {"always_ram": true, "query_encoding": "scalar8bits"}}]
+## state: after-7a
+2026-12-03T03:57:56-05:00
+Mem:             282         123          31           0         130         159
+Swap:             47           2          44
+node0 free 15 GB  node1 free 16 GB  
+pswpout 709060
+tank/qdrant-tq	82.5G	318G
+production qdrant VmSwap:	       0 kB
+## step 7b: original back to the baseline text
+2026-12-03 03:57:56 7b-back-baseline: PATCH original quantization_config {"binary": {"always_ram": true}}
+2026-12-03 03:57:56 7b-back-baseline: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-03 03:58:11 7b-back-baseline: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+
+Session terminated, killing shell... ...killed.

@@ -1,0 +1,43 @@
+## 7a rebuild triggered 2026-12-03 03:57:42 (empty optimizers_config PATCH)
+## state: before
+2026-12-03T03:58:36-05:00
+Mem:             282         129           6           0         149         153
+Swap:             47           2          44
+node0 free 1 GB  node1 free 5 GB  
+pswpout 709060
+tank/qdrant-tq	83.6G	316G
+production qdrant VmSwap:	       0 kB
+## step 7a (resume): original query_encoding scalar8bits
+2026-12-03 03:58:36 7a-qenc-8bit: resume, no PATCH sent
+2026-12-03 03:58:36 7a-qenc-8bit: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-03 03:58:51 7a-qenc-8bit: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+
+Session terminated, killing shell... ...killed.
+## tq-t2d stopped 03:59:34: wrong resume label, see t2_part2_resume2.sh
+## 7b PATCH sent by tq-t2c at 2026-12-03 03:57:56
+## state: before
+2026-12-03T03:59:35-05:00
+Mem:             282         128           1           0         154         153
+Swap:             47           2          44
+node0 free 1 GB  node1 free 1 GB  
+pswpout 709061
+tank/qdrant-tq	93.5G	307G
+production qdrant VmSwap:	       0 kB
+## step 7b (resume): original back to the baseline text
+2026-12-03 03:59:36 7b-back-baseline: resume, no PATCH sent
+2026-12-03 03:59:36 7b-back-baseline: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-03 03:59:51 7b-back-baseline: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-03 04:48:21 7b-back-baseline: 2926 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-03 04:48:21 7b-back-baseline: done, start 15 s, end 2926 s, rebuild True, P PASS: indexed segment original = [{"binary": {"always_ram": true}}]
+zfs settled: 82.5G	318G
+## state: end
+2026-12-03T04:48:21-05:00
+Mem:             282         126          28           0         130         155
+Swap:             47           2          44
+node0 free 9 GB  node1 free 19 GB  
+pswpout 709082
+tank/qdrant-tq	82.5G	318G
+production qdrant VmSwap:	       0 kB
+## baseline check
+2026-12-03 04:48:21 baseline-check PASS config equals the config after part 1
+## end rc=0

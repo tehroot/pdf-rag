@@ -1,0 +1,406 @@
+## TA 2026-12-04T20:09:18-05:00
+984f46488bca713df24ab6635c46968dd9499dd10cf18e4fd70826440e1da31f  /home/<user>/tq-build/bin/qdrant-official
+0f92183f57b206ac6a746536318fe1f72fa3edb9d7a8f5ffb5dfa0abdb1e3e82  /home/<user>/tq-build/bin/qdrant-opta
+ed0aa7756bcb3b9f66d905937e0a98ef8d5897288357f6acf19197a20c51ebd0  /home/<user>/tq-build/bin/qdrant-stock
+## state: start
+2026-12-04T20:09:19-05:00
+Mem:             282         130          25           0         130         151
+Swap:             47           2          44
+wdtest/qdrant-tq	82.5G	318G
+tq50k green ok 2 150261
+Rss: 5625416 kB Pss_Anon: 5517168 kB Pss_File: 101704 kB Anonymous: 5517168 kB Swap: 0 kB 
+## part 1: TurboQuant bits2, always_ram true
+green 2026-12-04T20:09:36-05:00 (was green)
+binary official: 984f46488bca713d 2026-12-04T20:09:37-05:00
+2026-12-04 20:09:37 TA-bits2: PATCH original quantization_config {"turbo": {"bits": "bits2", "always_ram": true}}
+2026-12-04 20:09:37 TA-bits2: GET now shows original quantization_config = {"turbo": {"always_ram": true, "bits": "bits2"}}
+2026-12-04 20:09:52 TA-bits2: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 21:28:53 TA-bits2: 4756 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 21:28:53 TA-bits2: done, start 15 s, end 4756 s, rebuild True, P PASS: indexed segment original = [{"turbo": {"always_ram": true, "bits": "bits2"}}]
+zfs settled: 84.9G	315G
+green 2026-12-04T21:29:15-05:00 (was green)
+binary official: 984f46488bca713d 2026-12-04T21:29:15-05:00
+## state: TA2-official before measure
+2026-12-04T21:29:15-05:00
+Mem:             282         134          29           0         122         147
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+tq50k green ok 2 150261
+Rss: 7816824 kB Pss_Anon: 7712276 kB Pss_File: 103080 kB Anonymous: 7712276 kB Swap: 0 kB 
+2026-12-04 21:29:28 TA2-official nors K3 warm {"top1_vs_G2": 0.78, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.894, "ties_in_top10_mean": 0.42} p50 0.1141 s, disk 0.0 MB
+2026-12-04 21:29:45 TA2-official nors K3 1 clients 8.68 q/s, p50 0.1123 s, p99 0.1435 s, disk 0.0 MB
+2026-12-04 21:29:48 TA2-official nors K3 8 clients 53.95 q/s, p50 0.1418 s, p99 0.2037 s, disk 0.0 MB
+2026-12-04 21:29:49 TA2-official nors K3 16 clients 84.69 q/s, p50 0.1694 s, p99 0.2943 s, disk 0.0 MB
+2026-12-04 21:31:17 TA2-official K2 warm {"top1_vs_R": 0.78, "overlap10_vs_R": 0.854, "top1_vs_P0rs2": 0.6, "overlap10_vs_P0rs2": 0.712} p50 1.6739 s
+2026-12-04 21:32:05 TA2-official K2 1 clients 3.11 q/s, p50 0.3172 s, p99 0.3778 s, disk 0.0 MB
+2026-12-04 21:32:12 TA2-official K2 8 clients 21.89 q/s, p50 0.3463 s, p99 0.4605 s, disk 0.0 MB
+2026-12-04 21:32:16 TA2-official K2 16 clients 32.71 q/s, p50 0.4323 s, p99 0.7082 s, disk 0.0 MB
+## numastat TA2-official
+Stack                        0.11            0.00            0.11
+Private                   6174.81         2288.29         8463.10
+----------------  --------------- --------------- ---------------
+Total                     6174.92         2288.29         8463.21
+## perf stat TA2-official K3 nors (20 s, 8 clients)
+   243,609,190,652      cycles                           #    2.109 GHz                       
+   643,955,876,411      instructions                     #    2.64  insn per cycle            
+        115,527.70 msec task-clock                       #    5.774 CPUs utilized             
+      20.007747095 seconds time elapsed
+## perf top symbols TA2-official K3 nors
+grep: write error: Broken pipe
+    54.28%  [.] _RNvMs4_NtNtNtNtCsclurDwMWUGx_12quantization10turboquant4simd5query3x64INtB7_9QuerySimdKj4_Kj2_E23dotprod_raw_avx512_vnniBd_                                                                                
+    27.71%  [.] _RNvMs_NtNtCsclurDwMWUGx_12quantization10turboquant12quantizationNtB4_14TurboQuantizer17score_precomputed                                                                                                   
+     9.06%  [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization18encoded_vectors_tq16EncodedVectorsTQNtNtB4_2
+     7.19%  [.] _RNvMs_NtNtNtCsclurDwMWUGx_12quantization10turboquant4simd5queryINtB4_9QuerySimdKj4_Kj2_E16dotprod_raw_bestBa_                                                                                              
+     0.20%  [.] _RNvMs3_NtCs7X83Ahg4JpJ_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs5XBHN3fdaBB_10collection                                                                                  
+     0.13%  [.] _RINvXs5_NtCs7X83Ahg4JpJ_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCsciQEH6xhvRR_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs5PKkGfNA8WI_5serde7private2de7content14Content
+     0.07%  [.] _RNvMs_NtNtCsclurDwMWUGx_12quantization10turboquant12quantizationNtB4_14TurboQuantizer16precompute_query                                                                                                    
+     0.06%  [.] _RNvNtNtNtCs5PKkGfNA8WI_5serde7private2de7content13content_clone                                                                                                                                            
+     0.05%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCsciQEH6xhvRR_10serde_core7private7content7ContentECs8qVGKdNf3IS_6qdrant                                                                                      
+     0.03%  [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment10id_tracker10compressed20external_to_internalNtB2_28CompressedExternalToInternal3get                                                                                      
+     0.03%  [.] _RNvNtNtNtCs8qVGKdNf3IS_6qdrant6common9inference19query_requests_rest34convert_vector_input_with_inferred                                                                                                   
+     0.03%  [.] 0x0000000000172b09                                                                                                                                                                                          
+     0.03%  [.] _RINvXst_Cs12qi1etoei0_8smallvecINtB6_8SmallVecAmj8_EINtNtNtNtCsgxBkk5gSRhY_4core4iter6traits7collect12FromIteratormE9from_iterINtNtNtBX_3ops5range5RangemEECsgQZU8J02QY7_7segment                          
+     0.03%  [.] _RNvMs2_NtNtCsW0meJUkBVY_14regex_automata3dfa7onepassNtB5_3DFA20try_search_slots_imp                                                                                                                        
+2026-12-04 21:33:02 load K3 nors: 2300 queries in 45 s
+green 2026-12-04T21:33:24-05:00 (was green)
+binary stock: ed0aa7756bcb3b9f 2026-12-04T21:33:25-05:00
+## state: TA2-stock before measure
+2026-12-04T21:33:25-05:00
+Mem:             282         134          28           0         122         147
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+tq50k green ok 2 150261
+Rss: 7899564 kB Pss_Anon: 7794992 kB Pss_File: 103107 kB Anonymous: 7794992 kB Swap: 0 kB 
+2026-12-04 21:33:37 TA2-stock nors K3 warm {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.894, "ties_in_top10_mean": 0.42} p50 0.1205 s, disk 0.0 MB
+2026-12-04 21:33:55 TA2-stock nors K3 1 clients 8.24 q/s, p50 0.118 s, p99 0.1489 s, disk 0.0 MB
+2026-12-04 21:33:58 TA2-stock nors K3 8 clients 50.8 q/s, p50 0.1534 s, p99 0.231 s, disk 0.0 MB
+2026-12-04 21:34:00 TA2-stock nors K3 16 clients 79.8 q/s, p50 0.1808 s, p99 0.3293 s, disk 0.0 MB
+2026-12-04 21:34:17 TA2-stock K2 warm {"top1_vs_R": 0.78, "overlap10_vs_R": 0.854, "top1_vs_P0rs2": 0.56, "overlap10_vs_P0rs2": 0.712} p50 0.3155 s
+2026-12-04 21:35:05 TA2-stock K2 1 clients 3.11 q/s, p50 0.3143 s, p99 0.376 s, disk 0.0 MB
+2026-12-04 21:35:12 TA2-stock K2 8 clients 20.68 q/s, p50 0.3694 s, p99 0.5346 s, disk 0.0 MB
+2026-12-04 21:35:17 TA2-stock K2 16 clients 32.37 q/s, p50 0.4553 s, p99 0.7221 s, disk 0.0 MB
+## numastat TA2-stock
+Stack                        0.06            0.05            0.11
+Private                   6937.11         1522.24         8459.36
+----------------  --------------- --------------- ---------------
+Total                     6937.17         1522.29         8459.46
+## perf stat TA2-stock K3 nors (20 s, 8 clients)
+   245,025,823,213      cycles                           #    2.114 GHz                       
+   652,167,044,967      instructions                     #    2.66  insn per cycle            
+        115,919.84 msec task-clock                       #    5.794 CPUs utilized             
+      20.007753380 seconds time elapsed
+## perf top symbols TA2-stock K3 nors
+grep: write error: Broken pipe
+    53.00%  [.] _RNvMs4_NtNtNtNtCskvuJQUvyWRN_12quantization10turboquant4simd5query3x64INtB7_9QuerySimdKj4_Kj2_E23dotprod_raw_avx512_vnniBd_                                                                                
+    28.28%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer17score_precomputed                                                                                                   
+     9.65%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCskvuJQUvyWRN_12quantization18encoded_vectors_tq16EncodedVectorsTQNtNtB4_2
+     7.19%  [.] _RNvMs_NtNtNtCskvuJQUvyWRN_12quantization10turboquant4simd5queryINtB4_9QuerySimdKj4_Kj2_E16dotprod_raw_bestBa_                                                                                              
+     0.23%  [.] _RNvMs3_NtCsbRoSQjrkxvy_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs2caWYizeMRy_6qdrant                                                                                       
+     0.13%  [.] _RINvXs5_NtCsbRoSQjrkxvy_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCskON3XLYufnm_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs4sVbHT0YoXM_5serde7private2de7content14Content
+     0.07%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment10id_tracker10compressed20external_to_internalNtB2_28CompressedExternalToInternal3get                                                                                      
+     0.07%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer16precompute_query                                                                                                    
+     0.07%  [.] _RNvNtNtNtCs4sVbHT0YoXM_5serde7private2de7content13content_clone                                                                                                                                            
+     0.04%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCskON3XLYufnm_10serde_core7private7content7ContentECs2caWYizeMRy_6qdrant                                                                                      
+     0.03%  [.] _RNvNtNtNtCs2caWYizeMRy_6qdrant6common9inference19query_requests_rest34convert_vector_input_with_inferred                                                                                                   
+     0.03%  [.] _RNvMs2_NtNtCs8OIszwqdVE3_14regex_automata3dfa7onepassNtB5_3DFA20try_search_slots_imp                                                                                                                       
+     0.03%  [.] _RINvNvXs7_NtCsbRoSQjrkxvy_10serde_json2deINtB8_9SeqAccesspENtNtCskON3XLYufnm_10serde_core2de9SeqAccess17next_element_seed16has_next_elementNtNtBa_4read9SliceReadECs2caWYizeMRy_6qdrant                    
+     0.03%  [k] native_irq_return_iret                                                                                                                                                                                      
+2026-12-04 21:36:02 load K3 nors: 2300 queries in 45 s
+green 2026-12-04T21:36:24-05:00 (was green)
+binary opta: 0f92183f57b206ac 2026-12-04T21:36:25-05:00
+## state: TA2-opta before measure
+2026-12-04T21:36:25-05:00
+Mem:             282         134          28           0         122         148
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+tq50k green ok 2 150261
+Rss: 7771140 kB Pss_Anon: 7666264 kB Pss_File: 103428 kB Anonymous: 7666264 kB Swap: 0 kB 
+2026-12-04 21:36:35 TA2-opta nors K3 warm {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.894, "ties_in_top10_mean": 0.42} p50 0.0946 s, disk 0.0 MB
+2026-12-04 21:36:49 TA2-opta nors K3 1 clients 10.89 q/s, p50 0.0916 s, p99 0.1134 s, disk 0.0 MB
+2026-12-04 21:36:51 TA2-opta nors K3 8 clients 59.45 q/s, p50 0.1304 s, p99 0.1902 s, disk 0.0 MB
+2026-12-04 21:36:53 TA2-opta nors K3 16 clients 87.94 q/s, p50 0.1583 s, p99 0.2833 s, disk 0.0 MB
+2026-12-04 21:37:10 TA2-opta K2 warm {"top1_vs_R": 0.78, "overlap10_vs_R": 0.854, "top1_vs_P0rs2": 0.6, "overlap10_vs_P0rs2": 0.712} p50 0.3386 s
+2026-12-04 21:38:01 TA2-opta K2 1 clients 2.93 q/s, p50 0.3347 s, p99 0.3971 s, disk 0.0 MB
+2026-12-04 21:38:08 TA2-opta K2 8 clients 20.83 q/s, p50 0.3664 s, p99 0.5328 s, disk 0.0 MB
+2026-12-04 21:38:13 TA2-opta K2 16 clients 30.52 q/s, p50 0.4646 s, p99 0.7789 s, disk 0.0 MB
+## numastat TA2-opta
+Stack                        0.00            0.11            0.11
+Private                   1972.50         6486.06         8458.56
+----------------  --------------- --------------- ---------------
+Total                     1972.50         6486.17         8458.67
+## perf stat TA2-opta K3 nors (20 s, 8 clients)
+   183,836,054,210      cycles                           #    1.755 GHz                       
+   389,821,277,180      instructions                     #    2.12  insn per cycle            
+        104,740.07 msec task-clock                       #    5.235 CPUs utilized             
+      20.007654407 seconds time elapsed
+## perf top symbols TA2-opta K3 nors
+grep: write error: Broken pipe
+    72.11%  [.] _RNvMs4_NtNtNtNtCskvuJQUvyWRN_12quantization10turboquant4simd5query3x64INtB7_9QuerySimdKj4_Kj2_E25dotprod_batch_avx512_vnniBd_                                                                              
+    13.69%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer23score_precomputed_batch                                                                                             
+     8.23%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCskvuJQUvyWRN_12quantization18encoded_vectors_tq16EncodedVectorsTQNtNtB4_2
+     2.88%  [.] _RNvXs0_NtCskvuJQUvyWRN_12quantization18encoded_vectors_tqINtB5_16EncodedVectorsTQNtNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized21quantized_ram_storage19QuantizedRamStorageENtNtB7_15encoded_vect
+     0.37%  [.] _RNvMs3_NtCsbRoSQjrkxvy_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs2caWYizeMRy_6qdrant                                                                                       
+     0.21%  [.] _RINvXs5_NtCsbRoSQjrkxvy_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCskON3XLYufnm_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs4sVbHT0YoXM_5serde7private2de7content14Content
+     0.09%  [.] _RNvNtNtNtCs4sVbHT0YoXM_5serde7private2de7content13content_clone                                                                                                                                            
+     0.09%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCskON3XLYufnm_10serde_core7private7content7ContentECs2caWYizeMRy_6qdrant                                                                                      
+     0.08%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer16precompute_query                                                                                                    
+     0.07%  [.] 0x0000000000172b09                                                                                                                                                                                          
+     0.07%  [.] _RNvMs2_NtNtCs8OIszwqdVE3_14regex_automata3dfa7onepassNtB5_3DFA20try_search_slots_imp                                                                                                                       
+     0.06%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment10id_tracker10compressed20external_to_internalNtB2_28CompressedExternalToInternal3get                                                                                      
+     0.06%  [.] _RINvXst_Cs8Pbnaouj2KT_8smallvecINtB6_8SmallVecAmj8_EINtNtNtNtCsgxBkk5gSRhY_4core4iter6traits7collect12FromIteratormE9from_iterINtNtNtBX_3ops5range5RangemEECsfRGHbYdg5g5_7segment                          
+     0.06%  [k] copy_mc_fragile                                                                                                                                                                                             
+2026-12-04 21:38:59 load K3 nors: 2750 queries in 45 s
+green 2026-12-04T21:39:22-05:00 (was green)
+binary stock: ed0aa7756bcb3b9f 2026-12-04T21:39:22-05:00
+## state: TA2-stock-r before measure
+2026-12-04T21:39:22-05:00
+Mem:             282         133          29           0         123         148
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+tq50k green ok 2 150261
+Rss: 7802648 kB Pss_Anon: 7697956 kB Pss_File: 103295 kB Anonymous: 7697956 kB Swap: 0 kB 
+2026-12-04 21:39:34 TA2-stock-r nors K3 warm {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.894, "ties_in_top10_mean": 0.42} p50 0.1138 s, disk 0.0 MB
+2026-12-04 21:39:51 TA2-stock-r nors K3 1 clients 8.98 q/s, p50 0.109 s, p99 0.1411 s, disk 0.0 MB
+2026-12-04 21:39:53 TA2-stock-r nors K3 8 clients 56.3 q/s, p50 0.1337 s, p99 0.1809 s, disk 0.0 MB
+2026-12-04 21:39:55 TA2-stock-r nors K3 16 clients 78.77 q/s, p50 0.184 s, p99 0.3102 s, disk 0.0 MB
+2026-12-04 21:40:12 TA2-stock-r K2 warm {"top1_vs_R": 0.8, "overlap10_vs_R": 0.854, "top1_vs_P0rs2": 0.58, "overlap10_vs_P0rs2": 0.712} p50 0.3157 s
+2026-12-04 21:41:00 TA2-stock-r K2 1 clients 3.11 q/s, p50 0.3138 s, p99 0.3773 s, disk 0.0 MB
+2026-12-04 21:41:07 TA2-stock-r K2 8 clients 22.75 q/s, p50 0.3309 s, p99 0.5102 s, disk 0.0 MB
+2026-12-04 21:41:11 TA2-stock-r K2 16 clients 35.91 q/s, p50 0.4007 s, p99 0.6108 s, disk 0.0 MB
+## numastat TA2-stock-r
+Stack                        0.00            0.10            0.10
+Private                   1618.67         6810.05         8428.72
+----------------  --------------- --------------- ---------------
+Total                     1618.67         6810.15         8428.82
+## perf stat TA2-stock-r K3 nors (20 s, 8 clients)
+   246,853,086,399      cycles                           #    2.110 GHz                       
+   653,201,007,133      instructions                     #    2.65  insn per cycle            
+        116,985.21 msec task-clock                       #    5.847 CPUs utilized             
+      20.007630912 seconds time elapsed
+## perf top symbols TA2-stock-r K3 nors
+grep: write error: Broken pipe
+    53.41%  [.] _RNvMs4_NtNtNtNtCskvuJQUvyWRN_12quantization10turboquant4simd5query3x64INtB7_9QuerySimdKj4_Kj2_E23dotprod_raw_avx512_vnniBd_                                                                                
+    27.74%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer17score_precomputed                                                                                                   
+     9.86%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCskvuJQUvyWRN_12quantization18encoded_vectors_tq16EncodedVectorsTQNtNtB4_2
+     7.32%  [.] _RNvMs_NtNtNtCskvuJQUvyWRN_12quantization10turboquant4simd5queryINtB4_9QuerySimdKj4_Kj2_E16dotprod_raw_bestBa_                                                                                              
+     0.23%  [.] _RNvMs3_NtCsbRoSQjrkxvy_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs2caWYizeMRy_6qdrant                                                                                       
+     0.14%  [.] _RINvXs5_NtCsbRoSQjrkxvy_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCskON3XLYufnm_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs4sVbHT0YoXM_5serde7private2de7content14Content
+     0.06%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer16precompute_query                                                                                                    
+     0.05%  [.] _RNvNtNtNtCs4sVbHT0YoXM_5serde7private2de7content13content_clone                                                                                                                                            
+     0.05%  [.] _RINvXst_Cs8Pbnaouj2KT_8smallvecINtB6_8SmallVecAmj8_EINtNtNtNtCsgxBkk5gSRhY_4core4iter6traits7collect12FromIteratormE9from_iterINtNtNtBX_3ops5range5RangemEECsfRGHbYdg5g5_7segment                          
+     0.04%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCskON3XLYufnm_10serde_core7private7content7ContentECs2caWYizeMRy_6qdrant                                                                                      
+     0.03%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment10id_tracker10compressed20external_to_internalNtB2_28CompressedExternalToInternal3get                                                                                      
+     0.03%  [.] _RNvMs2_NtNtCs8OIszwqdVE3_14regex_automata3dfa7onepassNtB5_3DFA20try_search_slots_imp                                                                                                                       
+     0.03%  [.] _RINvNvXs7_NtCsbRoSQjrkxvy_10serde_json2deINtB8_9SeqAccesspENtNtCskON3XLYufnm_10serde_core2de9SeqAccess17next_element_seed16has_next_elementNtNtBa_4read9SliceReadECs2caWYizeMRy_6qdrant                    
+     0.02%  [.] _rjem_je_arena_ptr_array_flush                                                                                                                                                                              
+2026-12-04 21:41:56 load K3 nors: 2300 queries in 45 s
+green 2026-12-04T21:42:18-05:00 (was green)
+binary opta: 0f92183f57b206ac 2026-12-04T21:42:19-05:00
+## state: TA2-opta-r before measure
+2026-12-04T21:42:19-05:00
+Mem:             282         133          28           0         123         148
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+tq50k green ok 2 150261
+Rss: 7962284 kB Pss_Anon: 7857388 kB Pss_File: 103443 kB Anonymous: 7857388 kB Swap: 0 kB 
+2026-12-04 21:42:28 TA2-opta-r nors K3 warm {"top1_vs_G2": 0.78, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.894, "ties_in_top10_mean": 0.42} p50 0.0861 s, disk 0.0 MB
+2026-12-04 21:42:41 TA2-opta-r nors K3 1 clients 11.26 q/s, p50 0.0875 s, p99 0.1149 s, disk 0.0 MB
+2026-12-04 21:42:44 TA2-opta-r nors K3 8 clients 63.87 q/s, p50 0.1182 s, p99 0.1824 s, disk 0.0 MB
+2026-12-04 21:42:46 TA2-opta-r nors K3 16 clients 87.88 q/s, p50 0.1626 s, p99 0.3132 s, disk 0.0 MB
+2026-12-04 21:43:03 TA2-opta-r K2 warm {"top1_vs_R": 0.78, "overlap10_vs_R": 0.854, "top1_vs_P0rs2": 0.6, "overlap10_vs_P0rs2": 0.712} p50 0.3325 s
+2026-12-04 21:43:54 TA2-opta-r K2 1 clients 2.95 q/s, p50 0.3297 s, p99 0.3986 s, disk 0.0 MB
+2026-12-04 21:44:01 TA2-opta-r K2 8 clients 21.31 q/s, p50 0.3605 s, p99 0.48 s, disk 0.0 MB
+2026-12-04 21:44:05 TA2-opta-r K2 16 clients 33.34 q/s, p50 0.4386 s, p99 0.714 s, disk 0.0 MB
+## numastat TA2-opta-r
+Stack                        0.00            0.11            0.11
+Private                   1521.75         6842.88         8364.64
+----------------  --------------- --------------- ---------------
+Total                     1521.75         6842.99         8364.74
+## perf stat TA2-opta-r K3 nors (20 s, 8 clients)
+   181,571,107,380      cycles                           #    1.754 GHz                       
+   384,624,090,432      instructions                     #    2.12  insn per cycle            
+        103,533.56 msec task-clock                       #    5.175 CPUs utilized             
+      20.007627349 seconds time elapsed
+## perf top symbols TA2-opta-r K3 nors
+grep:     72.08%  [.] _RNvMs4_NtNtNtNtCskvuJQUvyWRN_12quantization10turboquant4simd5query3x64INtB7_9QuerySimdKj4_Kj2_E25dotprod_batch_avx512_vnniBd_                                                                              
+    13.55%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer23score_precomputed_batch                                                                                             
+     8.01%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCskvuJQUvyWRN_12quantization18encoded_vectors_tq16EncodedVectorsTQNtNtB4_2
+     3.13%  [.] _RNvXs0_NtCskvuJQUvyWRN_12quantization18encoded_vectors_tqINtB5_16EncodedVectorsTQNtNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized21quantized_ram_storage19QuantizedRamStorageENtNtB7_15encoded_vect
+     0.33%  [.] _RNvMs3_NtCsbRoSQjrkxvy_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs2caWYizeMRy_6qdrant                                                                                       
+     0.23%  [.] _RINvXs5_NtCsbRoSQjrkxvy_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCskON3XLYufnm_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs4sVbHT0YoXM_5serde7private2de7content14Content
+     0.10%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment10id_tracker10compressed20external_to_internalNtB2_28CompressedExternalToInternal3get                                                                                      
+     0.09%  [.] _RNvNtNtNtCs4sVbHT0YoXM_5serde7private2de7content13content_clone                                                                                                                                            
+     0.08%  [k] copy_mc_fragile                                                                                                                                                                                             
+     0.08%  [.] _RNvMs_NtNtCskvuJQUvyWRN_12quantization10turboquant12quantizationNtB4_14TurboQuantizer16precompute_query                                                                                                    
+     0.07%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCskON3XLYufnm_10serde_core7private7content7ContentECs2caWYizeMRy_6qdrant                                                                                      
+     0.06%  [.] _RINvXst_Cs8Pbnaouj2KT_8smallvecINtB6_8SmallVecAmj8_EINtNtNtNtCsgxBkk5gSRhY_4core4iter6traits7collect12FromIteratormE9from_iterINtNtNtBX_3ops5range5RangemEECsfRGHbYdg5g5_7segment                          
+     0.06%  [k] sync_regs                                                                                                                                                                                                   
+     0.06%  [.] _RNvMsf_Cs8Pbnaouj2KT_8smallvecINtB5_8SmallVecAfj8_E6resizeCsfRGHbYdg5g5_7segment                                                                                                                           
+write error: Broken pipe
+2026-12-04 21:44:51 load K3 nors: 2700 queries in 45 s
+## part 2: binary, always_ram true
+green 2026-12-04T21:45:13-05:00 (was green)
+binary official: 984f46488bca713d 2026-12-04T21:45:13-05:00
+2026-12-04 21:45:14 TA-back: PATCH original quantization_config {"binary": {"always_ram": true}}
+2026-12-04 21:45:14 TA-back: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-04 21:45:29 TA-back: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 23:02:45 TA-back: 4651 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 23:02:45 TA-back: done, start 15 s, end 4651 s, rebuild True, P PASS: indexed segment original = [{"binary": {"always_ram": true}}]
+zfs settled: 82.5G	318G
+green 2026-12-04T23:03:12-05:00 (was green)
+binary official: 984f46488bca713d 2026-12-04T23:03:12-05:00
+## state: TA1-official before measure
+2026-12-04T23:03:12-05:00
+Mem:             282         126          36           0         122         156
+Swap:             47           2          44
+wdtest/qdrant-tq	82.5G	318G
+tq50k green ok 2 150261
+Rss: 5434708 kB Pss_Anon: 5329584 kB Pss_File: 103675 kB Anonymous: 5329584 kB Swap: 0 kB 
+2026-12-04 23:03:20 TA1-official nors K3 warm {"top1_vs_G2": 0.58, "overlap5_vs_G2": 0.736, "overlap10_vs_G2": 0.738, "ties_in_top10_mean": 0.9} p50 0.0682 s, disk 0.0 MB
+2026-12-04 23:03:30 TA1-official nors K3 1 clients 14.66 q/s, p50 0.0676 s, p99 0.0819 s, disk 0.0 MB
+2026-12-04 23:03:32 TA1-official nors K3 8 clients 69.86 q/s, p50 0.1091 s, p99 0.1721 s, disk 0.0 MB
+2026-12-04 23:03:33 TA1-official nors K3 16 clients 99.41 q/s, p50 0.1381 s, p99 0.2563 s, disk 0.0 MB
+2026-12-04 23:03:51 TA1-official K2 warm {"top1_vs_R": 0.62, "overlap10_vs_R": 0.708, "top1_vs_P0rs2": 0.96, "overlap10_vs_P0rs2": 0.966} p50 0.3466 s
+2026-12-04 23:04:31 TA1-official K2 1 clients 3.77 q/s, p50 0.2605 s, p99 0.3091 s, disk 0.0 MB
+2026-12-04 23:04:37 TA1-official K2 8 clients 25.03 q/s, p50 0.3031 s, p99 0.4527 s, disk 0.0 MB
+2026-12-04 23:04:41 TA1-official K2 16 clients 34.41 q/s, p50 0.4124 s, p99 0.7204 s, disk 0.0 MB
+## numastat TA1-official
+Stack                        0.10            0.00            0.10
+Private                   2549.52         3514.39         6063.91
+----------------  --------------- --------------- ---------------
+Total                     2549.62         3514.39         6064.01
+## perf stat TA1-official K3 nors (20 s, 8 clients)
+   179,645,325,666      cycles                           #    2.034 GHz                       
+   601,971,247,523      instructions                     #    3.35  insn per cycle            
+         88,333.67 msec task-clock                       #    4.415 CPUs utilized             
+      20.007805613 seconds time elapsed
+## perf top symbols TA1-official K3 nors
+grep: write error: Broken pipe
+    41.78%  [.] _RNCNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB4_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization22encoded_vectors_binary17EncodedVectorsBinh
+                       0x3c029a7
+    30.49%  [.] impl_xor_popcnt_sse_uint128                                                                                                                                                                                 
+                       0x3c029a7
+    17.45%  [.] _RNvXs0_NtCsclurDwMWUGx_12quantization22encoded_vectors_binaryhNtB5_13BitsStoreType10xor_popcnt                                                                                                             
+                       0x3c029a7
+     6.93%  [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization22encoded_vectors_binary17EncodedVectorsBinhNt
+     0.43%  [.] _RNvMs3_NtCs7X83Ahg4JpJ_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs5XBHN3fdaBB_10collection                                                                                  
+     0.24%  [.] _RINvXs5_NtCs7X83Ahg4JpJ_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCsciQEH6xhvRR_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs5PKkGfNA8WI_5serde7private2de7content14Content
+     0.12%  [k] vma_migratable                                                                                                                                                                                              
+     0.12%  [.] _RNvNtNtNtCs5PKkGfNA8WI_5serde7private2de7content13content_clone                                                                                                                                            
+     0.11%  [.] _RNvMs2_NtCsclurDwMWUGx_12quantization22encoded_vectors_binaryINtB5_17EncodedVectorsBinhINtNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized17quantized_storage16QuantizedStorageNtNtNtCsA5n6DcBtV3_6co
+     0.09%  [.] _RINvXst_Cs12qi1etoei0_8smallvecINtB6_8SmallVecAmj8_EINtNtNtNtCsgxBkk5gSRhY_4core4iter6traits7collect12FromIteratormE9from_iterINtNtNtBX_3ops5range5RangemEECsgQZU8J02QY7_7segment                          
+     0.08%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCsciQEH6xhvRR_10serde_core7private7content7ContentECs8qVGKdNf3IS_6qdrant                                                                                      
+2026-12-04 23:05:27 load K3 nors: 3250 queries in 45 s
+green 2026-12-04T23:05:44-05:00 (was green)
+binary stock: ed0aa7756bcb3b9f 2026-12-04T23:05:45-05:00
+## state: TA1-stock before measure
+2026-12-04T23:05:45-05:00
+Mem:             282         125          37           0         123         157
+Swap:             47           2          44
+wdtest/qdrant-tq	82.5G	318G
+tq50k green ok 2 150261
+Rss: 5118096 kB Pss_Anon: 5013568 kB Pss_File: 103095 kB Anonymous: 5013568 kB Swap: 0 kB 
+2026-12-04 23:05:52 TA1-stock nors K3 warm {"top1_vs_G2": 0.6, "overlap5_vs_G2": 0.736, "overlap10_vs_G2": 0.738, "ties_in_top10_mean": 0.9} p50 0.0679 s, disk 0.0 MB
+2026-12-04 23:06:01 TA1-stock nors K3 1 clients 15.9 q/s, p50 0.063 s, p99 0.0776 s, disk 0.0 MB
+2026-12-04 23:06:03 TA1-stock nors K3 8 clients 68.9 q/s, p50 0.1092 s, p99 0.1811 s, disk 0.0 MB
+2026-12-04 23:06:05 TA1-stock nors K3 16 clients 101.27 q/s, p50 0.1388 s, p99 0.2516 s, disk 0.0 MB
+2026-12-04 23:06:19 TA1-stock K2 warm {"top1_vs_R": 0.6, "overlap10_vs_R": 0.71, "top1_vs_P0rs2": 0.96, "overlap10_vs_P0rs2": 0.968} p50 0.2742 s
+2026-12-04 23:07:00 TA1-stock K2 1 clients 3.67 q/s, p50 0.2673 s, p99 0.3329 s, disk 0.0 MB
+2026-12-04 23:07:06 TA1-stock K2 8 clients 25.52 q/s, p50 0.294 s, p99 0.4372 s, disk 0.0 MB
+2026-12-04 23:07:10 TA1-stock K2 16 clients 40.09 q/s, p50 0.359 s, p99 0.5264 s, disk 0.0 MB
+## numastat TA1-stock
+Stack                        0.00            0.10            0.10
+Private                   1830.77         3946.45         5777.22
+----------------  --------------- --------------- ---------------
+Total                     1830.78         3946.54         5777.32
+## perf stat TA1-stock K3 nors (20 s, 8 clients)
+   168,749,912,131      cycles                           #    2.004 GHz                       
+   556,421,736,793      instructions                     #    3.30  insn per cycle            
+         84,221.33 msec task-clock                       #    4.209 CPUs utilized             
+      20.007707864 seconds time elapsed
+## perf top symbols TA1-stock K3 nors
+grep: write error: Broken pipe
+    44.90%  [.] _RNCNvMNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized29quantized_multivector_storageINtB4_27QuantizedMultivectorStorageINtNtCskvuJQUvyWRN_12quantization22encoded_vectors_binary17EncodedVectorsBinh
+                       0x3c029a7
+    27.30%  [.] impl_xor_popcnt_sse_uint128                                                                                                                                                                                 
+                       0x3c029a7
+    17.52%  [.] _RNvXs0_NtCskvuJQUvyWRN_12quantization22encoded_vectors_binaryhNtB5_13BitsStoreType10xor_popcnt                                                                                                             
+                       0x3c029a7
+     7.33%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCskvuJQUvyWRN_12quantization22encoded_vectors_binary17EncodedVectorsBinhNt
+     0.43%  [.] _RNvMs3_NtCsbRoSQjrkxvy_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs2caWYizeMRy_6qdrant                                                                                       
+     0.27%  [.] _RINvXs5_NtCsbRoSQjrkxvy_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCskON3XLYufnm_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs4sVbHT0YoXM_5serde7private2de7content14Content
+     0.13%  [.] _RNvNtNtNtCs4sVbHT0YoXM_5serde7private2de7content13content_clone                                                                                                                                            
+     0.09%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCskON3XLYufnm_10serde_core7private7content7ContentECs2caWYizeMRy_6qdrant                                                                                      
+     0.08%  [.] _RNvMs2_NtCskvuJQUvyWRN_12quantization22encoded_vectors_binaryINtB5_17EncodedVectorsBinhINtNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized17quantized_storage16QuantizedStorageNtNtNtCsj3V0syCpuA_6co
+     0.08%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment10id_tracker10compressed20external_to_internalNtB2_28CompressedExternalToInternal3get                                                                                      
+     0.07%  [.] _RINvNvXs7_NtCsbRoSQjrkxvy_10serde_json2deINtB8_9SeqAccesspENtNtCskON3XLYufnm_10serde_core2de9SeqAccess17next_element_seed16has_next_elementNtNtBa_4read9SliceReadECs2caWYizeMRy_6qdrant                    
+2026-12-04 23:07:55 load K3 nors: 3200 queries in 45 s
+green 2026-12-04T23:08:13-05:00 (was green)
+binary opta: 0f92183f57b206ac 2026-12-04T23:08:13-05:00
+## state: TA1-opta before measure
+2026-12-04T23:08:13-05:00
+Mem:             282         125          36           0         123         156
+Swap:             47           2          44
+wdtest/qdrant-tq	82.5G	318G
+tq50k green ok 2 150261
+Rss: 5669232 kB Pss_Anon: 5564656 kB Pss_File: 103172 kB Anonymous: 5564656 kB Swap: 0 kB 
+2026-12-04 23:08:22 TA1-opta nors K3 warm {"top1_vs_G2": 0.6, "overlap5_vs_G2": 0.736, "overlap10_vs_G2": 0.736, "ties_in_top10_mean": 0.9} p50 0.0801 s, disk 0.0 MB
+2026-12-04 23:08:34 TA1-opta nors K3 1 clients 12.35 q/s, p50 0.0797 s, p99 0.1 s, disk 0.0 MB
+2026-12-04 23:08:36 TA1-opta nors K3 8 clients 63.54 q/s, p50 0.1221 s, p99 0.1811 s, disk 0.0 MB
+2026-12-04 23:08:38 TA1-opta nors K3 16 clients 86.47 q/s, p50 0.165 s, p99 0.2892 s, disk 0.0 MB
+2026-12-04 23:08:55 TA1-opta K2 warm {"top1_vs_R": 0.6, "overlap10_vs_R": 0.708, "top1_vs_P0rs2": 0.98, "overlap10_vs_P0rs2": 0.968} p50 0.3351 s
+2026-12-04 23:09:46 TA1-opta K2 1 clients 2.95 q/s, p50 0.3327 s, p99 0.3955 s, disk 0.0 MB
+2026-12-04 23:09:53 TA1-opta K2 8 clients 21.41 q/s, p50 0.3547 s, p99 0.4782 s, disk 0.0 MB
+2026-12-04 23:09:58 TA1-opta K2 16 clients 30.43 q/s, p50 0.4651 s, p99 0.702 s, disk 0.0 MB
+## numastat TA1-opta
+Stack                        0.11            0.00            0.11
+Private                   2193.83         4065.98         6259.81
+----------------  --------------- --------------- ---------------
+Total                     2193.94         4065.98         6259.92
+## perf stat TA1-opta K3 nors (20 s, 8 clients)
+   229,054,381,769      cycles                           #    2.232 GHz                       
+   629,180,063,556      instructions                     #    2.75  insn per cycle            
+        102,626.52 msec task-clock                       #    5.129 CPUs utilized             
+      20.008095219 seconds time elapsed
+## perf top symbols TA1-opta K3 nors
+grep: write error: Broken pipe
+    35.89%  [.] _RNvMNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCskvuJQUvyWRN_12quantization22encoded_vectors_binary17EncodedVectorsBinhNt
+    32.57%  [.] _RNCNvYINtNtCskvuJQUvyWRN_12quantization22encoded_vectors_binary17EncodedVectorsBinhNtNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized21quantized_ram_storage19QuantizedRamStorageENtNtB9_15encoded_ve
+                       0x3c029a7
+    17.92%  [.] impl_xor_popcnt_sse_uint128                                                                                                                                                                                 
+                       0x3c029a7
+    11.59%  [.] _RNvXs0_NtCskvuJQUvyWRN_12quantization22encoded_vectors_binaryhNtB5_13BitsStoreType10xor_popcnt                                                                                                             
+                       0x3c029a7
+     0.26%  [.] _RNvMs3_NtCsbRoSQjrkxvy_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs2caWYizeMRy_6qdrant                                                                                       
+     0.17%  [.] _RINvXs5_NtCsbRoSQjrkxvy_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCskON3XLYufnm_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs4sVbHT0YoXM_5serde7private2de7content14Content
+     0.08%  [.] _RNvNtNtNtCs4sVbHT0YoXM_5serde7private2de7content13content_clone                                                                                                                                            
+     0.05%  [.] _RINvXst_Cs8Pbnaouj2KT_8smallvecINtB6_8SmallVecAmj8_EINtNtNtNtCsgxBkk5gSRhY_4core4iter6traits7collect12FromIteratormE9from_iterINtNtNtBX_3ops5range5RangemEECsfRGHbYdg5g5_7segment                          
+     0.05%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCskON3XLYufnm_10serde_core7private7content7ContentECs2caWYizeMRy_6qdrant                                                                                      
+     0.05%  [.] _RINvNvXs7_NtCsbRoSQjrkxvy_10serde_json2deINtB8_9SeqAccesspENtNtCskON3XLYufnm_10serde_core2de9SeqAccess17next_element_seed16has_next_elementNtNtBa_4read9SliceReadECs2caWYizeMRy_6qdrant                    
+     0.05%  [.] _RNvMs2_NtCskvuJQUvyWRN_12quantization22encoded_vectors_binaryINtB5_17EncodedVectorsBinhINtNtNtNtCsfRGHbYdg5g5_7segment14vector_storage9quantized17quantized_storage16QuantizedStorageNtNtNtCsj3V0syCpuA_6co
+2026-12-04 23:10:44 load K3 nors: 2800 queries in 45 s
+## end: official binary, baseline check
+green 2026-12-04T23:10:58-05:00 (was green)
+binary official: 984f46488bca713d 2026-12-04T23:10:58-05:00
+2026-12-04 23:10:58 baseline-check PASS config equals the config after part 1
+TA2 K3 TA2-official vs TA2-stock: ids equal 45/50, ids+scores equal 45/50, max |score diff| 0 DIFFERENT
+TA2 K3 TA2-official vs TA2-stock-r: ids equal 40/50, ids+scores equal 40/50, max |score diff| 0 DIFFERENT
+TA2 K3 TA2-official vs TA2-opta: ids equal 40/50, ids+scores equal 40/50, max |score diff| 0 DIFFERENT
+TA2 K3 TA2-official vs TA2-opta-r: ids equal 40/50, ids+scores equal 40/50, max |score diff| 0 DIFFERENT
+TA2 K2 TA2-official vs TA2-stock: ids equal 41/50, ids+scores equal 41/50, max |score diff| 0 DIFFERENT
+TA2 K2 TA2-official vs TA2-stock-r: ids equal 43/50, ids+scores equal 43/50, max |score diff| 0 DIFFERENT
+TA2 K2 TA2-official vs TA2-opta: ids equal 43/50, ids+scores equal 43/50, max |score diff| 0 DIFFERENT
+TA2 K2 TA2-official vs TA2-opta-r: ids equal 42/50, ids+scores equal 42/50, max |score diff| 0 DIFFERENT
+TA1 K3 TA1-official vs TA1-stock: ids equal 28/50, ids+scores equal 28/50, max |score diff| 0 DIFFERENT
+TA1 K3 TA1-official vs TA1-opta: ids equal 31/50, ids+scores equal 31/50, max |score diff| 0 DIFFERENT
+TA1 K2 TA1-official vs TA1-stock: ids equal 34/50, ids+scores equal 34/50, max |score diff| 0 DIFFERENT
+TA1 K2 TA1-official vs TA1-opta: ids equal 32/50, ids+scores equal 32/50, max |score diff| 0 DIFFERENT
+ta_compare.py: differences found (see above)
+## state: end
+2026-12-04T23:10:58-05:00
+Mem:             282         126          35           0         123         156
+Swap:             47           2          44
+wdtest/qdrant-tq	82.5G	318G
+tq50k green ok 2 150261
+Rss: 5979376 kB Pss_Anon: 5874444 kB Pss_File: 103626 kB Anonymous: 5874444 kB Swap: 0 kB 
+## end rc=0

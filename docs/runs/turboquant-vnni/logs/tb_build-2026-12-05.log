@@ -1,0 +1,23 @@
+## TB build 2026-12-04T23:48:22-05:00
+patching file lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
+patching file lib/quantization/src/encoded_vectors.rs
+patching file lib/quantization/src/encoded_vectors_tq.rs
+patching file lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
+/home/<user>/tq-build/optg/lib/quantization/src/encoded_vectors.rs:1
+/home/<user>/tq-build/optg/lib/quantization/src/encoded_vectors_tq.rs:1
+/home/<user>/tq-build/optg/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs:1
+build optg rc=0 1310 s
+   Compiling storage v0.2.0 (/qdrant/lib/storage)
+   Compiling qdrant v1.19.2 (/qdrant)
+    Finished `release` profile [optimized] target(s) in 21m 41s
+984f46488bca713df24ab6635c46968dd9499dd10cf18e4fd70826440e1da31f  /home/<user>/tq-build/bin/qdrant-official
+0f92183f57b206ac6a746536318fe1f72fa3edb9d7a8f5ffb5dfa0abdb1e3e82  /home/<user>/tq-build/bin/qdrant-opta
+68fa275d450e74576dc02101ea8cf27053df8bf2834fc4655bb19ac4c23c88f1  /home/<user>/tq-build/bin/qdrant-optg
+ed0aa7756bcb3b9f66d905937e0a98ef8d5897288357f6acf19197a20c51ebd0  /home/<user>/tq-build/bin/qdrant-stock
+## end rc=0
+## build-optg.log (tail)
+   Compiling shard v0.1.0 (/qdrant/lib/shard)
+   Compiling collection v0.4.2 (/qdrant/lib/collection)
+   Compiling storage v0.2.0 (/qdrant/lib/storage)
+   Compiling qdrant v1.19.2 (/qdrant)
+    Finished `release` profile [optimized] target(s) in 21m 41s

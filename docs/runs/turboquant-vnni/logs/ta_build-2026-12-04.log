@@ -1,0 +1,32 @@
+## TA build 2026-12-04T19:42:50-05:00
+docker.io/library/rust:1.98.1-bookworm
+build stock rc=101 71 s
+build opta rc=101 73 s
+total 8
+drwxr-xr-x 2 root        root        4096 Dec  4 19:43 .
+drwxrwxr-x 5 <user> <user> 4096 Dec  4 19:44 ..
+## end rc=1
+## TA build 2026-12-04T19:45:03-05:00
+docker.io/library/rust:1.98.1-bookworm
+build stock rc=0 1295 s
+build opta rc=0 1385 s
+total 178768
+drwxr-xr-x 2 <user> root            4096 Dec  4 20:08 .
+drwxrwxr-x 5 <user> <user>     4096 Dec  4 19:44 ..
+-rwxr-xr-x 1 root        root        91513440 Dec  4 20:08 qdrant-opta
+-rwxr-xr-x 1 root        root        91531144 Dec  4 20:06 qdrant-stock
+0f92183f57b206ac6a746536318fe1f72fa3edb9d7a8f5ffb5dfa0abdb1e3e82  /home/<user>/tq-build/bin/qdrant-opta
+ed0aa7756bcb3b9f66d905937e0a98ef8d5897288357f6acf19197a20c51ebd0  /home/<user>/tq-build/bin/qdrant-stock
+## end rc=0
+## build-stock.log (tail)
+   Compiling shard v0.1.0 (/qdrant/lib/shard)
+   Compiling collection v0.4.2 (/qdrant/lib/collection)
+   Compiling storage v0.2.0 (/qdrant/lib/storage)
+   Compiling qdrant v1.19.2 (/qdrant)
+    Finished `release` profile [optimized] target(s) in 21m 34s
+## build-opta.log (tail)
+   Compiling shard v0.1.0 (/qdrant/lib/shard)
+   Compiling collection v0.4.2 (/qdrant/lib/collection)
+   Compiling storage v0.2.0 (/qdrant/lib/storage)
+   Compiling qdrant v1.19.2 (/qdrant)
+    Finished `release` profile [optimized] target(s) in 23m 04s

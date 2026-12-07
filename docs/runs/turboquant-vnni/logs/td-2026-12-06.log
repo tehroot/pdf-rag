@@ -1,0 +1,1186 @@
+## TD 2026-12-06T13:29:39-05:00
+governor powersave, no_turbo 0, EPP balance_performance, nmi_watchdog 1
+ 13:29:40 up 3 days, 15:41,  1 user,  load average: 33.25, 16.22, 6.24
+## bits2
+green 2026-12-06T13:29:57-05:00
+binary official: 984f46488bca713d 2026-12-06T13:29:57-05:00
+2026-12-06 13:29:57 TD-bits2: PATCH original quantization_config {"turbo": {"bits": "bits2", "always_ram": true}}
+2026-12-06 13:29:57 TD-bits2: GET now shows original quantization_config = {"turbo": {"always_ram": true, "bits": "bits2"}}
+2026-12-06 13:30:12 TD-bits2: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 14:52:14 TD-bits2: 4936 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 14:52:14 TD-bits2: done, start 15 s, end 4936 s, rebuild True, P PASS: indexed segment original = [{"turbo": {"always_ram": true, "bits": "bits2"}}]
+zfs settled: 84.9G	315G
+green 2026-12-06T14:52:46-05:00
+binary stock: ed0aa7756bcb3b9f 2026-12-06T14:52:46-05:00
+threads 300
+2026-12-06 14:52:58 TD-stock nors K3 warm {"top1_vs_G2": 0.82, "overlap5_vs_G2": 0.916, "overlap10_vs_G2": 0.89, "ties_in_top10_mean": 0.44} p50 0.1106 s, disk 0.0 MB
+2026-12-06 14:53:15 TD-stock nors K3 1 clients 8.91 q/s, p50 0.1096 s, p99 0.1369 s, disk 0.0 MB
+2026-12-06 14:53:17 TD-stock nors K3 8 clients 57.18 q/s, p50 0.1323 s, p99 0.1831 s, disk 0.0 MB
+2026-12-06 14:53:19 TD-stock nors K3 16 clients 91.29 q/s, p50 0.157 s, p99 0.2493 s, disk 0.0 MB
+2026-12-06 14:54:56 TD-stock K2 warm {"top1_vs_R": 0.8, "overlap10_vs_R": 0.846, "top1_vs_P0rs2": 0.6, "overlap10_vs_P0rs2": 0.726} p50 1.8559 s
+2026-12-06 14:55:44 TD-stock K2 1 clients 3.12 q/s, p50 0.3131 s, p99 0.379 s, disk 0.0 MB
+2026-12-06 14:55:51 TD-stock K2 8 clients 21.43 q/s, p50 0.3548 s, p99 0.5248 s, disk 0.0 MB
+2026-12-06 14:55:56 TD-stock K2 16 clients 33.86 q/s, p50 0.4221 s, p99 0.6656 s, disk 0.0 MB
+## perf TD-stock K3 1
+ Performance counter stats for process id '435636':
+    42,335,464,424      cycles                           #    2.102 GHz                       
+    42,113,639,064      ref-cycles                       #    2.091 G/sec                     
+   113,692,862,103      instructions                     #    2.69  insn per cycle            
+         20,144.75 msec task-clock                       #    1.007 CPUs utilized             
+    41,770,058,237      core_power.lvl1_turbo_license    #    2.073 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012170259 seconds time elapsed
+host busy 1.2 % of 96 CPUs
+2026-12-06 14:56:37 TD-stock K3 1 clients 8.87 q/s, p50 0.1099 s, p99 0.1362 s, errors 0, client CPU 0.0 CPUs
+## perf TD-stock K3 2
+ Performance counter stats for process id '435636':
+    84,820,605,745      cycles                           #    2.114 GHz                       
+    84,026,610,696      ref-cycles                       #    2.094 G/sec                     
+   228,266,597,643      instructions                     #    2.69  insn per cycle            
+         40,120.76 msec task-clock                       #    2.005 CPUs utilized             
+    83,759,671,413      core_power.lvl1_turbo_license    #    2.088 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011778149 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 14:57:18 TD-stock K3 2 clients 17.93 q/s, p50 0.1087 s, p99 0.1351 s, errors 0, client CPU 0.01 CPUs
+## perf TD-stock K3 4
+ Performance counter stats for process id '435636':
+   169,478,483,582      cycles                           #    2.117 GHz                       
+   167,785,888,368      ref-cycles                       #    2.096 G/sec                     
+   456,986,715,751      instructions                     #    2.70  insn per cycle            
+         80,040.63 msec task-clock                       #    4.000 CPUs utilized             
+   167,622,938,357      core_power.lvl1_turbo_license    #    2.094 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011640695 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 14:58:00 TD-stock K3 4 clients 35.87 q/s, p50 0.1086 s, p99 0.1347 s, errors 0, client CPU 0.02 CPUs
+## perf TD-stock K3 8
+ Performance counter stats for process id '435636':
+   340,673,813,765      cycles                           #    2.130 GHz                       
+   335,375,127,192      ref-cycles                       #    2.097 G/sec                     
+   917,936,909,598      instructions                     #    2.69  insn per cycle            
+        159,933.46 msec task-clock                       #    7.992 CPUs utilized             
+   337,126,677,054      core_power.lvl1_turbo_license    #    2.108 G/sec                     
+         7,012,200      core_power.lvl2_turbo_license    #   43.844 K/sec                     
+      20.012932312 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 14:58:41 TD-stock K3 8 clients 72.07 q/s, p50 0.1083 s, p99 0.1355 s, errors 0, client CPU 0.03 CPUs
+## perf TD-stock K3 16
+ Performance counter stats for process id '435636':
+   725,055,919,068      cycles                           #    2.269 GHz                       
+   670,275,678,996      ref-cycles                       #    2.098 G/sec                     
+ 1,953,237,751,378      instructions                     #    2.69  insn per cycle            
+        319,551.83 msec task-clock                       #   15.969 CPUs utilized             
+   717,004,411,087      core_power.lvl1_turbo_license    #    2.244 G/sec                     
+           981,255      core_power.lvl2_turbo_license    #    3.071 K/sec                     
+      20.011262555 seconds time elapsed
+host busy 16.8 % of 96 CPUs
+2026-12-06 14:59:23 TD-stock K3 16 clients 153.33 q/s, p50 0.1034 s, p99 0.1292 s, errors 0, client CPU 0.07 CPUs
+## perf TD-stock K3 24
+ Performance counter stats for process id '435636':
+ 1,073,566,151,701      cycles                           #    2.241 GHz                       
+ 1,004,945,048,268      ref-cycles                       #    2.098 G/sec                     
+ 2,874,200,663,495      instructions                     #    2.68  insn per cycle            
+        479,102.70 msec task-clock                       #   23.940 CPUs utilized             
+ 1,063,149,524,878      core_power.lvl1_turbo_license    #    2.219 G/sec                     
+        75,941,786      core_power.lvl2_turbo_license    #  158.508 K/sec                     
+      20.012828785 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:00:04 TD-stock K3 24 clients 225.7 q/s, p50 0.1052 s, p99 0.1333 s, errors 0, client CPU 0.11 CPUs
+## perf TD-stock K3 32
+ Performance counter stats for process id '435636':
+ 1,482,691,728,688      cycles                           #    2.322 GHz                       
+ 1,339,684,859,772      ref-cycles                       #    2.098 G/sec                     
+ 3,949,477,109,696      instructions                     #    2.66  insn per cycle            
+        638,600.28 msec task-clock                       #   31.912 CPUs utilized             
+ 1,469,745,150,109      core_power.lvl1_turbo_license    #    2.302 G/sec                     
+       135,455,493      core_power.lvl2_turbo_license    #  212.113 K/sec                     
+      20.011450548 seconds time elapsed
+host busy 33.7 % of 96 CPUs
+2026-12-06 15:00:46 TD-stock K3 32 clients 309.93 q/s, p50 0.1012 s, p99 0.1302 s, errors 0, client CPU 0.16 CPUs
+## perf TD-stock K3 48
+ Performance counter stats for process id '435636':
+ 2,240,775,157,315      cycles                           #    2.338 GHz                       
+ 2,010,882,643,896      ref-cycles                       #    2.098 G/sec                     
+ 5,352,914,627,259      instructions                     #    2.39  insn per cycle            
+        958,433.94 msec task-clock                       #   47.894 CPUs utilized             
+ 2,223,936,955,740      core_power.lvl1_turbo_license    #    2.320 G/sec                     
+     5,350,423,721      core_power.lvl2_turbo_license    #    5.582 M/sec                     
+      20.011768953 seconds time elapsed
+host busy 50.3 % of 96 CPUs
+2026-12-06 15:01:27 TD-stock K3 48 clients 419.53 q/s, p50 0.1079 s, p99 0.188 s, errors 0, client CPU 0.18 CPUs
+## perf TD-stock K3 64
+ Performance counter stats for process id '435636':
+ 2,998,343,662,955      cycles                           #    2.345 GHz                       
+ 2,681,634,402,048      ref-cycles                       #    2.098 G/sec                     
+ 5,786,257,198,645      instructions                     #    1.93  insn per cycle            
+      1,278,476.90 msec task-clock                       #   63.889 CPUs utilized             
+ 2,964,688,825,635      core_power.lvl1_turbo_license    #    2.319 G/sec                     
+    17,306,545,580      core_power.lvl2_turbo_license    #   13.537 M/sec                     
+      20.010813843 seconds time elapsed
+host busy 67.1 % of 96 CPUs
+2026-12-06 15:02:09 TD-stock K3 64 clients 453.5 q/s, p50 0.143 s, p99 0.1955 s, errors 0, client CPU 0.21 CPUs
+## perf TD-stock K3 96
+ Performance counter stats for process id '435636':
+ 4,244,908,069,539      cycles                           #    2.276 GHz                       
+ 3,884,490,939,252      ref-cycles                       #    2.083 G/sec                     
+ 6,720,394,544,874      instructions                     #    1.58  insn per cycle            
+      1,864,725.21 msec task-clock                       #   93.174 CPUs utilized             
+ 4,208,373,801,439      core_power.lvl1_turbo_license    #    2.257 G/sec                     
+    35,032,143,243      core_power.lvl2_turbo_license    #   18.787 M/sec                     
+      20.013267116 seconds time elapsed
+host busy 97.7 % of 96 CPUs
+2026-12-06 15:02:50 TD-stock K3 96 clients 528.43 q/s, p50 0.1784 s, p99 0.2338 s, errors 0, client CPU 0.26 CPUs
+## perf TD-stock K2 1
+ Performance counter stats for process id '435636':
+    51,356,698,144      cycles                           #    2.543 GHz                       
+    42,232,673,952      ref-cycles                       #    2.092 G/sec                     
+   136,672,162,941      instructions                     #    2.66  insn per cycle            
+         20,191.39 msec task-clock                       #    1.009 CPUs utilized             
+    19,061,349,348      core_power.lvl1_turbo_license    #  944.034 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012792202 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 15:03:32 TD-stock K2 1 clients 3.63 q/s, p50 0.2688 s, p99 0.3314 s, errors 0, client CPU 0.0 CPUs
+## perf TD-stock K2 2
+ Performance counter stats for process id '435636':
+   101,843,717,629      cycles                           #    2.536 GHz                       
+    84,130,541,964      ref-cycles                       #    2.095 G/sec                     
+   272,971,921,186      instructions                     #    2.68  insn per cycle            
+         40,160.68 msec task-clock                       #    2.007 CPUs utilized             
+    37,477,102,182      core_power.lvl1_turbo_license    #  933.179 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012639581 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 15:04:14 TD-stock K2 2 clients 7.23 q/s, p50 0.2722 s, p99 0.3392 s, errors 0, client CPU 0.01 CPUs
+## perf TD-stock K2 4
+ Performance counter stats for process id '435636':
+   200,595,711,324      cycles                           #    2.503 GHz                       
+   168,042,881,748      ref-cycles                       #    2.097 G/sec                     
+   537,881,769,451      instructions                     #    2.68  insn per cycle            
+         80,146.80 msec task-clock                       #    4.005 CPUs utilized             
+    73,505,125,932      core_power.lvl1_turbo_license    #  917.131 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011706881 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 15:04:56 TD-stock K2 4 clients 14.17 q/s, p50 0.2794 s, p99 0.3411 s, errors 0, client CPU 0.01 CPUs
+## perf TD-stock K2 8
+ Performance counter stats for process id '435636':
+   400,152,122,549      cycles                           #    2.499 GHz                       
+   335,819,621,592      ref-cycles                       #    2.098 G/sec                     
+ 1,072,693,200,332      instructions                     #    2.68  insn per cycle            
+        160,101.64 msec task-clock                       #    8.000 CPUs utilized             
+   147,345,390,025      core_power.lvl1_turbo_license    #  920.324 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011602015 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 15:05:37 TD-stock K2 8 clients 28.2 q/s, p50 0.2786 s, p99 0.3423 s, errors 0, client CPU 0.02 CPUs
+## perf TD-stock K2 16
+ Performance counter stats for process id '435636':
+   798,741,884,475      cycles                           #    2.496 GHz                       
+   671,368,045,740      ref-cycles                       #    2.098 G/sec                     
+ 2,138,343,298,887      instructions                     #    2.68  insn per cycle            
+        320,006.66 msec task-clock                       #   15.992 CPUs utilized             
+   293,658,598,999      core_power.lvl1_turbo_license    #  917.664 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.010244257 seconds time elapsed
+host busy 16.8 % of 96 CPUs
+2026-12-06 15:06:19 TD-stock K2 16 clients 56.33 q/s, p50 0.2797 s, p99 0.3426 s, errors 0, client CPU 0.05 CPUs
+## perf TD-stock K2 24
+ Performance counter stats for process id '435636':
+ 1,198,886,652,033      cycles                           #    2.498 GHz                       
+ 1,006,980,987,936      ref-cycles                       #    2.098 G/sec                     
+ 3,199,036,881,413      instructions                     #    2.67  insn per cycle            
+        479,957.78 msec task-clock                       #   23.984 CPUs utilized             
+   440,625,981,080      core_power.lvl1_turbo_license    #  918.052 M/sec                     
+         3,339,600      core_power.lvl2_turbo_license    #    6.958 K/sec                     
+      20.011937289 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:07:01 TD-stock K2 24 clients 84.53 q/s, p50 0.2794 s, p99 0.3393 s, errors 0, client CPU 0.07 CPUs
+## perf TD-stock K2 32
+ Performance counter stats for process id '435636':
+ 1,615,716,915,113      cycles                           #    2.525 GHz                       
+ 1,342,610,668,308      ref-cycles                       #    2.098 G/sec                     
+ 4,281,930,823,448      instructions                     #    2.65  insn per cycle            
+        639,888.83 msec task-clock                       #   31.978 CPUs utilized             
+   594,788,118,969      core_power.lvl1_turbo_license    #  929.518 M/sec                     
+       195,843,501      core_power.lvl2_turbo_license    #  306.059 K/sec                     
+      20.010510500 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 15:07:43 TD-stock K2 32 clients 113.33 q/s, p50 0.2782 s, p99 0.3405 s, errors 0, client CPU 0.09 CPUs
+## perf TD-stock K2 48
+ Performance counter stats for process id '435636':
+ 2,440,001,853,096      cycles                           #    2.541 GHz                       
+ 2,013,983,970,684      ref-cycles                       #    2.098 G/sec                     
+ 5,901,459,176,494      instructions                     #    2.42  insn per cycle            
+        960,099.79 msec task-clock                       #   47.974 CPUs utilized             
+ 1,011,574,515,242      core_power.lvl1_turbo_license    #    1.054 G/sec                     
+     7,806,096,566      core_power.lvl2_turbo_license    #    8.131 M/sec                     
+      20.012753724 seconds time elapsed
+host busy 50.3 % of 96 CPUs
+2026-12-06 15:08:25 TD-stock K2 48 clients 155.3 q/s, p50 0.2996 s, p99 0.4577 s, errors 0, client CPU 0.1 CPUs
+## perf TD-stock K2 64
+ Performance counter stats for process id '435636':
+ 3,195,579,662,680      cycles                           #    2.496 GHz                       
+ 2,684,588,457,012      ref-cycles                       #    2.097 G/sec                     
+ 6,203,155,768,645      instructions                     #    1.94  insn per cycle            
+      1,280,376.13 msec task-clock                       #   63.981 CPUs utilized             
+ 1,637,185,863,982      core_power.lvl1_turbo_license    #    1.279 G/sec                     
+    40,668,167,070      core_power.lvl2_turbo_license    #   31.763 M/sec                     
+      20.011971358 seconds time elapsed
+host busy 67.0 % of 96 CPUs
+2026-12-06 15:09:07 TD-stock K2 64 clients 164.03 q/s, p50 0.3896 s, p99 0.5354 s, errors 0, client CPU 0.11 CPUs
+## perf TD-stock K2 96
+WARNING: Ignored open failure for pid 448127
+WARNING: Ignored open failure for pid 448731
+WARNING: Ignored open failure for pid 448734
+WARNING: Ignored open failure for pid 450088
+WARNING: Ignored open failure for pid 450812
+WARNING: Ignored open failure for pid 451561
+WARNING: Ignored open failure for pid 451578
+WARNING: Ignored open failure for pid 451610
+WARNING: Ignored open failure for pid 451615
+WARNING: Ignored open failure for pid 451619
+The sys_perf_event_open() syscall returned with 3 (No such process) for event (ref-cycles).
+host busy 96.9 % of 96 CPUs
+2026-12-06 15:09:49 TD-stock K2 96 clients 187.93 q/s, p50 0.5043 s, p99 0.637 s, errors 0, client CPU 0.14 CPUs
+## one socket (node 0) TD-stock
+pid 435636's current affinity list: 0-23,48-71
+## perf TD-stock-s1 K3 24
+ Performance counter stats for process id '435636':
+ 1,119,936,680,856      cycles                           #    2.336 GHz                       
+ 1,005,656,119,440      ref-cycles                       #    2.098 G/sec                     
+ 2,680,888,117,428      instructions                     #    2.39  insn per cycle            
+        479,388.08 msec task-clock                       #   23.955 CPUs utilized             
+ 1,112,049,760,803      core_power.lvl1_turbo_license    #    2.320 G/sec                     
+     2,833,770,248      core_power.lvl2_turbo_license    #    5.911 M/sec                     
+      20.012102218 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:10:31 TD-stock-s1 K3 24 clients 209.83 q/s, p50 0.1081 s, p99 0.1855 s, errors 0, client CPU 0.09 CPUs
+## perf TD-stock-s1 K3 48
+ Performance counter stats for process id '435636':
+ 2,117,216,379,182      cycles                           #    2.298 GHz                       
+ 1,927,448,919,816      ref-cycles                       #    2.092 G/sec                     
+ 3,397,047,089,510      instructions                     #    1.60  insn per cycle            
+        921,522.03 msec task-clock                       #   46.042 CPUs utilized             
+ 2,098,863,368,443      core_power.lvl1_turbo_license    #    2.278 G/sec                     
+    17,443,761,820      core_power.lvl2_turbo_license    #   18.929 M/sec                     
+      20.014865426 seconds time elapsed
+host busy 48.3 % of 96 CPUs
+2026-12-06 15:11:12 TD-stock-s1 K3 48 clients 266.73 q/s, p50 0.1765 s, p99 0.2325 s, errors 0, client CPU 0.14 CPUs
+## perf TD-stock-s1 K2 24
+ Performance counter stats for process id '435636':
+ 1,189,821,999,259      cycles                           #    2.478 GHz                       
+ 1,007,380,732,512      ref-cycles                       #    2.098 G/sec                     
+ 2,593,513,419,111      instructions                     #    2.18  insn per cycle            
+        480,162.89 msec task-clock                       #   23.992 CPUs utilized             
+   553,130,377,779      core_power.lvl1_turbo_license    #    1.152 G/sec                     
+    10,801,690,131      core_power.lvl2_turbo_license    #   22.496 M/sec                     
+      20.013381318 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:11:54 TD-stock-s1 K2 24 clients 68.17 q/s, p50 0.348 s, p99 0.4932 s, errors 0, client CPU 0.05 CPUs
+## perf TD-stock-s1 K2 48
+ Performance counter stats for process id '435636':
+ 2,189,635,637,160      cycles                           #    2.399 GHz                       
+ 1,906,460,698,716      ref-cycles                       #    2.089 G/sec                     
+ 3,509,944,752,612      instructions                     #    1.60  insn per cycle            
+        912,783.89 msec task-clock                       #   45.608 CPUs utilized             
+ 1,236,498,098,399      core_power.lvl1_turbo_license    #    1.355 G/sec                     
+    38,537,141,653      core_power.lvl2_turbo_license    #   42.219 M/sec                     
+      20.013822025 seconds time elapsed
+host busy 47.7 % of 96 CPUs
+2026-12-06 15:12:36 TD-stock-s1 K2 48 clients 93.0 q/s, p50 0.5102 s, p99 0.6515 s, errors 0, client CPU 0.06 CPUs
+pid 435636's current affinity list: 0-95
+Stack                        0.10            0.00            0.10
+Private                   7168.61         1242.88         8411.49
+----------------  --------------- --------------- ---------------
+Total                     7168.71         1242.88         8411.59
+green 2026-12-06T15:12:58-05:00
+binary optg: 68fa275d450e7457 2026-12-06T15:12:59-05:00
+threads 299
+2026-12-06 15:13:08 TD-optg nors K3 warm {"top1_vs_G2": 0.82, "overlap5_vs_G2": 0.916, "overlap10_vs_G2": 0.89, "ties_in_top10_mean": 0.44} p50 0.089 s, disk 0.0 MB
+2026-12-06 15:13:21 TD-optg nors K3 1 clients 11.27 q/s, p50 0.0879 s, p99 0.1107 s, disk 0.0 MB
+2026-12-06 15:13:24 TD-optg nors K3 8 clients 58.87 q/s, p50 0.129 s, p99 0.2035 s, disk 0.0 MB
+2026-12-06 15:13:26 TD-optg nors K3 16 clients 86.48 q/s, p50 0.1644 s, p99 0.3015 s, disk 0.0 MB
+2026-12-06 15:13:40 TD-optg K2 warm {"top1_vs_R": 0.82, "overlap10_vs_R": 0.846, "top1_vs_P0rs2": 0.58, "overlap10_vs_P0rs2": 0.726} p50 0.2905 s
+2026-12-06 15:14:25 TD-optg K2 1 clients 3.37 q/s, p50 0.2931 s, p99 0.3493 s, disk 0.0 MB
+2026-12-06 15:14:31 TD-optg K2 8 clients 23.79 q/s, p50 0.3229 s, p99 0.4767 s, disk 0.0 MB
+2026-12-06 15:14:35 TD-optg K2 16 clients 36.58 q/s, p50 0.3978 s, p99 0.7024 s, disk 0.0 MB
+## perf TD-optg K3 1
+ Performance counter stats for process id '455461':
+    35,526,333,795      cycles                           #    1.765 GHz                       
+    42,057,679,860      ref-cycles                       #    2.090 G/sec                     
+    76,235,388,757      instructions                     #    2.15  insn per cycle            
+         20,123.29 msec task-clock                       #    1.006 CPUs utilized             
+        84,278,008      core_power.lvl1_turbo_license    #    4.188 M/sec                     
+    34,718,451,058      core_power.lvl2_turbo_license    #    1.725 G/sec                     
+      20.012314341 seconds time elapsed
+host busy 1.2 % of 96 CPUs
+2026-12-06 15:15:17 TD-optg K3 1 clients 11.83 q/s, p50 0.0826 s, p99 0.1035 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg K3 2
+ Performance counter stats for process id '455461':
+    70,192,785,762      cycles                           #    1.751 GHz                       
+    83,907,625,620      ref-cycles                       #    2.094 G/sec                     
+   150,941,538,154      instructions                     #    2.15  insn per cycle            
+         40,077.34 msec task-clock                       #    2.003 CPUs utilized             
+       150,796,501      core_power.lvl1_turbo_license    #    3.763 M/sec                     
+    68,787,249,194      core_power.lvl2_turbo_license    #    1.716 G/sec                     
+      20.012071915 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 15:15:58 TD-optg K3 2 clients 23.5 q/s, p50 0.0825 s, p99 0.1033 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg K3 4
+ Performance counter stats for process id '455461':
+   140,101,767,489      cycles                           #    1.751 GHz                       
+   167,643,938,700      ref-cycles                       #    2.095 G/sec                     
+   302,246,438,746      instructions                     #    2.16  insn per cycle            
+         80,006.27 msec task-clock                       #    3.998 CPUs utilized             
+       297,702,020      core_power.lvl1_turbo_license    #    3.721 M/sec                     
+   137,414,728,521      core_power.lvl2_turbo_license    #    1.718 G/sec                     
+      20.011780211 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 15:16:39 TD-optg K3 4 clients 47.1 q/s, p50 0.0827 s, p99 0.1033 s, errors 0, client CPU 0.02 CPUs
+## perf TD-optg K3 8
+ Performance counter stats for process id '455461':
+   285,111,544,353      cycles                           #    1.785 GHz                       
+   334,844,314,728      ref-cycles                       #    2.096 G/sec                     
+   612,411,674,916      instructions                     #    2.15  insn per cycle            
+        159,751.22 msec task-clock                       #    7.983 CPUs utilized             
+       613,523,679      core_power.lvl1_turbo_license    #    3.840 M/sec                     
+   279,616,378,592      core_power.lvl2_turbo_license    #    1.750 G/sec                     
+      20.012657878 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 15:17:21 TD-optg K3 8 clients 95.53 q/s, p50 0.082 s, p99 0.1026 s, errors 0, client CPU 0.05 CPUs
+## perf TD-optg K3 16
+ Performance counter stats for process id '455461':
+   600,350,085,236      cycles                           #    1.881 GHz                       
+   669,241,350,876      ref-cycles                       #    2.097 G/sec                     
+ 1,286,851,951,973      instructions                     #    2.14  insn per cycle            
+        319,195.34 msec task-clock                       #   15.950 CPUs utilized             
+     1,409,234,899      core_power.lvl1_turbo_license    #    4.415 M/sec                     
+   588,734,115,696      core_power.lvl2_turbo_license    #    1.844 G/sec                     
+      20.012639239 seconds time elapsed
+host busy 16.8 % of 96 CPUs
+2026-12-06 15:18:02 TD-optg K3 16 clients 199.87 q/s, p50 0.0796 s, p99 0.1001 s, errors 0, client CPU 0.1 CPUs
+## perf TD-optg K3 24
+ Performance counter stats for process id '455461':
+   919,464,745,083      cycles                           #    1.922 GHz                       
+ 1,003,173,593,352      ref-cycles                       #    2.097 G/sec                     
+ 1,965,803,990,204      instructions                     #    2.14  insn per cycle            
+        478,421.66 msec task-clock                       #   23.906 CPUs utilized             
+     2,235,721,834      core_power.lvl1_turbo_license    #    4.673 M/sec                     
+   902,565,496,465      core_power.lvl2_turbo_license    #    1.887 G/sec                     
+      20.012445747 seconds time elapsed
+host busy 25.3 % of 96 CPUs
+2026-12-06 15:18:44 TD-optg K3 24 clients 305.87 q/s, p50 0.0774 s, p99 0.0979 s, errors 0, client CPU 0.16 CPUs
+## perf TD-optg K3 32
+ Performance counter stats for process id '455461':
+ 1,228,206,545,892      cycles                           #    1.925 GHz                       
+ 1,337,825,717,844      ref-cycles                       #    2.097 G/sec                     
+ 2,591,479,449,383      instructions                     #    2.11  insn per cycle            
+        637,949.47 msec task-clock                       #   31.882 CPUs utilized             
+     2,934,083,435      core_power.lvl1_turbo_license    #    4.599 M/sec                     
+ 1,207,769,164,810      core_power.lvl2_turbo_license    #    1.893 G/sec                     
+      20.009934341 seconds time elapsed
+host busy 33.7 % of 96 CPUs
+2026-12-06 15:19:25 TD-optg K3 32 clients 403.73 q/s, p50 0.0778 s, p99 0.1078 s, errors 0, client CPU 0.21 CPUs
+## perf TD-optg K3 48
+ Performance counter stats for process id '455461':
+ 1,884,145,016,191      cycles                           #    1.968 GHz                       
+ 2,008,025,132,064      ref-cycles                       #    2.098 G/sec                     
+ 3,632,448,396,608      instructions                     #    1.93  insn per cycle            
+        957,328.06 msec task-clock                       #   47.842 CPUs utilized             
+     3,641,274,243      core_power.lvl1_turbo_license    #    3.804 M/sec                     
+ 1,863,223,030,718      core_power.lvl2_turbo_license    #    1.946 G/sec                     
+      20.010342724 seconds time elapsed
+host busy 50.4 % of 96 CPUs
+2026-12-06 15:20:07 TD-optg K3 48 clients 562.73 q/s, p50 0.081 s, p99 0.1381 s, errors 0, client CPU 0.27 CPUs
+## perf TD-optg K3 64
+ Performance counter stats for process id '455461':
+ 2,519,455,899,654      cycles                           #    1.972 GHz                       
+ 2,680,302,151,380      ref-cycles                       #    2.098 G/sec                     
+ 3,993,856,895,580      instructions                     #    1.59  insn per cycle            
+      1,277,611.65 msec task-clock                       #   63.844 CPUs utilized             
+     2,499,227,777      core_power.lvl1_turbo_license    #    1.956 M/sec                     
+ 2,494,190,209,760      core_power.lvl2_turbo_license    #    1.952 G/sec                     
+      20.011341939 seconds time elapsed
+host busy 67.2 % of 96 CPUs
+2026-12-06 15:20:48 TD-optg K3 64 clients 620.2 q/s, p50 0.1043 s, p99 0.1428 s, errors 0, client CPU 0.28 CPUs
+## perf TD-optg K3 96
+ Performance counter stats for process id '455461':
+ 3,719,949,571,138      cycles                           #    1.998 GHz                       
+ 3,904,888,106,784      ref-cycles                       #    2.097 G/sec                     
+ 4,866,945,660,194      instructions                     #    1.31  insn per cycle            
+      1,861,708.04 msec task-clock                       #   93.026 CPUs utilized             
+       707,576,473      core_power.lvl1_turbo_license    #  380.068 K/sec                     
+ 3,715,545,528,421      core_power.lvl2_turbo_license    #    1.996 G/sec                     
+      20.012790931 seconds time elapsed
+host busy 97.8 % of 96 CPUs
+2026-12-06 15:21:29 TD-optg K3 96 clients 757.8 q/s, p50 0.1238 s, p99 0.16 s, errors 0, client CPU 0.37 CPUs
+## perf TD-optg K2 1
+ Performance counter stats for process id '455461':
+    49,254,267,956      cycles                           #    2.442 GHz                       
+    42,188,302,632      ref-cycles                       #    2.091 G/sec                     
+   123,684,999,296      instructions                     #    2.51  insn per cycle            
+         20,172.22 msec task-clock                       #    1.008 CPUs utilized             
+     1,987,588,585      core_power.lvl1_turbo_license    #   98.531 M/sec                     
+    11,858,413,966      core_power.lvl2_turbo_license    #  587.859 M/sec                     
+      20.012017993 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 15:22:11 TD-optg K2 1 clients 3.9 q/s, p50 0.2516 s, p99 0.3121 s, errors 0, client CPU 0.0 CPUs
+## perf TD-optg K2 2
+ Performance counter stats for process id '455461':
+    98,242,756,628      cycles                           #    2.446 GHz                       
+    84,117,143,544      ref-cycles                       #    2.095 G/sec                     
+   247,881,212,080      instructions                     #    2.52  insn per cycle            
+         40,157.39 msec task-clock                       #    2.007 CPUs utilized             
+     3,913,115,476      core_power.lvl1_turbo_license    #   97.444 M/sec                     
+    24,062,633,225      core_power.lvl2_turbo_license    #  599.208 M/sec                     
+      20.012120084 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 15:22:53 TD-optg K2 2 clients 7.87 q/s, p50 0.2484 s, p99 0.3011 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg K2 4
+ Performance counter stats for process id '455461':
+   191,839,357,966      cycles                           #    2.393 GHz                       
+   168,049,021,476      ref-cycles                       #    2.096 G/sec                     
+   490,738,385,538      instructions                     #    2.56  insn per cycle            
+         80,159.54 msec task-clock                       #    4.005 CPUs utilized             
+     7,575,864,019      core_power.lvl1_turbo_license    #   94.510 M/sec                     
+    45,526,040,978      core_power.lvl2_turbo_license    #  567.943 M/sec                     
+      20.012368677 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 15:23:35 TD-optg K2 4 clients 15.53 q/s, p50 0.2536 s, p99 0.3117 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg K2 8
+ Performance counter stats for process id '455461':
+   383,456,043,600      cycles                           #    2.395 GHz                       
+   335,786,217,564      ref-cycles                       #    2.097 G/sec                     
+   981,926,436,560      instructions                     #    2.56  insn per cycle            
+        160,106.19 msec task-clock                       #    8.000 CPUs utilized             
+    15,073,061,943      core_power.lvl1_turbo_license    #   94.144 M/sec                     
+    91,202,360,148      core_power.lvl2_turbo_license    #  569.637 M/sec                     
+      20.012435597 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 15:24:17 TD-optg K2 8 clients 31.1 q/s, p50 0.2533 s, p99 0.3105 s, errors 0, client CPU 0.02 CPUs
+## perf TD-optg K2 16
+ Performance counter stats for process id '455461':
+   764,966,322,925      cycles                           #    2.391 GHz                       
+   671,267,704,212      ref-cycles                       #    2.098 G/sec                     
+ 1,948,905,609,862      instructions                     #    2.55  insn per cycle            
+        320,000.84 msec task-clock                       #   15.991 CPUs utilized             
+    30,126,826,657      core_power.lvl1_turbo_license    #   94.146 M/sec                     
+   181,749,610,606      core_power.lvl2_turbo_license    #  567.966 M/sec                     
+      20.011357263 seconds time elapsed
+host busy 16.8 % of 96 CPUs
+2026-12-06 15:24:59 TD-optg K2 16 clients 61.83 q/s, p50 0.2551 s, p99 0.3114 s, errors 0, client CPU 0.05 CPUs
+## perf TD-optg K2 24
+ Performance counter stats for process id '455461':
+ 1,158,167,321,089      cycles                           #    2.413 GHz                       
+ 1,006,823,987,064      ref-cycles                       #    2.098 G/sec                     
+ 2,939,175,695,619      instructions                     #    2.54  insn per cycle            
+        479,936.70 msec task-clock                       #   23.981 CPUs utilized             
+    45,865,731,450      core_power.lvl1_turbo_license    #   95.566 M/sec                     
+   276,078,323,846      core_power.lvl2_turbo_license    #  575.239 M/sec                     
+      20.012800244 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:25:41 TD-optg K2 24 clients 93.4 q/s, p50 0.2525 s, p99 0.3099 s, errors 0, client CPU 0.07 CPUs
+## perf TD-optg K2 32
+ Performance counter stats for process id '455461':
+ 1,534,347,326,731      cycles                           #    2.398 GHz                       
+ 1,342,467,433,272      ref-cycles                       #    2.098 G/sec                     
+ 3,865,231,054,034      instructions                     #    2.52  insn per cycle            
+        639,907.19 msec task-clock                       #   31.976 CPUs utilized             
+    61,334,567,478      core_power.lvl1_turbo_license    #   95.849 M/sec                     
+   367,890,941,713      core_power.lvl2_turbo_license    #  574.913 M/sec                     
+      20.011997141 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 15:26:22 TD-optg K2 32 clients 122.27 q/s, p50 0.2578 s, p99 0.3171 s, errors 0, client CPU 0.09 CPUs
+## perf TD-optg K2 48
+ Performance counter stats for process id '455461':
+ 2,361,246,660,571      cycles                           #    2.460 GHz                       
+ 2,014,078,224,564      ref-cycles                       #    2.098 G/sec                     
+ 5,507,583,461,272      instructions                     #    2.33  insn per cycle            
+        959,913.35 msec task-clock                       #   47.967 CPUs utilized             
+    99,298,454,744      core_power.lvl1_turbo_license    #  103.445 M/sec                     
+   644,990,110,313      core_power.lvl2_turbo_license    #  671.925 M/sec                     
+      20.011896600 seconds time elapsed
+host busy 50.3 % of 96 CPUs
+2026-12-06 15:27:04 TD-optg K2 48 clients 174.47 q/s, p50 0.2646 s, p99 0.442 s, errors 0, client CPU 0.12 CPUs
+## perf TD-optg K2 64
+ Performance counter stats for process id '455461':
+ 3,071,662,061,253      cycles                           #    2.399 GHz                       
+ 2,686,579,814,772      ref-cycles                       #    2.098 G/sec                     
+ 5,685,953,836,343      instructions                     #    1.85  insn per cycle            
+      1,280,383.50 msec task-clock                       #   63.977 CPUs utilized             
+   149,670,542,117      core_power.lvl1_turbo_license    #  116.895 M/sec                     
+ 1,035,466,130,785      core_power.lvl2_turbo_license    #  808.716 M/sec                     
+      20.013163819 seconds time elapsed
+host busy 67.0 % of 96 CPUs
+2026-12-06 15:27:46 TD-optg K2 64 clients 180.5 q/s, p50 0.3531 s, p99 0.4936 s, errors 0, client CPU 0.13 CPUs
+## perf TD-optg K2 96
+ Performance counter stats for process id '455461':
+ 4,406,000,727,610      cycles                           #    2.370 GHz                       
+ 3,893,173,788,168      ref-cycles                       #    2.094 G/sec                     
+ 6,582,919,720,622      instructions                     #    1.49  insn per cycle            
+      1,858,978.18 msec task-clock                       #   92.883 CPUs utilized             
+   240,949,510,373      core_power.lvl1_turbo_license    #  129.614 M/sec                     
+ 1,714,753,936,612      core_power.lvl2_turbo_license    #  922.417 M/sec                     
+      20.014180165 seconds time elapsed
+host busy 97.2 % of 96 CPUs
+2026-12-06 15:28:28 TD-optg K2 96 clients 209.23 q/s, p50 0.4545 s, p99 0.6022 s, errors 0, client CPU 0.16 CPUs
+## one socket (node 0) TD-optg
+pid 455461's current affinity list: 0-23,48-71
+## perf TD-optg-s1 K3 24
+ Performance counter stats for process id '455461':
+   939,448,482,147      cycles                           #    1.962 GHz                       
+ 1,004,325,764,232      ref-cycles                       #    2.097 G/sec                     
+ 1,788,129,634,570      instructions                     #    1.90  insn per cycle            
+        478,889.78 msec task-clock                       #   23.930 CPUs utilized             
+     1,690,375,831      core_power.lvl1_turbo_license    #    3.530 M/sec                     
+   930,599,951,684      core_power.lvl2_turbo_license    #    1.943 G/sec                     
+      20.012362620 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:29:10 TD-optg-s1 K3 24 clients 279.2 q/s, p50 0.0818 s, p99 0.1366 s, errors 0, client CPU 0.13 CPUs
+## perf TD-optg-s1 K3 48
+ Performance counter stats for process id '455461':
+ 1,846,486,414,468      cycles                           #    1.998 GHz                       
+ 1,938,407,443,896      ref-cycles                       #    2.098 G/sec                     
+ 2,440,075,170,147      instructions                     #    1.32  insn per cycle            
+        924,085.59 msec task-clock                       #   46.174 CPUs utilized             
+       261,755,020      core_power.lvl1_turbo_license    #  283.258 K/sec                     
+ 1,844,772,170,757      core_power.lvl2_turbo_license    #    1.996 G/sec                     
+      20.013172010 seconds time elapsed
+host busy 48.5 % of 96 CPUs
+2026-12-06 15:29:51 TD-optg-s1 K3 48 clients 379.93 q/s, p50 0.1236 s, p99 0.1698 s, errors 0, client CPU 0.19 CPUs
+## perf TD-optg-s1 K2 24
+ Performance counter stats for process id '455461':
+ 1,137,026,886,808      cycles                           #    2.368 GHz                       
+ 1,007,368,364,520      ref-cycles                       #    2.098 G/sec                     
+ 2,358,713,569,503      instructions                     #    2.07  insn per cycle            
+        480,197.49 msec task-clock                       #   23.994 CPUs utilized             
+    48,420,715,023      core_power.lvl1_turbo_license    #  100.835 M/sec                     
+   354,222,298,249      core_power.lvl2_turbo_license    #  737.660 M/sec                     
+      20.013614931 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:30:33 TD-optg-s1 K2 24 clients 74.83 q/s, p50 0.3184 s, p99 0.451 s, errors 0, client CPU 0.05 CPUs
+## perf TD-optg-s1 K2 48
+ Performance counter stats for process id '455461':
+ 2,147,270,980,175      cycles                           #    2.373 GHz                       
+ 1,895,762,072,316      ref-cycles                       #    2.095 G/sec                     
+ 3,307,848,702,671      instructions                     #    1.54  insn per cycle            
+        904,827.25 msec task-clock                       #   45.211 CPUs utilized             
+   108,004,915,520      core_power.lvl1_turbo_license    #  119.365 M/sec                     
+   835,690,159,659      core_power.lvl2_turbo_license    #  923.591 M/sec                     
+      20.013401515 seconds time elapsed
+host busy 47.2 % of 96 CPUs
+2026-12-06 15:31:15 TD-optg-s1 K2 48 clients 104.87 q/s, p50 0.452 s, p99 0.6059 s, errors 0, client CPU 0.07 CPUs
+pid 455461's current affinity list: 0-95
+Stack                        0.04            0.06            0.10
+Private                   2397.27         6012.19         8409.46
+----------------  --------------- --------------- ---------------
+Total                     2397.31         6012.25         8409.56
+green 2026-12-06T15:31:38-05:00
+binary stock: ed0aa7756bcb3b9f 2026-12-06T15:31:38-05:00
+threads 300
+2026-12-06 15:31:50 TD-stock-r nors K3 warm {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.916, "overlap10_vs_G2": 0.89, "ties_in_top10_mean": 0.44} p50 0.1143 s, disk 0.0 MB
+2026-12-06 15:32:07 TD-stock-r nors K3 1 clients 8.82 q/s, p50 0.113 s, p99 0.1452 s, disk 0.0 MB
+2026-12-06 15:32:10 TD-stock-r nors K3 8 clients 58.36 q/s, p50 0.1301 s, p99 0.1908 s, disk 0.0 MB
+2026-12-06 15:32:12 TD-stock-r nors K3 16 clients 74.5 q/s, p50 0.1845 s, p99 0.3339 s, disk 0.0 MB
+2026-12-06 15:32:28 TD-stock-r K2 warm {"top1_vs_R": 0.78, "overlap10_vs_R": 0.846, "top1_vs_P0rs2": 0.58, "overlap10_vs_P0rs2": 0.726} p50 0.3172 s
+2026-12-06 15:33:16 TD-stock-r K2 1 clients 3.12 q/s, p50 0.3153 s, p99 0.3811 s, disk 0.0 MB
+2026-12-06 15:33:23 TD-stock-r K2 8 clients 21.52 q/s, p50 0.3538 s, p99 0.4835 s, disk 0.0 MB
+2026-12-06 15:33:27 TD-stock-r K2 16 clients 35.5 q/s, p50 0.4036 s, p99 0.5709 s, disk 0.0 MB
+## perf TD-stock-r K3 1
+ Performance counter stats for process id '473996':
+    42,731,150,274      cycles                           #    2.120 GHz                       
+    42,138,959,604      ref-cycles                       #    2.091 G/sec                     
+   114,422,954,279      instructions                     #    2.68  insn per cycle            
+         20,156.13 msec task-clock                       #    1.007 CPUs utilized             
+    42,061,453,284      core_power.lvl1_turbo_license    #    2.087 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012092328 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 15:34:09 TD-stock-r K3 1 clients 9.0 q/s, p50 0.1096 s, p99 0.136 s, errors 0, client CPU 0.0 CPUs
+## perf TD-stock-r K3 2
+ Performance counter stats for process id '473996':
+    85,865,057,006      cycles                           #    2.141 GHz                       
+    84,000,511,392      ref-cycles                       #    2.094 G/sec                     
+   227,818,857,564      instructions                     #    2.65  insn per cycle            
+         40,108.83 msec task-clock                       #    2.004 CPUs utilized             
+    84,849,772,913      core_power.lvl1_turbo_license    #    2.115 G/sec                     
+        26,600,448      core_power.lvl2_turbo_license    #  663.207 K/sec                     
+      20.011946067 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 15:34:50 TD-stock-r K3 2 clients 17.87 q/s, p50 0.1093 s, p99 0.1491 s, errors 0, client CPU 0.01 CPUs
+## perf TD-stock-r K3 4
+ Performance counter stats for process id '473996':
+   169,456,816,199      cycles                           #    2.118 GHz                       
+   167,744,629,416      ref-cycles                       #    2.096 G/sec                     
+   452,881,492,463      instructions                     #    2.67  insn per cycle            
+         80,025.45 msec task-clock                       #    3.999 CPUs utilized             
+   167,544,887,636      core_power.lvl1_turbo_license    #    2.094 G/sec                     
+        24,327,248      core_power.lvl2_turbo_license    #  303.994 K/sec                     
+      20.011773984 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 15:35:31 TD-stock-r K3 4 clients 35.63 q/s, p50 0.1088 s, p99 0.143 s, errors 0, client CPU 0.02 CPUs
+## perf TD-stock-r K3 8
+ Performance counter stats for process id '473996':
+   338,662,777,830      cycles                           #    2.119 GHz                       
+   335,209,384,104      ref-cycles                       #    2.097 G/sec                     
+   913,609,344,219      instructions                     #    2.70  insn per cycle            
+        159,853.86 msec task-clock                       #    7.988 CPUs utilized             
+   335,044,524,478      core_power.lvl1_turbo_license    #    2.096 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012698557 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 15:36:13 TD-stock-r K3 8 clients 71.7 q/s, p50 0.1087 s, p99 0.1354 s, errors 0, client CPU 0.04 CPUs
+## perf TD-stock-r K3 16
+ Performance counter stats for process id '473996':
+   728,385,742,628      cycles                           #    2.280 GHz                       
+   670,025,540,772      ref-cycles                       #    2.097 G/sec                     
+ 1,950,830,013,105      instructions                     #    2.68  insn per cycle            
+        319,442.83 msec task-clock                       #   15.963 CPUs utilized             
+   720,565,469,477      core_power.lvl1_turbo_license    #    2.256 G/sec                     
+        58,979,450      core_power.lvl2_turbo_license    #  184.632 K/sec                     
+      20.011817140 seconds time elapsed
+host busy 16.8 % of 96 CPUs
+2026-12-06 15:36:54 TD-stock-r K3 16 clients 153.3 q/s, p50 0.1033 s, p99 0.1314 s, errors 0, client CPU 0.08 CPUs
+## perf TD-stock-r K3 24
+ Performance counter stats for process id '473996':
+ 1,101,023,167,633      cycles                           #    2.299 GHz                       
+ 1,004,707,999,932      ref-cycles                       #    2.098 G/sec                     
+ 2,952,968,897,440      instructions                     #    2.68  insn per cycle            
+        478,958.96 msec task-clock                       #   23.933 CPUs utilized             
+ 1,089,311,461,971      core_power.lvl1_turbo_license    #    2.274 G/sec                     
+        28,737,138      core_power.lvl2_turbo_license    #   59.999 K/sec                     
+      20.012830930 seconds time elapsed
+host busy 25.3 % of 96 CPUs
+2026-12-06 15:37:36 TD-stock-r K3 24 clients 231.67 q/s, p50 0.1024 s, p99 0.129 s, errors 0, client CPU 0.12 CPUs
+## perf TD-stock-r K3 32
+ Performance counter stats for process id '473996':
+ 1,454,576,376,442      cycles                           #    2.277 GHz                       
+ 1,339,895,890,704      ref-cycles                       #    2.098 G/sec                     
+ 3,854,723,829,116      instructions                     #    2.65  insn per cycle            
+        638,721.34 msec task-clock                       #   31.915 CPUs utilized             
+ 1,442,722,946,960      core_power.lvl1_turbo_license    #    2.259 G/sec                     
+       352,154,586      core_power.lvl2_turbo_license    #  551.343 K/sec                     
+      20.012907342 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 15:38:17 TD-stock-r K3 32 clients 302.83 q/s, p50 0.1045 s, p99 0.142 s, errors 0, client CPU 0.15 CPUs
+## perf TD-stock-r K3 48
+ Performance counter stats for process id '473996':
+ 2,240,127,257,595      cycles                           #    2.337 GHz                       
+ 2,010,874,659,192      ref-cycles                       #    2.098 G/sec                     
+ 5,307,315,204,852      instructions                     #    2.37  insn per cycle            
+        958,464.99 msec task-clock                       #   47.895 CPUs utilized             
+ 2,222,403,063,448      core_power.lvl1_turbo_license    #    2.319 G/sec                     
+     5,774,585,960      core_power.lvl2_turbo_license    #    6.025 M/sec                     
+      20.011928407 seconds time elapsed
+host busy 50.3 % of 96 CPUs
+2026-12-06 15:38:59 TD-stock-r K3 48 clients 416.77 q/s, p50 0.1081 s, p99 0.1895 s, errors 0, client CPU 0.18 CPUs
+## perf TD-stock-r K3 64
+ Performance counter stats for process id '473996':
+ 3,000,985,029,716      cycles                           #    2.347 GHz                       
+ 2,682,018,896,088      ref-cycles                       #    2.097 G/sec                     
+ 5,806,471,030,514      instructions                     #    1.93  insn per cycle            
+      1,278,674.87 msec task-clock                       #   63.890 CPUs utilized             
+ 2,967,303,769,188      core_power.lvl1_turbo_license    #    2.321 G/sec                     
+    17,016,280,356      core_power.lvl2_turbo_license    #   13.308 M/sec                     
+      20.013662224 seconds time elapsed
+host busy 67.1 % of 96 CPUs
+2026-12-06 15:39:40 TD-stock-r K3 64 clients 455.4 q/s, p50 0.1423 s, p99 0.1957 s, errors 0, client CPU 0.21 CPUs
+## perf TD-stock-r K3 96
+WARNING: Ignored open failure for pid 479434
+WARNING: Ignored open failure for pid 480800
+WARNING: Ignored open failure for pid 480807
+WARNING: Ignored open failure for pid 481482
+WARNING: Ignored open failure for pid 481483
+WARNING: Ignored open failure for pid 481485
+WARNING: Ignored open failure for pid 481491
+WARNING: Ignored open failure for pid 482251
+WARNING: Ignored open failure for pid 482253
+WARNING: Ignored open failure for pid 482256
+ Performance counter stats for process id '473996':
+ 4,251,840,366,442      cycles                           #    2.277 GHz                       
+ 3,891,885,291,504      ref-cycles                       #    2.084 G/sec                     
+ 6,725,464,541,748      instructions                     #    1.58  insn per cycle            
+      1,867,548.73 msec task-clock                       #   93.313 CPUs utilized             
+ 4,215,297,826,646      core_power.lvl1_turbo_license    #    2.257 G/sec                     
+    35,256,809,423      core_power.lvl2_turbo_license    #   18.879 M/sec                     
+      20.013729309 seconds time elapsed
+host busy 97.8 % of 96 CPUs
+2026-12-06 15:40:22 TD-stock-r K3 96 clients 528.33 q/s, p50 0.1787 s, p99 0.2341 s, errors 0, client CPU 0.26 CPUs
+## perf TD-stock-r K2 1
+ Performance counter stats for process id '473996':
+    51,328,913,027      cycles                           #    2.546 GHz                       
+    42,165,152,484      ref-cycles                       #    2.092 G/sec                     
+   138,826,160,781      instructions                     #    2.70  insn per cycle            
+         20,157.47 msec task-clock                       #    1.007 CPUs utilized             
+    18,891,597,368      core_power.lvl1_turbo_license    #  937.201 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011611278 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 15:41:03 TD-stock-r K2 1 clients 3.67 q/s, p50 0.2656 s, p99 0.3235 s, errors 0, client CPU 0.0 CPUs
+## perf TD-stock-r K2 2
+ Performance counter stats for process id '473996':
+   102,386,848,227      cycles                           #    2.551 GHz                       
+    84,100,083,648      ref-cycles                       #    2.095 G/sec                     
+   276,629,403,481      instructions                     #    2.70  insn per cycle            
+         40,142.76 msec task-clock                       #    2.006 CPUs utilized             
+    37,809,409,286      core_power.lvl1_turbo_license    #  941.874 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012418722 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 15:41:45 TD-stock-r K2 2 clients 7.33 q/s, p50 0.2652 s, p99 0.325 s, errors 0, client CPU 0.01 CPUs
+## perf TD-stock-r K2 4
+ Performance counter stats for process id '473996':
+   203,293,473,717      cycles                           #    2.536 GHz                       
+   168,043,484,196      ref-cycles                       #    2.097 G/sec                     
+   544,840,381,964      instructions                     #    2.68  insn per cycle            
+         80,151.55 msec task-clock                       #    4.005 CPUs utilized             
+    75,150,818,868      core_power.lvl1_turbo_license    #  937.609 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012532325 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 15:42:27 TD-stock-r K2 4 clients 14.43 q/s, p50 0.2709 s, p99 0.3401 s, errors 0, client CPU 0.01 CPUs
+## perf TD-stock-r K2 8
+ Performance counter stats for process id '473996':
+   401,881,834,938      cycles                           #    2.510 GHz                       
+   335,872,747,140      ref-cycles                       #    2.098 G/sec                     
+ 1,079,194,512,434      instructions                     #    2.69  insn per cycle            
+        160,128.09 msec task-clock                       #    8.001 CPUs utilized             
+   147,971,830,578      core_power.lvl1_turbo_license    #  924.084 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.013021569 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 15:43:09 TD-stock-r K2 8 clients 28.4 q/s, p50 0.2784 s, p99 0.3399 s, errors 0, client CPU 0.02 CPUs
+## perf TD-stock-r K2 16
+ Performance counter stats for process id '473996':
+   778,943,785,418      cycles                           #    2.434 GHz                       
+   671,450,381,196      ref-cycles                       #    2.098 G/sec                     
+ 2,080,967,540,221      instructions                     #    2.67  insn per cycle            
+        320,067.02 msec task-clock                       #   15.994 CPUs utilized             
+   286,104,563,808      core_power.lvl1_turbo_license    #  893.890 M/sec                     
+        40,925,588      core_power.lvl2_turbo_license    #  127.866 K/sec                     
+      20.012145068 seconds time elapsed
+host busy 16.8 % of 96 CPUs
+2026-12-06 15:43:51 TD-stock-r K2 16 clients 54.97 q/s, p50 0.287 s, p99 0.3498 s, errors 0, client CPU 0.04 CPUs
+## perf TD-stock-r K2 24
+ Performance counter stats for process id '473996':
+ 1,199,068,825,790      cycles                           #    2.498 GHz                       
+ 1,007,007,308,412      ref-cycles                       #    2.098 G/sec                     
+ 3,196,977,918,353      instructions                     #    2.67  insn per cycle            
+        479,969.72 msec task-clock                       #   23.983 CPUs utilized             
+   441,089,586,812      core_power.lvl1_turbo_license    #  918.995 M/sec                     
+        78,462,935      core_power.lvl2_turbo_license    #  163.475 K/sec                     
+      20.012624910 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:44:33 TD-stock-r K2 24 clients 84.47 q/s, p50 0.2793 s, p99 0.3431 s, errors 0, client CPU 0.07 CPUs
+## perf TD-stock-r K2 32
+ Performance counter stats for process id '473996':
+ 1,586,613,960,741      cycles                           #    2.479 GHz                       
+ 1,342,763,592,072      ref-cycles                       #    2.098 G/sec                     
+ 4,190,166,835,948      instructions                     #    2.64  insn per cycle            
+        639,977.20 msec task-clock                       #   31.982 CPUs utilized             
+   585,128,884,760      core_power.lvl1_turbo_license    #  914.296 M/sec                     
+       167,489,209      core_power.lvl2_turbo_license    #  261.711 K/sec                     
+      20.010616568 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 15:45:15 TD-stock-r K2 32 clients 110.9 q/s, p50 0.2844 s, p99 0.3485 s, errors 0, client CPU 0.08 CPUs
+## perf TD-stock-r K2 48
+ Performance counter stats for process id '473996':
+ 2,414,792,641,113      cycles                           #    2.515 GHz                       
+ 2,014,641,704,124      ref-cycles                       #    2.098 G/sec                     
+ 5,621,285,848,665      instructions                     #    2.33  insn per cycle            
+        960,172.46 msec task-clock                       #   47.977 CPUs utilized             
+ 1,039,151,538,547      core_power.lvl1_turbo_license    #    1.082 G/sec                     
+    12,651,639,340      core_power.lvl2_turbo_license    #   13.176 M/sec                     
+      20.013144647 seconds time elapsed
+host busy 50.3 % of 96 CPUs
+2026-12-06 15:45:57 TD-stock-r K2 48 clients 148.53 q/s, p50 0.315 s, p99 0.4776 s, errors 0, client CPU 0.1 CPUs
+## perf TD-stock-r K2 64
+ Performance counter stats for process id '473996':
+ 3,225,100,458,033      cycles                           #    2.519 GHz                       
+ 2,683,934,910,048      ref-cycles                       #    2.096 G/sec                     
+ 6,382,361,996,700      instructions                     #    1.98  insn per cycle            
+      1,280,252.51 msec task-clock                       #   63.978 CPUs utilized             
+ 1,616,234,739,282      core_power.lvl1_turbo_license    #    1.262 G/sec                     
+    36,597,666,734      core_power.lvl2_turbo_license    #   28.586 M/sec                     
+      20.010943305 seconds time elapsed
+host busy 67.0 % of 96 CPUs
+2026-12-06 15:46:39 TD-stock-r K2 64 clients 168.7 q/s, p50 0.3766 s, p99 0.543 s, errors 0, client CPU 0.12 CPUs
+## perf TD-stock-r K2 96
+WARNING: Ignored open failure for pid 484827
+WARNING: Ignored open failure for pid 485416
+WARNING: Ignored open failure for pid 485421
+WARNING: Ignored open failure for pid 486087
+WARNING: Ignored open failure for pid 486089
+WARNING: Ignored open failure for pid 486746
+WARNING: Ignored open failure for pid 487390
+WARNING: Ignored open failure for pid 487399
+WARNING: Ignored open failure for pid 487405
+WARNING: Ignored open failure for pid 488137
+WARNING: Ignored open failure for pid 488138
+WARNING: Ignored open failure for pid 488140
+WARNING: Ignored open failure for pid 488141
+WARNING: Ignored open failure for pid 488142
+WARNING: Ignored open failure for pid 488145
+WARNING: Ignored open failure for pid 488146
+WARNING: Ignored open failure for pid 488906
+WARNING: Ignored open failure for pid 488907
+WARNING: Ignored open failure for pid 488908
+WARNING: Ignored open failure for pid 488914
+WARNING: Ignored open failure for pid 488921
+WARNING: Ignored open failure for pid 488926
+WARNING: Ignored open failure for pid 488932
+WARNING: Ignored open failure for pid 488943
+WARNING: Ignored open failure for pid 488951
+WARNING: Ignored open failure for pid 488958
+WARNING: Ignored open failure for pid 488960
+WARNING: Ignored open failure for pid 488961
+The sys_perf_event_open() syscall returned with 3 (No such process) for event (ref-cycles).
+host busy 98.4 % of 96 CPUs
+2026-12-06 15:47:21 TD-stock-r K2 96 clients 187.3 q/s, p50 0.5053 s, p99 0.637 s, errors 0, client CPU 0.14 CPUs
+## one socket (node 0) TD-stock-r
+pid 473996's current affinity list: 0-23,48-71
+## perf TD-stock-r-s1 K3 24
+ Performance counter stats for process id '473996':
+ 1,119,240,229,482      cycles                           #    2.335 GHz                       
+ 1,005,647,172,684      ref-cycles                       #    2.098 G/sec                     
+ 2,667,290,735,578      instructions                     #    2.38  insn per cycle            
+        479,377.58 msec task-clock                       #   23.954 CPUs utilized             
+ 1,111,436,096,395      core_power.lvl1_turbo_license    #    2.318 G/sec                     
+     2,786,150,489      core_power.lvl2_turbo_license    #    5.812 M/sec                     
+      20.012206360 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:48:02 TD-stock-r-s1 K3 24 clients 209.2 q/s, p50 0.1083 s, p99 0.1867 s, errors 0, client CPU 0.09 CPUs
+## perf TD-stock-r-s1 K3 48
+ Performance counter stats for process id '473996':
+ 2,098,743,636,279      cycles                           #    2.294 GHz                       
+ 1,912,703,949,660      ref-cycles                       #    2.090 G/sec                     
+ 3,378,875,404,600      instructions                     #    1.61  insn per cycle            
+        914,962.62 msec task-clock                       #   45.714 CPUs utilized             
+ 2,080,542,996,240      core_power.lvl1_turbo_license    #    2.274 G/sec                     
+    17,277,449,673      core_power.lvl2_turbo_license    #   18.883 M/sec                     
+      20.014874695 seconds time elapsed
+host busy 48.0 % of 96 CPUs
+2026-12-06 15:48:44 TD-stock-r-s1 K3 48 clients 265.8 q/s, p50 0.178 s, p99 0.2357 s, errors 0, client CPU 0.14 CPUs
+## perf TD-stock-r-s1 K2 24
+ Performance counter stats for process id '473996':
+ 1,190,674,440,015      cycles                           #    2.480 GHz                       
+ 1,007,415,903,480      ref-cycles                       #    2.098 G/sec                     
+ 2,604,728,117,764      instructions                     #    2.19  insn per cycle            
+        480,180.39 msec task-clock                       #   23.992 CPUs utilized             
+   560,607,937,058      core_power.lvl1_turbo_license    #    1.167 G/sec                     
+    10,572,974,565      core_power.lvl2_turbo_license    #   22.019 M/sec                     
+      20.013788786 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 15:49:26 TD-stock-r-s1 K2 24 clients 68.93 q/s, p50 0.3429 s, p99 0.4818 s, errors 0, client CPU 0.05 CPUs
+## perf TD-stock-r-s1 K2 48
+ Performance counter stats for process id '473996':
+ 2,217,477,114,137      cycles                           #    2.468 GHz                       
+ 1,883,253,984,444      ref-cycles                       #    2.096 G/sec                     
+ 3,576,024,361,344      instructions                     #    1.61  insn per cycle            
+        898,601.46 msec task-clock                       #   44.897 CPUs utilized             
+ 1,254,222,241,846      core_power.lvl1_turbo_license    #    1.396 G/sec                     
+    41,117,646,192      core_power.lvl2_turbo_license    #   45.757 M/sec                     
+      20.014955190 seconds time elapsed
+host busy 46.9 % of 96 CPUs
+2026-12-06 15:50:08 TD-stock-r-s1 K2 48 clients 94.4 q/s, p50 0.502 s, p99 0.6436 s, errors 0, client CPU 0.07 CPUs
+pid 473996's current affinity list: 0-95
+Stack                        0.10            0.00            0.10
+Private                   7575.55          840.26         8415.82
+----------------  --------------- --------------- ---------------
+Total                     7575.66          840.26         8415.92
+green 2026-12-06T15:50:30-05:00
+binary optg: 68fa275d450e7457 2026-12-06T15:50:30-05:00
+threads 300
+2026-12-06 15:50:39 TD-optg-r nors K3 warm {"top1_vs_G2": 0.78, "overlap5_vs_G2": 0.916, "overlap10_vs_G2": 0.89, "ties_in_top10_mean": 0.44} p50 0.0865 s, disk 0.0 MB
+2026-12-06 15:50:53 TD-optg-r nors K3 1 clients 11.23 q/s, p50 0.0884 s, p99 0.1105 s, disk 0.0 MB
+2026-12-06 15:50:55 TD-optg-r nors K3 8 clients 60.77 q/s, p50 0.1238 s, p99 0.2001 s, disk 0.0 MB
+2026-12-06 15:50:57 TD-optg-r nors K3 16 clients 83.01 q/s, p50 0.1712 s, p99 0.3024 s, disk 0.0 MB
+2026-12-06 15:51:12 TD-optg-r K2 warm {"top1_vs_R": 0.78, "overlap10_vs_R": 0.846, "top1_vs_P0rs2": 0.58, "overlap10_vs_P0rs2": 0.726} p50 0.2889 s
+2026-12-06 15:51:56 TD-optg-r K2 1 clients 3.41 q/s, p50 0.288 s, p99 0.3434 s, disk 0.0 MB
+2026-12-06 15:52:03 TD-optg-r K2 8 clients 22.04 q/s, p50 0.3406 s, p99 0.5262 s, disk 0.0 MB
+2026-12-06 15:52:07 TD-optg-r K2 16 clients 36.52 q/s, p50 0.3981 s, p99 0.5826 s, disk 0.0 MB
+## perf TD-optg-r K3 1
+ Performance counter stats for process id '492788':
+    35,163,381,272      cycles                           #    1.744 GHz                       
+    42,135,149,448      ref-cycles                       #    2.090 G/sec                     
+    75,738,473,451      instructions                     #    2.15  insn per cycle            
+         20,162.24 msec task-clock                       #    1.008 CPUs utilized             
+        81,827,550      core_power.lvl1_turbo_license    #    4.058 M/sec                     
+    34,317,198,038      core_power.lvl2_turbo_license    #    1.702 G/sec                     
+      20.011582189 seconds time elapsed
+host busy 1.2 % of 96 CPUs
+2026-12-06 15:52:48 TD-optg-r K3 1 clients 11.73 q/s, p50 0.0828 s, p99 0.103 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg-r K3 2
+ Performance counter stats for process id '492788':
+    70,666,693,735      cycles                           #    1.763 GHz                       
+    83,915,939,352      ref-cycles                       #    2.094 G/sec                     
+   152,750,605,601      instructions                     #    2.16  insn per cycle            
+         40,081.58 msec task-clock                       #    2.003 CPUs utilized             
+       153,585,672      core_power.lvl1_turbo_license    #    3.832 M/sec                     
+    69,251,901,230      core_power.lvl2_turbo_license    #    1.728 G/sec                     
+      20.011649697 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 15:53:30 TD-optg-r K3 2 clients 23.8 q/s, p50 0.0821 s, p99 0.1028 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg-r K3 4
+ Performance counter stats for process id '492788':
+   141,109,755,423      cycles                           #    1.764 GHz                       
+   167,649,719,916      ref-cycles                       #    2.095 G/sec                     
+   302,362,768,312      instructions                     #    2.14  insn per cycle            
+         80,014.81 msec task-clock                       #    3.998 CPUs utilized             
+       296,399,765      core_power.lvl1_turbo_license    #    3.704 M/sec                     
+   138,588,603,065      core_power.lvl2_turbo_license    #    1.732 G/sec                     
+      20.013114311 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 15:54:11 TD-optg-r K3 4 clients 47.13 q/s, p50 0.0827 s, p99 0.1035 s, errors 0, client CPU 0.02 CPUs
+## perf TD-optg-r K3 8
+ Performance counter stats for process id '492788':
+   288,465,366,264      cycles                           #    1.806 GHz                       
+   334,829,358,276      ref-cycles                       #    2.096 G/sec                     
+   619,161,401,982      instructions                     #    2.15  insn per cycle            
+        159,737.93 msec task-clock                       #    7.982 CPUs utilized             
+       635,522,175      core_power.lvl1_turbo_license    #    3.979 M/sec                     
+   283,027,728,045      core_power.lvl2_turbo_license    #    1.772 G/sec                     
+      20.011877553 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 15:54:52 TD-optg-r K3 8 clients 96.33 q/s, p50 0.0813 s, p99 0.1036 s, errors 0, client CPU 0.05 CPUs
+## perf TD-optg-r K3 16
+ Performance counter stats for process id '492788':
+   611,572,399,968      cycles                           #    1.916 GHz                       
+   669,248,461,896      ref-cycles                       #    2.097 G/sec                     
+ 1,313,309,094,858      instructions                     #    2.15  insn per cycle            
+        319,172.59 msec task-clock                       #   15.949 CPUs utilized             
+     1,480,490,507      core_power.lvl1_turbo_license    #    4.639 M/sec                     
+   600,414,100,591      core_power.lvl2_turbo_license    #    1.881 G/sec                     
+      20.011596961 seconds time elapsed
+host busy 16.9 % of 96 CPUs
+2026-12-06 15:55:34 TD-optg-r K3 16 clients 204.23 q/s, p50 0.0774 s, p99 0.0968 s, errors 0, client CPU 0.1 CPUs
+## perf TD-optg-r K3 24
+ Performance counter stats for process id '492788':
+   907,205,441,114      cycles                           #    1.896 GHz                       
+ 1,003,325,123,640      ref-cycles                       #    2.097 G/sec                     
+ 1,941,013,368,703      instructions                     #    2.14  insn per cycle            
+        478,495.79 msec task-clock                       #   23.911 CPUs utilized             
+     2,173,773,713      core_power.lvl1_turbo_license    #    4.543 M/sec                     
+   890,614,678,070      core_power.lvl2_turbo_license    #    1.861 G/sec                     
+      20.011831171 seconds time elapsed
+host busy 25.3 % of 96 CPUs
+2026-12-06 15:56:15 TD-optg-r K3 24 clients 301.57 q/s, p50 0.0788 s, p99 0.1007 s, errors 0, client CPU 0.15 CPUs
+## perf TD-optg-r K3 32
+ Performance counter stats for process id '492788':
+ 1,239,728,505,811      cycles                           #    1.944 GHz                       
+ 1,337,528,020,920      ref-cycles                       #    2.097 G/sec                     
+ 2,631,203,223,591      instructions                     #    2.12  insn per cycle            
+        637,798.26 msec task-clock                       #   31.873 CPUs utilized             
+     3,044,616,055      core_power.lvl1_turbo_license    #    4.774 M/sec                     
+ 1,217,550,641,489      core_power.lvl2_turbo_license    #    1.909 G/sec                     
+      20.010344422 seconds time elapsed
+host busy 33.7 % of 96 CPUs
+2026-12-06 15:56:57 TD-optg-r K3 32 clients 409.77 q/s, p50 0.0763 s, p99 0.1047 s, errors 0, client CPU 0.22 CPUs
+## perf TD-optg-r K3 48
+ Performance counter stats for process id '492788':
+ 1,872,966,417,910      cycles                           #    1.956 GHz                       
+ 2,008,278,757,968      ref-cycles                       #    2.097 G/sec                     
+ 3,521,256,904,842      instructions                     #    1.88  insn per cycle            
+        957,484.20 msec task-clock                       #   47.848 CPUs utilized             
+     3,284,693,652      core_power.lvl1_turbo_license    #    3.431 M/sec                     
+ 1,851,639,228,864      core_power.lvl2_turbo_license    #    1.934 G/sec                     
+      20.010987146 seconds time elapsed
+host busy 50.4 % of 96 CPUs
+2026-12-06 15:57:38 TD-optg-r K3 48 clients 545.97 q/s, p50 0.0831 s, p99 0.1392 s, errors 0, client CPU 0.26 CPUs
+## perf TD-optg-r K3 64
+ Performance counter stats for process id '492788':
+ 2,517,943,224,728      cycles                           #    1.971 GHz                       
+ 2,680,351,307,508      ref-cycles                       #    2.098 G/sec                     
+ 3,984,848,506,045      instructions                     #    1.58  insn per cycle            
+      1,277,588.50 msec task-clock                       #   63.849 CPUs utilized             
+     2,393,953,120      core_power.lvl1_turbo_license    #    1.874 M/sec                     
+ 2,491,942,938,920      core_power.lvl2_turbo_license    #    1.951 G/sec                     
+      20.009618510 seconds time elapsed
+host busy 67.2 % of 96 CPUs
+2026-12-06 15:58:19 TD-optg-r K3 64 clients 619.1 q/s, p50 0.1043 s, p99 0.1425 s, errors 0, client CPU 0.29 CPUs
+## perf TD-optg-r K3 96
+ Performance counter stats for process id '492788':
+ 3,718,515,249,785      cycles                           #    1.998 GHz                       
+ 3,903,874,427,040      ref-cycles                       #    2.097 G/sec                     
+ 4,871,833,676,139      instructions                     #    1.31  insn per cycle            
+      1,861,365.86 msec task-clock                       #   92.991 CPUs utilized             
+       837,063,956      core_power.lvl1_turbo_license    #  449.704 K/sec                     
+ 3,714,800,248,439      core_power.lvl2_turbo_license    #    1.996 G/sec                     
+      20.016582267 seconds time elapsed
+host busy 97.8 % of 96 CPUs
+2026-12-06 15:59:01 TD-optg-r K3 96 clients 758.57 q/s, p50 0.1237 s, p99 0.1598 s, errors 0, client CPU 0.37 CPUs
+## perf TD-optg-r K2 1
+ Performance counter stats for process id '492788':
+    49,222,946,564      cycles                           #    2.442 GHz                       
+    42,157,055,724      ref-cycles                       #    2.092 G/sec                     
+   125,702,569,423      instructions                     #    2.55  insn per cycle            
+         20,156.26 msec task-clock                       #    1.007 CPUs utilized             
+     1,964,101,744      core_power.lvl1_turbo_license    #   97.444 M/sec                     
+    11,617,948,207      core_power.lvl2_turbo_license    #  576.394 M/sec                     
+      20.012516824 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 15:59:43 TD-optg-r K2 1 clients 3.97 q/s, p50 0.2476 s, p99 0.2985 s, errors 0, client CPU 0.0 CPUs
+## perf TD-optg-r K2 2
+ Performance counter stats for process id '492788':
+    98,499,790,336      cycles                           #    2.453 GHz                       
+    84,104,873,412      ref-cycles                       #    2.095 G/sec                     
+   251,854,846,352      instructions                     #    2.56  insn per cycle            
+         40,148.34 msec task-clock                       #    2.006 CPUs utilized             
+     3,973,147,339      core_power.lvl1_turbo_license    #   98.962 M/sec                     
+    23,403,339,864      core_power.lvl2_turbo_license    #  582.922 M/sec                     
+      20.011860533 seconds time elapsed
+host busy 2.2 % of 96 CPUs
+2026-12-06 16:00:24 TD-optg-r K2 2 clients 8.0 q/s, p50 0.2466 s, p99 0.2965 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg-r K2 4
+ Performance counter stats for process id '492788':
+   193,370,027,759      cycles                           #    2.413 GHz                       
+   167,993,725,872      ref-cycles                       #    2.096 G/sec                     
+   495,130,404,644      instructions                     #    2.56  insn per cycle            
+         80,133.74 msec task-clock                       #    4.004 CPUs utilized             
+     7,708,652,344      core_power.lvl1_turbo_license    #   96.197 M/sec                     
+    46,023,022,544      core_power.lvl2_turbo_license    #  574.328 M/sec                     
+      20.011770868 seconds time elapsed
+host busy 4.3 % of 96 CPUs
+2026-12-06 16:01:06 TD-optg-r K2 4 clients 15.6 q/s, p50 0.2527 s, p99 0.3077 s, errors 0, client CPU 0.01 CPUs
+## perf TD-optg-r K2 8
+ Performance counter stats for process id '492788':
+   382,770,680,974      cycles                           #    2.391 GHz                       
+   335,784,920,688      ref-cycles                       #    2.097 G/sec                     
+   980,705,766,809      instructions                     #    2.56  insn per cycle            
+        160,108.02 msec task-clock                       #    8.000 CPUs utilized             
+    15,001,773,325      core_power.lvl1_turbo_license    #   93.698 M/sec                     
+    91,272,621,658      core_power.lvl2_turbo_license    #  570.069 M/sec                     
+      20.012788702 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 16:01:48 TD-optg-r K2 8 clients 31.1 q/s, p50 0.2529 s, p99 0.3093 s, errors 0, client CPU 0.02 CPUs
+## perf TD-optg-r K2 16
+ Performance counter stats for process id '492788':
+   769,938,645,634      cycles                           #    2.406 GHz                       
+   671,292,980,064      ref-cycles                       #    2.098 G/sec                     
+ 1,966,121,108,342      instructions                     #    2.55  insn per cycle            
+        320,002.40 msec task-clock                       #   15.990 CPUs utilized             
+    30,358,751,505      core_power.lvl1_turbo_license    #   94.870 M/sec                     
+   183,525,937,142      core_power.lvl2_turbo_license    #  573.514 M/sec                     
+      20.012123233 seconds time elapsed
+host busy 16.8 % of 96 CPUs
+2026-12-06 16:02:30 TD-optg-r K2 16 clients 62.4 q/s, p50 0.2524 s, p99 0.3086 s, errors 0, client CPU 0.05 CPUs
+## perf TD-optg-r K2 24
+ Performance counter stats for process id '492788':
+ 1,119,388,025,374      cycles                           #    2.332 GHz                       
+ 1,006,879,803,720      ref-cycles                       #    2.098 G/sec                     
+ 2,853,106,976,427      instructions                     #    2.55  insn per cycle            
+        479,974.90 msec task-clock                       #   23.986 CPUs utilized             
+    44,024,087,578      core_power.lvl1_turbo_license    #   91.722 M/sec                     
+   267,832,558,687      core_power.lvl2_turbo_license    #  558.014 M/sec                     
+      20.010921058 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 16:03:12 TD-optg-r K2 24 clients 90.57 q/s, p50 0.2611 s, p99 0.3163 s, errors 0, client CPU 0.07 CPUs
+## perf TD-optg-r K2 32
+ Performance counter stats for process id '492788':
+ 1,555,929,755,109      cycles                           #    2.432 GHz                       
+ 1,342,311,085,500      ref-cycles                       #    2.098 G/sec                     
+ 3,947,114,807,045      instructions                     #    2.54  insn per cycle            
+        639,814.55 msec task-clock                       #   31.973 CPUs utilized             
+    62,213,763,498      core_power.lvl1_turbo_license    #   97.237 M/sec                     
+   373,117,555,025      core_power.lvl2_turbo_license    #  583.165 M/sec                     
+      20.011148527 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 16:03:54 TD-optg-r K2 32 clients 125.43 q/s, p50 0.2512 s, p99 0.3079 s, errors 0, client CPU 0.1 CPUs
+## perf TD-optg-r K2 48
+ Performance counter stats for process id '492788':
+ 2,362,008,821,061      cycles                           #    2.461 GHz                       
+ 2,013,979,485,756      ref-cycles                       #    2.098 G/sec                     
+ 5,524,872,303,700      instructions                     #    2.34  insn per cycle            
+        959,880.00 msec task-clock                       #   47.968 CPUs utilized             
+    98,149,947,044      core_power.lvl1_turbo_license    #  102.252 M/sec                     
+   645,180,949,422      core_power.lvl2_turbo_license    #  672.148 M/sec                     
+      20.010694066 seconds time elapsed
+host busy 50.3 % of 96 CPUs
+2026-12-06 16:04:36 TD-optg-r K2 48 clients 175.5 q/s, p50 0.2629 s, p99 0.4368 s, errors 0, client CPU 0.12 CPUs
+## perf TD-optg-r K2 64
+ Performance counter stats for process id '492788':
+ 3,068,695,653,360      cycles                           #    2.397 GHz                       
+ 2,685,890,687,760      ref-cycles                       #    2.098 G/sec                     
+ 5,754,236,737,343      instructions                     #    1.88  insn per cycle            
+      1,280,239.93 msec task-clock                       #   63.977 CPUs utilized             
+   144,815,633,622      core_power.lvl1_turbo_license    #  113.116 M/sec                     
+ 1,053,481,855,697      core_power.lvl2_turbo_license    #  822.878 M/sec                     
+      20.011033666 seconds time elapsed
+host busy 67.0 % of 96 CPUs
+2026-12-06 16:05:18 TD-optg-r K2 64 clients 182.37 q/s, p50 0.3498 s, p99 0.4969 s, errors 0, client CPU 0.13 CPUs
+## perf TD-optg-r K2 96
+ Performance counter stats for process id '492788':
+ 4,384,514,833,560      cycles                           #    2.359 GHz                       
+ 3,893,190,709,296      ref-cycles                       #    2.095 G/sec                     
+ 6,613,248,753,317      instructions                     #    1.51  insn per cycle            
+      1,858,716.18 msec task-clock                       #   92.873 CPUs utilized             
+   231,238,815,618      core_power.lvl1_turbo_license    #  124.408 M/sec                     
+ 1,716,260,022,963      core_power.lvl2_turbo_license    #  923.358 M/sec                     
+      20.013426526 seconds time elapsed
+host busy 97.2 % of 96 CPUs
+2026-12-06 16:06:00 TD-optg-r K2 96 clients 210.33 q/s, p50 0.4533 s, p99 0.5918 s, errors 0, client CPU 0.15 CPUs
+## one socket (node 0) TD-optg-r
+pid 492788's current affinity list: 0-23,48-71
+## perf TD-optg-r-s1 K3 24
+ Performance counter stats for process id '492788':
+   938,614,025,767      cycles                           #    1.960 GHz                       
+ 1,004,276,155,092      ref-cycles                       #    2.097 G/sec                     
+ 1,793,987,981,816      instructions                     #    1.91  insn per cycle            
+        478,882.89 msec task-clock                       #   23.929 CPUs utilized             
+     1,676,808,805      core_power.lvl1_turbo_license    #    3.502 M/sec                     
+   929,637,534,288      core_power.lvl2_turbo_license    #    1.941 G/sec                     
+      20.012370599 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 16:06:41 TD-optg-r-s1 K3 24 clients 279.4 q/s, p50 0.0818 s, p99 0.1358 s, errors 0, client CPU 0.13 CPUs
+## perf TD-optg-r-s1 K3 48
+ Performance counter stats for process id '492788':
+ 1,841,398,720,957      cycles                           #    1.998 GHz                       
+ 1,932,942,198,684      ref-cycles                       #    2.098 G/sec                     
+ 2,444,326,455,686      instructions                     #    1.33  insn per cycle            
+        921,501.90 msec task-clock                       #   46.045 CPUs utilized             
+       283,754,615      core_power.lvl1_turbo_license    #  307.926 K/sec                     
+ 1,839,315,997,941      core_power.lvl2_turbo_license    #    1.996 G/sec                     
+      20.013043224 seconds time elapsed
+host busy 48.4 % of 96 CPUs
+2026-12-06 16:07:23 TD-optg-r-s1 K3 48 clients 380.5 q/s, p50 0.1235 s, p99 0.1715 s, errors 0, client CPU 0.18 CPUs
+## perf TD-optg-r-s1 K2 24
+ Performance counter stats for process id '492788':
+ 1,134,407,832,184      cycles                           #    2.363 GHz                       
+ 1,007,286,229,656      ref-cycles                       #    2.098 G/sec                     
+ 2,393,534,547,278      instructions                     #    2.11  insn per cycle            
+        480,158.87 msec task-clock                       #   23.992 CPUs utilized             
+    46,788,603,723      core_power.lvl1_turbo_license    #   97.444 M/sec                     
+   366,980,345,340      core_power.lvl2_turbo_license    #  764.289 M/sec                     
+      20.013697250 seconds time elapsed
+host busy 25.2 % of 96 CPUs
+2026-12-06 16:08:05 TD-optg-r-s1 K2 24 clients 75.67 q/s, p50 0.3141 s, p99 0.4369 s, errors 0, client CPU 0.05 CPUs
+## perf TD-optg-r-s1 K2 48
+ Performance counter stats for process id '492788':
+ 2,120,801,788,758      cycles                           #    2.379 GHz                       
+ 1,867,015,523,772      ref-cycles                       #    2.094 G/sec                     
+ 3,317,508,737,142      instructions                     #    1.56  insn per cycle            
+        891,441.90 msec task-clock                       #   44.542 CPUs utilized             
+   106,447,280,090      core_power.lvl1_turbo_license    #  119.410 M/sec                     
+   824,222,220,719      core_power.lvl2_turbo_license    #  924.594 M/sec                     
+      20.013547014 seconds time elapsed
+host busy 46.6 % of 96 CPUs
+2026-12-06 16:08:47 TD-optg-r-s1 K2 48 clients 105.57 q/s, p50 0.4515 s, p99 0.6062 s, errors 0, client CPU 0.07 CPUs
+pid 492788's current affinity list: 0-95
+Stack                        0.11            0.00            0.11
+Private                   7668.35          813.38         8481.73
+----------------  --------------- --------------- ---------------
+Total                     7668.46          813.38         8481.84
+## back to binary, official binary, baseline check
+green 2026-12-06T16:09:09-05:00
+binary official: 984f46488bca713d 2026-12-06T16:09:09-05:00
+2026-12-06 16:09:09 TD-back: PATCH original quantization_config {"binary": {"always_ram": true}}
+2026-12-06 16:09:09 TD-back: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-06 16:09:24 TD-back: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 17:23:40 TD-back: 4471 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 17:23:40 TD-back: done, start 15 s, end 4471 s, rebuild True, P PASS: indexed segment original = [{"binary": {"always_ram": true}}]
+zfs settled: 82.5G	318G
+green 2026-12-06T17:23:50-05:00
+2026-12-06 17:23:50 baseline-check PASS config equals the config after part 1
+## end rc=0

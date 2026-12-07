@@ -1,0 +1,47 @@
+diff --git a/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs b/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
+index 08c8968..b933768 100644
+--- a/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
++++ b/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
+@@ -334,21 +334,30 @@ where
+         let offset = self.offsets.get_offset(point_id);
+         let offsets: SmallVec<[_; 8]> = (offset.start..offset.start + offset.count).collect();
+ 
+-        let mut max_sim: SmallVec<[_; 8]> = SmallVec::new();
+-        max_sim.resize(query.len(), ScoreType::NEG_INFINITY);
+-
+-        self.quantized_storage
+-            .for_each_batch(&offsets, |_, vector| {
+-                for (query_idx, query) in query.iter().enumerate() {
+-                    let sim = self.quantized_storage.score(query, &vector, hw_counter);
++        // Option A (local test patch): one batch call per query row over the
++        // point's rows, which are one contiguous run of the flat row store.
++        // `score_points` takes the run path (`score_precomputed_batch` for
++        // TurboQuant) when the storage prefers it; other quantizations fall
++        // back to the trait default, a per-row `score` loop. Same pair
++        // scores, same sum order over the query rows.
++        let mut scores: SmallVec<[ScoreType; 8]> = SmallVec::new();
++        scores.resize(offsets.len(), 0.0);
++
++        let mut sum: ScoreType = 0.0;
++        for inner_query in query {
++            self.quantized_storage
++                .score_points(inner_query, &offsets, &mut scores, hw_counter);
+ 
+-                    if max_sim[query_idx] < sim {
+-                        max_sim[query_idx] = sim;
+-                    }
++            let mut max_sim = ScoreType::NEG_INFINITY;
++            for &sim in scores.iter() {
++                if max_sim < sim {
++                    max_sim = sim;
+                 }
+-            });
++            }
++            sum += max_sim;
++        }
+ 
+-        max_sim.into_iter().sum()
++        sum
+     }
+ 
+     /// Custom `score_max_similarity` implementation for quantized vectors

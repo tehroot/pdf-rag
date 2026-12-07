@@ -1,0 +1,257 @@
+## T4b part1 2026-12-04T12:14:39-05:00
+## restart qdrant-tq (clean memory)
+restarted cold 2026-12-04T12:15:14-05:00, ARC size 6329875672
+green 2026-12-04T12:15:14-05:00 (was green)
+## state: start
+2026-12-04T12:15:14-05:00
+Mem:             282         114          52           0         118         168
+Swap:             47           2          44
+wdtest/qdrant-tq	82.5G	318G
+wdtest 1.81T 82.5G 1.73T - - 1% 4% 1.00x ONLINE -
+tq50k green ok 2 150261
+Rss: 5810260 kB Pss_Anon: 5707468 kB Pss_File: 96806 kB Anonymous: 5707468 kB Swap: 0 kB 
+## O3d: TurboQuant bits2, always_ram false
+2026-12-04 12:15:14 T4b-O3d-bits2-disk: PATCH original quantization_config {"turbo": {"bits": "bits2", "always_ram": false}}
+2026-12-04 12:15:14 T4b-O3d-bits2-disk: GET now shows original quantization_config = {"turbo": {"always_ram": false, "bits": "bits2"}}
+2026-12-04 12:15:29 T4b-O3d-bits2-disk: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 13:40:30 T4b-O3d-bits2-disk: 5116 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 13:40:30 T4b-O3d-bits2-disk: done, start 15 s, end 5116 s, rebuild True, P PASS: indexed segment original = [{"turbo": {"always_ram": false, "bits": "bits2"}}]
+zfs settled: 84.9G	315G
+## state: O3d before measure
+2026-12-04T13:40:30-05:00
+Mem:             282         127          39           0         118         155
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+wdtest 1.81T 167G 1.65T - - 1% 9% 1.00x ONLINE -
+tq50k green ok 2 150261
+Rss: 3076612 kB Pss_Anon: 2970364 kB Pss_File: 99782 kB Anonymous: 2970364 kB Swap: 0 kB 
+original 3db49ff0-1837-4fcf-987f-59617ba0b9d4 apparent 3391 B allocated 12288 B
+original ddae34f6-feaf-4003-beb0-9d5d952a004a apparent 5537827502 B allocated 5533730816 B
+2026-12-04 13:42:20 O3d nors K3 warm {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 0.114 s, disk 0.0 MB
+2026-12-04 13:42:37 O3d nors K3 1 clients 8.75 q/s, p50 0.1118 s, p99 0.1415 s, disk 0.0 MB
+2026-12-04 13:42:40 O3d nors K3 8 clients 57.34 q/s, p50 0.1318 s, p99 0.1858 s, disk 0.0 MB
+2026-12-04 13:42:42 O3d nors K3 16 clients 89.53 q/s, p50 0.1632 s, p99 0.2704 s, disk 0.0 MB
+2026-12-04 13:43:01 O3d K2 warm {"top1_vs_R": 0.76, "overlap10_vs_R": 0.85, "top1_vs_P0rs2": 0.56, "overlap10_vs_P0rs2": 0.718} p50 0.3762 s
+2026-12-04 13:43:49 O3d K2 1 clients 3.13 q/s, p50 0.3123 s, p99 0.3749 s, disk 0.0 MB
+2026-12-04 13:43:56 O3d K2 8 clients 20.67 q/s, p50 0.3693 s, p99 0.5306 s, disk 0.0 MB
+2026-12-04 13:44:00 O3d K2 16 clients 35.91 q/s, p50 0.4041 s, p99 0.6512 s, disk 0.0 MB
+## numastat O3d
+Stack                        0.10            0.00            0.10
+Private                   3411.59          533.30         3944.89
+----------------  --------------- --------------- ---------------
+Total                     3411.69          533.30         3944.99
+## perf stat O3d K3 nors (20 s, 8 clients)
+   248,186,619,306      cycles                           #    2.121 GHz                       
+   651,276,643,414      instructions                     #    2.62  insn per cycle            
+        116,995.50 msec task-clock                       #    5.847 CPUs utilized             
+      20.009003489 seconds time elapsed
+## perf top symbols O3d K3 nors
+grep: write error: Broken pipe
+    54.85%  [.] _RNvMs4_NtNtNtNtCsclurDwMWUGx_12quantization10turboquant4simd5query3x64INtB7_9QuerySimdKj4_Kj2_E23dotprod_raw_avx512_vnniBd_                                                            
+    27.82%  [.] _RNvMs_NtNtCsclurDwMWUGx_12quantization10turboquant12quantizationNtB4_14TurboQuantizer17score_precomputed                                                                               
+     8.60%  [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization18encoded_vectors_tq16Enco
+     7.01%  [.] _RNvMs_NtNtNtCsclurDwMWUGx_12quantization10turboquant4simd5queryINtB4_9QuerySimdKj4_Kj2_E16dotprod_raw_bestBa_                                                                          
+     0.20%  [.] _RNvMs3_NtCs7X83Ahg4JpJ_10serde_json2deINtB5_12DeserializerNtNtB7_4read9SliceReadE12parse_numberCs5XBHN3fdaBB_10collection                                                              
+     0.14%  [.] _RINvXs5_NtCs7X83Ahg4JpJ_10serde_json2deQINtB6_12DeserializerNtNtB8_4read9SliceReadENtNtCsciQEH6xhvRR_10serde_core2de12Deserializer15deserialize_anyNtNtNtNtCs5PKkGfNA8WI_5serde7private
+     0.09%  [.] _RNvMs_NtNtCsclurDwMWUGx_12quantization10turboquant12quantizationNtB4_14TurboQuantizer16precompute_query                                                                                
+     0.08%  [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment10id_tracker10compressed20external_to_internalNtB2_28CompressedExternalToInternal3get                                                                  
+     0.05%  [.] _RNvNtNtNtCs5PKkGfNA8WI_5serde7private2de7content13content_clone                                                                                                                        
+     0.04%  [.] _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueNtNtNtCsciQEH6xhvRR_10serde_core7private7content7ContentECs8qVGKdNf3IS_6qdrant                                                                  
+     0.03%  [.] _RNvMs2_NtNtCsW0meJUkBVY_14regex_automata3dfa7onepassNtB5_3DFA20try_search_slots_imp                                                                                                    
+     0.03%  [.] _RNvNtNtNtCs8qVGKdNf3IS_6qdrant6common9inference19query_requests_rest34convert_vector_input_with_inferred                                                                               
+2026-12-04 13:44:46 load K3 nors: 2300 queries in 45 s
+## state: O3d after warm
+2026-12-04T13:44:46-05:00
+Mem:             282         127          37           0         119         155
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+wdtest 1.81T 84.9G 1.73T - - 1% 4% 1.00x ONLINE -
+tq50k green ok 2 150261
+Rss: 3911864 kB Pss_Anon: 2649116 kB Pss_File: 1256176 kB Anonymous: 2649116 kB Swap: 0 kB 
+restarted cold 2026-12-04T13:45:06-05:00, ARC size 3389408560
+## cold O3d-hdd-1
+l2 before: l2_hits 21433532 l2_misses 1640367 l2_read_bytes 1113183423488 l2_size 613136095744 l2_asize 602387873792 l2_rebuild_success 6 l2_rebuild_bufs 24782478 nvme1n1_read_bytes 376952406016
+2026-12-04 13:47:00 O3d-hdd-1 nors K3 cold {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 2.2887 s, p90 3.0434 s, disk 1195.0 MB (23.9 MB per query)
+l2 after:  l2_hits 21433532 l2_misses 1640367 l2_read_bytes 1113183423488 l2_size 613136095744 l2_asize 602387873792 l2_rebuild_success 6 l2_rebuild_bufs 24782478 nvme1n1_read_bytes 376952406016
+restarted cold 2026-12-04T13:47:19-05:00, ARC size 3389401848
+## cold O3d-hdd-2
+l2 before: l2_hits 21433532 l2_misses 1640367 l2_read_bytes 1113183423488 l2_size 613136095744 l2_asize 602387873792 l2_rebuild_success 6 l2_rebuild_bufs 24782478 nvme1n1_read_bytes 376956534784
+2026-12-04 13:49:14 O3d-hdd-2 nors K3 cold {"top1_vs_G2": 0.82, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 2.3352 s, p90 3.0533 s, disk 1198.9 MB (24.0 MB per query)
+l2 after:  l2_hits 21433532 l2_misses 1640367 l2_read_bytes 1113183423488 l2_size 613136095744 l2_asize 602387873792 l2_rebuild_success 6 l2_rebuild_bufs 24782478 nvme1n1_read_bytes 376956534784
+green 2026-12-04T13:49:14-05:00 (was green)
+## state: end of part1
+2026-12-04T13:49:14-05:00
+Mem:             282         108          57           0         119         174
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+wdtest 1.81T 84.9G 1.73T - - 1% 4% 1.00x ONLINE -
+tq50k green ok 2 150261
+Rss: 3256024 kB Pss_Anon: 2574160 kB Pss_File: 675629 kB Anonymous: 2574160 kB Swap: 0 kB 
+## end rc=0 (part1)
+## T4b part2 2026-12-04T13:49:50-05:00
+## fill the L2ARC (saved: l2arc_noprefetch 1, l2arc_headroom 8, l2arc_mfuonly 0)
+restarted cold 2026-12-04T13:50:09-05:00, ARC size 3389124224
+original 3db49ff0-1837-4fcf-987f-59617ba0b9d4 apparent 3391 B allocated 12288 B
+original ddae34f6-feaf-4003-beb0-9d5d952a004a apparent 5537827502 B allocated 5533730816 B
+read the codes files 2026-12-04T13:50:09-05:00; target L2ARC alloc on the ADATA: 4980368793 B
+cat: /wdtest/qdrant-tq/collections/tq50k/0/segments/3db49ff0-1837-4fcf-987f-59617ba0b9d4/vector_storage-original/quantized_data: Is a directory
+cat: /wdtest/qdrant-tq/collections/tq50k/0/segments/3db49ff0-1837-4fcf-987f-59617ba0b9d4/vector_storage-original/quantized_offsets_data: Is a directory
+13:50:45 L2ARC alloc on the ADATA: 453185536 B
+13:51:15 L2ARC alloc on the ADATA: 927141888 B
+13:51:45 L2ARC alloc on the ADATA: 1414148096 B
+13:52:15 L2ARC alloc on the ADATA: 1814405120 B
+13:52:45 L2ARC alloc on the ADATA: 2214244352 B
+13:53:15 L2ARC alloc on the ADATA: 2484043776 B
+13:53:45 L2ARC alloc on the ADATA: 2835116032 B
+13:54:15 L2ARC alloc on the ADATA: 3102412800 B
+13:54:45 L2ARC alloc on the ADATA: 3283095552 B
+13:55:15 L2ARC alloc on the ADATA: 3560648704 B
+13:55:45 L2ARC alloc on the ADATA: 3734220800 B
+13:56:15 L2ARC alloc on the ADATA: 3957194752 B
+13:56:45 L2ARC alloc on the ADATA: 4062208000 B
+13:57:15 L2ARC alloc on the ADATA: 4165648384 B
+13:57:45 L2ARC alloc on the ADATA: 4269891584 B
+13:58:15 L2ARC alloc on the ADATA: 4403945472 B
+13:58:45 L2ARC alloc on the ADATA: 4514480128 B
+13:59:15 L2ARC alloc on the ADATA: 4681342976 B
+13:59:45 L2ARC alloc on the ADATA: 4800385024 B
+14:00:15 L2ARC alloc on the ADATA: 4906725376 B
+14:00:45 L2ARC alloc on the ADATA: 5004267520 B
+restored: l2arc_noprefetch 1, l2arc_headroom 8, l2arc_mfuonly 0
+l2 after fill: l2_hits 21433532 l2_misses 1691484 l2_read_bytes 1113183423488 l2_size 618166271488 l2_asize 607391428608 l2_rebuild_success 6 l2_rebuild_bufs 24782478 nvme1n1_read_bytes 376965767168
+restarted cold 2026-12-04T14:00:59-05:00, ARC size 3392279296
+## cold O3d-nvme-1
+l2 before: l2_hits 21441209 l2_misses 1692650 l2_read_bytes 1114165180928 l2_size 618083952128 l2_asize 607309412352 l2_rebuild_success 7 l2_rebuild_bufs 24820292 nvme1n1_read_bytes 377954148352
+2026-12-04 14:01:44 O3d-nvme-1 nors K3 cold {"top1_vs_G2": 0.78, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 0.8734 s, p90 1.2496 s, disk 338.0 MB (6.8 MB per query)
+l2 after:  l2_hits 21447604 l2_misses 1695248 l2_read_bytes 1115000605184 l2_size 618101777920 l2_asize 607326431232 l2_rebuild_success 7 l2_rebuild_bufs 24820292 nvme1n1_read_bytes 378789572608
+	nvme-ADATA_LEGEND_840_2L422LAE14UP-part1	954G	4.60G	949G	-	-	0%	0.48%	-	ONLINE
+restarted cold 2026-12-04T14:01:58-05:00, ARC size 3394144528
+## cold O3d-nvme-2
+l2 before: l2_hits 21455275 l2_misses 1696424 l2_read_bytes 1115982320128 l2_size 618083958272 l2_asize 607309090816 l2_rebuild_success 8 l2_rebuild_bufs 24858106 nvme1n1_read_bytes 379777896448
+2026-12-04 14:02:42 O3d-nvme-2 nors K3 cold {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 0.8666 s, p90 1.168 s, disk 338.7 MB (6.8 MB per query)
+l2 after:  l2_hits 21461686 l2_misses 1699027 l2_read_bytes 1116819853824 l2_size 618103882240 l2_asize 607327986688 l2_rebuild_success 8 l2_rebuild_bufs 24858106 nvme1n1_read_bytes 380615430144
+green 2026-12-04T14:02:42-05:00 (was green)
+## state: end of part2
+2026-12-04T14:02:42-05:00
+Mem:             282         108          57           0         119         173
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+wdtest 1.81T 84.9G 1.73T - - 1% 4% 1.00x ONLINE -
+ nvme-ADATA_LEGEND_840_2L422LAE14UP-part1 954G 4.60G 949G - - 0% 0.48% - ONLINE
+tq50k green ok 2 150261
+Rss: 3262072 kB Pss_Anon: 2579592 kB Pss_File: 676074 kB Anonymous: 2579592 kB Swap: 0 kB 
+## end rc=0 (part2)
+## T4b part2b 2026-12-04T14:03:51-05:00
+## fill the L2ARC (saved: l2arc_noprefetch 1, l2arc_headroom 8, l2arc_mfuonly 0)
+restarted cold 2026-12-04T14:04:05-05:00, ARC size 3394921712
+original 3db49ff0-1837-4fcf-987f-59617ba0b9d4 apparent 3391 B allocated 12288 B
+original ddae34f6-feaf-4003-beb0-9d5d952a004a apparent 5537827502 B allocated 5533730816 B
+target L2ARC alloc on the ADATA: 5533743104 B; ARC c 25769803776 c_max 25769803776 size 3394956080 
+read pass 1 14:04:05
+14:04:54 L2ARC alloc on the ADATA: 5053939712 B
+14:05:24 L2ARC alloc on the ADATA: 5157269504 B
+14:05:54 L2ARC alloc on the ADATA: 5228949504 B
+14:06:24 L2ARC alloc on the ADATA: 5333475328 B
+14:06:54 L2ARC alloc on the ADATA: 5391937536 B
+14:07:24 L2ARC alloc on the ADATA: 5451649024 B
+read pass 2 14:07:24
+14:07:57 L2ARC alloc on the ADATA: 5545488384 B
+14:08:27 L2ARC alloc on the ADATA: 5582131200 B
+14:08:57 L2ARC alloc on the ADATA: 5623164928 B
+14:09:27 L2ARC alloc on the ADATA: 5669937152 B
+14:09:57 L2ARC alloc on the ADATA: 5712678912 B
+14:10:27 L2ARC alloc on the ADATA: 5762318336 B
+restored: l2arc_noprefetch 1, l2arc_headroom 8, l2arc_mfuonly 0
+l2 after fill: l2_hits 21499465 l2_misses 1712378 l2_read_bytes 1121740367872 l2_size 618993637888 l2_asize 608214248448 l2_rebuild_success 9 l2_rebuild_bufs 24895920 nvme1n1_read_bytes 385542549504
+restarted cold 2026-12-04T14:11:37-05:00, ARC size 3395579808
+## cold O3d-nvmeb-1
+l2 before: l2_hits 21507828 l2_misses 1712849 l2_read_bytes 1122810467840 l2_size 618885630976 l2_asize 608106765824 l2_rebuild_success 10 l2_rebuild_bufs 24939866 nvme1n1_read_bytes 386619383808
+2026-12-04 14:12:06 O3d-nvmeb-1 nors K3 cold {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 0.5785 s, p90 0.8033 s, disk 183.0 MB (3.7 MB per query)
+l2 after:  l2_hits 21515401 l2_misses 1714262 l2_read_bytes 1123800110592 l2_size 618889299456 l2_asize 608110258176 l2_rebuild_success 10 l2_rebuild_bufs 24939866 nvme1n1_read_bytes 387609026560
+	nvme-ADATA_LEGEND_840_2L422LAE14UP-part1	954G	5.33G	949G	-	-	0%	0.55%	-	ONLINE
+restarted cold 2026-12-04T14:12:16-05:00, ARC size 3396651536
+## cold O3d-nvmeb-2
+l2 before: l2_hits 21523758 l2_misses 1714746 l2_read_bytes 1124870166016 l2_size 618885633024 l2_asize 608106546688 l2_rebuild_success 11 l2_rebuild_bufs 24983812 nvme1n1_read_bytes 388685803520
+2026-12-04 14:12:45 O3d-nvmeb-2 nors K3 cold {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 0.565 s, p90 0.8031 s, disk 182.8 MB (3.7 MB per query)
+l2 after:  l2_hits 21531319 l2_misses 1716158 l2_read_bytes 1125858235904 l2_size 618889696256 l2_asize 608110482944 l2_rebuild_success 11 l2_rebuild_bufs 24983812 nvme1n1_read_bytes 389673873408
+green 2026-12-04T14:12:45-05:00 (was green)
+## state: end of part2
+2026-12-04T14:12:45-05:00
+Mem:             282         108          57           0         119         173
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+wdtest 1.81T 84.9G 1.73T - - 0% 4% 1.00x ONLINE -
+ nvme-ADATA_LEGEND_840_2L422LAE14UP-part1 954G 5.33G 949G - - 0% 0.55% - ONLINE
+tq50k green ok 2 150261
+Rss: 3260672 kB Pss_Anon: 2578332 kB Pss_File: 676006 kB Anonymous: 2578332 kB Swap: 0 kB 
+## end rc=0 (part2b)
+## T4b part2c 2026-12-04T14:14:10-05:00
+## fill the L2ARC (saved: l2arc_noprefetch 1, l2arc_headroom 8, l2arc_mfuonly 0)
+restarted cold 2026-12-04T14:14:20-05:00, ARC size 3398113392
+original 3db49ff0-1837-4fcf-987f-59617ba0b9d4 apparent 3391 B allocated 12288 B
+original ddae34f6-feaf-4003-beb0-9d5d952a004a apparent 5537827502 B allocated 5533730816 B
+target L2ARC alloc on the ADATA: 7193866035 B; ARC c 25769803776 c_max 25769803776 size 3398147360 
+read pass 1 14:14:20
+14:15:02 L2ARC alloc on the ADATA: 5765885952 B
+14:15:32 L2ARC alloc on the ADATA: 5801713664 B
+14:16:02 L2ARC alloc on the ADATA: 5825155072 B
+14:16:32 L2ARC alloc on the ADATA: 5868404736 B
+14:17:02 L2ARC alloc on the ADATA: 5900783616 B
+14:17:32 L2ARC alloc on the ADATA: 5927718912 B
+read pass 2 14:17:32
+14:18:04 L2ARC alloc on the ADATA: 5968384000 B
+14:18:35 L2ARC alloc on the ADATA: 5986209792 B
+14:19:05 L2ARC alloc on the ADATA: 6003908608 B
+14:19:35 L2ARC alloc on the ADATA: 6028402688 B
+14:20:05 L2ARC alloc on the ADATA: 6051323904 B
+14:20:35 L2ARC alloc on the ADATA: 6067617792 B
+read pass 3 14:20:35
+14:21:07 L2ARC alloc on the ADATA: 6088589312 B
+14:21:37 L2ARC alloc on the ADATA: 6108512256 B
+14:22:07 L2ARC alloc on the ADATA: 6128615424 B
+14:22:37 L2ARC alloc on the ADATA: 6142377984 B
+14:23:07 L2ARC alloc on the ADATA: 6156705792 B
+14:23:37 L2ARC alloc on the ADATA: 6170337280 B
+less than 100 MB more in 3 min; stop the fill
+restored: l2arc_noprefetch 1, l2arc_headroom 8, l2arc_mfuonly 0
+l2 after fill: l2_hits 21575202 l2_misses 1723403 l2_read_bytes 1131576395264 l2_size 619355957248 l2_asize 608572897792 l2_rebuild_success 12 l2_rebuild_bufs 25027758 nvme1n1_read_bytes 395398754304
+restarted cold 2026-12-04T14:24:47-05:00, ARC size 3399191232
+## cold O3d-nvmec-1
+l2 before: l2_hits 21583739 l2_misses 1723683 l2_read_bytes 1132669097984 l2_size 619286746624 l2_asize 608504281088 l2_rebuild_success 13 l2_rebuild_bufs 25074770 nvme1n1_read_bytes 396498243584
+2026-12-04 14:25:07 O3d-nvmec-1 nors K3 cold {"top1_vs_G2": 0.8, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 0.4049 s, p90 0.5232 s, disk 102.8 MB (2.1 MB per query)
+l2 after:  l2_hits 21591905 l2_misses 1724483 l2_read_bytes 1133736269824 l2_size 619287926784 l2_asize 608505223680 l2_rebuild_success 13 l2_rebuild_bufs 25074770 nvme1n1_read_bytes 397565415424
+	nvme-ADATA_LEGEND_840_2L422LAE14UP-part1	954G	5.70G	948G	-	-	0%	0.59%	-	ONLINE
+restarted cold 2026-12-04T14:25:17-05:00, ARC size 3400376800
+## cold O3d-nvmec-2
+l2 before: l2_hits 21600438 l2_misses 1724760 l2_read_bytes 1134828968448 l2_size 619286881280 l2_asize 608504288768 l2_rebuild_success 14 l2_rebuild_bufs 25121782 nvme1n1_read_bytes 398664888320
+2026-12-04 14:25:38 O3d-nvmec-2 nors K3 cold {"top1_vs_G2": 0.82, "overlap5_vs_G2": 0.904, "overlap10_vs_G2": 0.888, "ties_in_top10_mean": 0.42} p50 0.4068 s, p90 0.5496 s, disk 102.5 MB (2.0 MB per query)
+l2 after:  l2_hits 21608601 l2_misses 1725558 l2_read_bytes 1135895747072 l2_size 619287405568 l2_asize 608504600064 l2_rebuild_success 14 l2_rebuild_bufs 25121782 nvme1n1_read_bytes 399731666944
+green 2026-12-04T14:25:38-05:00 (was green)
+## state: end of part2
+2026-12-04T14:25:38-05:00
+Mem:             282         108          57           0         119         173
+Swap:             47           2          44
+wdtest/qdrant-tq	84.9G	315G
+wdtest 1.81T 84.9G 1.73T - - 0% 4% 1.00x ONLINE -
+ nvme-ADATA_LEGEND_840_2L422LAE14UP-part1 954G 5.70G 948G - - 0% 0.59% - ONLINE
+tq50k green ok 2 150261
+Rss: 3261120 kB Pss_Anon: 2579200 kB Pss_File: 675624 kB Anonymous: 2579200 kB Swap: 0 kB 
+## end rc=0 (part2c)
+## T4b part3 2026-12-04T14:26:50-05:00
+## back to O0
+2026-12-04 14:26:51 T4b-back: PATCH original quantization_config {"binary": {"always_ram": true}}
+2026-12-04 14:26:51 T4b-back: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-04 14:27:06 T4b-back: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 15:39:37 T4b-back: 4366 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-04 15:39:37 T4b-back: done, start 15 s, end 4366 s, rebuild True, P PASS: indexed segment original = [{"binary": {"always_ram": true}}]
+zfs settled: 82.5G	318G
+2026-12-04 15:39:37 baseline-check PASS config equals the config after part 1
+## state: end
+2026-12-04T15:39:37-05:00
+Mem:             282         131          35           0         118         151
+Swap:             47           2          44
+wdtest/qdrant-tq	82.5G	318G
+wdtest 1.81T 167G 1.65T - - 1% 9% 1.00x ONLINE -
+tq50k green ok 2 150261
+Rss: 6657096 kB Pss_Anon: 6548848 kB Pss_File: 101704 kB Anonymous: 6548848 kB Swap: 0 kB 
+## end rc=0 (part3)

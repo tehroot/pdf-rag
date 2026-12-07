@@ -1,0 +1,34 @@
+## state: before
+2026-12-02T20:08:26-05:00
+Mem:             282         116          51           0         117         166
+Swap:             47           0          47
+tank/qdrant-tq	82.5G	168G
+production qdrant VmSwap:	       0 kB
+## step 5: G1
+2026-12-02 20:08:27 50 queries, tokens per query min 14 max 20, points 50087
+2026-12-02 20:09:00 10/50 queries
+2026-12-02 20:09:20 20/50 queries
+2026-12-02 20:09:42 30/50 queries
+2026-12-02 20:10:02 40/50 queries
+2026-12-02 20:10:23 50/50 queries
+2026-12-02 20:10:23 G1 done in 116 s
+2026-12-02 20:10:30 seconds per query {"pooled_rows": {"median": 1.0145, "max": 5.925}, "pooled_cols": {"median": 1.0655000000000001, "max": 6.323}}
+2026-12-02 20:10:30 R PASS {"pairs": 6, "equal": 6, "pass": true}
+2026-12-02 20:10:30 M PASS {"scores": 20, "max_abs_diff": 1.1405363995464768e-06, "pass": true}
+2026-12-02 20:10:30 full PASS {"pass": true}
+## step 6a: pooled_rows to TurboQuant bits4
+2026-12-02 20:10:31 6a-turbo-bits4: PATCH pooled_rows quantization_config {"turbo": {"bits": "bits4", "always_ram": true}}
+2026-12-02 20:10:31 6a-turbo-bits4: GET now shows pooled_rows quantization_config = {"turbo": {"always_ram": true, "bits": "bits4"}}
+2026-12-02 20:10:46 6a-turbo-bits4: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-02 21:12:31 6a-turbo-bits4: 3721 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-02 21:12:31 6a-turbo-bits4: done, start 15 s, end 3721 s, rebuild True, P PASS: indexed segment pooled_rows = [{"turbo": {"always_ram": true, "bits": "bits4"}}]
+## state: after-6a
+2026-12-02T21:12:31-05:00
+Mem:             282         107         115           0          61         175
+Swap:             47          19          27
+tank/qdrant-tq	82.2G	168G
+production qdrant VmSwap:	19135984 kB
+## step 6b: pooled_rows back to int8
+2026-12-02 21:12:32 6b-back-int8: PATCH pooled_rows quantization_config "Disabled"
+2026-12-02 21:12:32 6b-back-int8: GET now shows pooled_rows quantization_config = null
+2026-12-02 21:12:47 6b-back-int8: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261

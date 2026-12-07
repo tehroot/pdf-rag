@@ -1,0 +1,733 @@
+## TE 2026-12-06T18:04:14-05:00
+governor powersave, no_turbo 0, hwp_dynamic_boost 1, EPB 6
+EPP at start:  96 balance_performance;
+## bits2
+green 2026-12-06T18:04:31-05:00
+binary official: 984f46488bca713d 2026-12-06T18:04:32-05:00
+2026-12-06 18:04:32 TE-bits2: PATCH original quantization_config {"turbo": {"bits": "bits2", "always_ram": true}}
+2026-12-06 18:04:32 TE-bits2: GET now shows original quantization_config = {"turbo": {"always_ram": true, "bits": "bits2"}}
+2026-12-06 18:04:47 TE-bits2: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 19:24:18 TE-bits2: 4786 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 19:24:18 TE-bits2: done, start 15 s, end 4786 s, rebuild True, P PASS: indexed segment original = [{"turbo": {"always_ram": true, "bits": "bits2"}}]
+zfs settled: 86.9G	313G
+green 2026-12-06T19:24:40-05:00
+binary stock: ed0aa7756bcb3b9f 2026-12-06T19:24:41-05:00
+2026-12-06 19:25:07 TE-stock-warm K3 8 clients 71.55 q/s, p50 0.1087 s, p99 0.1366 s, errors 0, client CPU 0.03 CPUs
+2026-12-06 19:25:58 TE-stock-warm K2 8 clients 0.85 q/s, p50 9.9151 s, p99 15.2091 s, errors 0, client CPU 0.0 CPUs
+EPP balance_performance:  96 balance_performance; 2026-12-06T19:25:58-05:00
+## perf TE-stock-bala K3 1
+ Performance counter stats for process id '689009':
+    42,767,327,664      cycles                           #    2.124 GHz                       
+    42,101,040,744      ref-cycles                       #    2.091 G/sec                     
+   115,374,714,093      instructions                     #    2.70  insn per cycle            
+         20,135.74 msec task-clock                       #    1.006 CPUs utilized             
+    42,219,659,611      core_power.lvl1_turbo_license    #    2.097 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012810788 seconds time elapsed
+host busy 1.2 % of 96 CPUs
+2026-12-06 19:26:44 TE-stock-bala K3 1 clients 9.0 q/s, p50 0.108 s, p99 0.1329 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-bala K3 8
+ Performance counter stats for process id '689009':
+   359,779,332,077      cycles                           #    2.251 GHz                       
+   335,190,989,532      ref-cycles                       #    2.097 G/sec                     
+   969,460,360,948      instructions                     #    2.69  insn per cycle            
+        159,834.05 msec task-clock                       #    7.987 CPUs utilized             
+   355,767,497,042      core_power.lvl1_turbo_license    #    2.226 G/sec                     
+        10,142,360      core_power.lvl2_turbo_license    #   63.456 K/sec                     
+      20.012642597 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 19:27:26 TE-stock-bala K3 8 clients 75.77 q/s, p50 0.105 s, p99 0.1315 s, errors 0, client CPU 0.04 CPUs
+## perf TE-stock-bala K3 32
+ Performance counter stats for process id '689009':
+ 1,427,082,862,671      cycles                           #    2.234 GHz                       
+ 1,339,930,508,784      ref-cycles                       #    2.098 G/sec                     
+ 3,723,617,360,178      instructions                     #    2.61  insn per cycle            
+        638,796.60 msec task-clock                       #   31.921 CPUs utilized             
+ 1,415,519,820,572      core_power.lvl1_turbo_license    #    2.216 G/sec                     
+     1,039,367,152      core_power.lvl2_turbo_license    #    1.627 M/sec                     
+      20.012003199 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 19:28:07 TE-stock-bala K3 32 clients 292.47 q/s, p50 0.1069 s, p99 0.1615 s, errors 0, client CPU 0.14 CPUs
+## perf TE-stock-bala K3 96
+ Performance counter stats for process id '689009':
+ 4,256,187,627,167      cycles                           #    2.282 GHz                       
+ 3,884,948,387,292      ref-cycles                       #    2.083 G/sec                     
+ 6,740,366,790,640      instructions                     #    1.58  insn per cycle            
+      1,864,878.32 msec task-clock                       #   93.170 CPUs utilized             
+ 4,219,326,913,530      core_power.lvl1_turbo_license    #    2.263 G/sec                     
+    35,341,593,975      core_power.lvl2_turbo_license    #   18.951 M/sec                     
+      20.015868069 seconds time elapsed
+host busy 97.7 % of 96 CPUs
+2026-12-06 19:28:48 TE-stock-bala K3 96 clients 529.33 q/s, p50 0.1784 s, p99 0.2357 s, errors 0, client CPU 0.26 CPUs
+## perf TE-stock-bala K2 1
+ Performance counter stats for process id '689009':
+    30,308,880,528      cycles                           #    2.464 GHz                       
+    25,645,223,856      ref-cycles                       #    2.085 G/sec                     
+    80,745,702,087      instructions                     #    2.66  insn per cycle            
+         12,299.90 msec task-clock                       #    0.615 CPUs utilized             
+    11,048,212,778      core_power.lvl1_turbo_license    #  898.236 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011681537 seconds time elapsed
+host busy 0.7 % of 96 CPUs
+2026-12-06 19:29:30 TE-stock-bala K2 1 clients 2.57 q/s, p50 0.2696 s, p99 3.2629 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-bala K2 8
+ Performance counter stats for process id '689009':
+   391,060,562,779      cycles                           #    2.442 GHz                       
+   335,862,258,060      ref-cycles                       #    2.097 G/sec                     
+ 1,047,852,666,992      instructions                     #    2.68  insn per cycle            
+        160,132.21 msec task-clock                       #    8.001 CPUs utilized             
+   143,667,260,018      core_power.lvl1_turbo_license    #  897.179 M/sec                     
+        76,243,621      core_power.lvl2_turbo_license    #  476.129 K/sec                     
+      20.012883221 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 19:30:12 TE-stock-bala K2 8 clients 27.87 q/s, p50 0.2836 s, p99 0.3488 s, errors 0, client CPU 0.02 CPUs
+## perf TE-stock-bala K2 32
+ Performance counter stats for process id '689009':
+ 1,545,724,008,303      cycles                           #    2.415 GHz                       
+ 1,342,918,674,804      ref-cycles                       #    2.098 G/sec                     
+ 3,956,144,620,712      instructions                     #    2.56  insn per cycle            
+        640,080.89 msec task-clock                       #   31.985 CPUs utilized             
+   598,328,074,213      core_power.lvl1_turbo_license    #  934.769 M/sec                     
+     2,216,291,547      core_power.lvl2_turbo_license    #    3.463 M/sec                     
+      20.012158315 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 19:30:54 TE-stock-bala K2 32 clients 104.53 q/s, p50 0.3004 s, p99 0.4044 s, errors 0, client CPU 0.08 CPUs
+## perf TE-stock-bala K2 96
+perf attach failed (try 1)
+The sys_perf_event_open() syscall returned with 3 (No such process) for event (ref-cycles).
+host busy 98.5 % of 96 CPUs
+2026-12-06 19:31:36 TE-stock-bala K2 96 clients 187.9 q/s, p50 0.5034 s, p99 0.6239 s, errors 0, client CPU 0.14 CPUs
+EPP performance:  96 performance; 2026-12-06T19:31:36-05:00
+## perf TE-stock-perf K3 1
+ Performance counter stats for process id '689009':
+    47,352,189,163      cycles                           #    2.352 GHz                       
+    42,098,347,536      ref-cycles                       #    2.091 G/sec                     
+   127,623,709,065      instructions                     #    2.70  insn per cycle            
+         20,131.27 msec task-clock                       #    1.006 CPUs utilized             
+    46,724,908,448      core_power.lvl1_turbo_license    #    2.321 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011062768 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:32:23 TE-stock-perf K3 1 clients 10.0 q/s, p50 0.0974 s, p99 0.1238 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-perf K3 8
+ Performance counter stats for process id '689009':
+   371,215,980,327      cycles                           #    2.323 GHz                       
+   335,183,896,572      ref-cycles                       #    2.097 G/sec                     
+ 1,000,012,201,081      instructions                     #    2.69  insn per cycle            
+        159,827.34 msec task-clock                       #    7.987 CPUs utilized             
+   367,028,167,583      core_power.lvl1_turbo_license    #    2.296 G/sec                     
+        10,652,360      core_power.lvl2_turbo_license    #   66.649 K/sec                     
+      20.011279422 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 19:33:04 TE-stock-perf K3 8 clients 78.53 q/s, p50 0.0995 s, p99 0.1244 s, errors 0, client CPU 0.04 CPUs
+## perf TE-stock-perf K3 32
+ Performance counter stats for process id '689009':
+ 1,521,215,565,046      cycles                           #    2.382 GHz                       
+ 1,340,110,010,904      ref-cycles                       #    2.098 G/sec                     
+ 4,053,530,671,483      instructions                     #    2.66  insn per cycle            
+        638,700.73 msec task-clock                       #   31.919 CPUs utilized             
+ 1,506,578,275,826      core_power.lvl1_turbo_license    #    2.359 G/sec                     
+       114,217,824      core_power.lvl2_turbo_license    #  178.828 K/sec                     
+      20.010021913 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 19:33:45 TE-stock-perf K3 32 clients 318.6 q/s, p50 0.0975 s, p99 0.1248 s, errors 0, client CPU 0.14 CPUs
+## perf TE-stock-perf K3 96
+ Performance counter stats for process id '689009':
+ 4,264,141,605,685      cycles                           #    2.280 GHz                       
+ 3,895,961,691,888      ref-cycles                       #    2.083 G/sec                     
+ 6,739,736,400,949      instructions                     #    1.58  insn per cycle            
+      1,870,340.34 msec task-clock                       #   93.465 CPUs utilized             
+ 4,226,198,745,839      core_power.lvl1_turbo_license    #    2.260 G/sec                     
+    36,561,632,740      core_power.lvl2_turbo_license    #   19.548 M/sec                     
+      20.011164356 seconds time elapsed
+host busy 98.0 % of 96 CPUs
+2026-12-06 19:34:27 TE-stock-perf K3 96 clients 529.57 q/s, p50 0.1777 s, p99 0.231 s, errors 0, client CPU 0.26 CPUs
+## perf TE-stock-perf K2 1
+ Performance counter stats for process id '689009':
+    51,973,906,710      cycles                           #    2.577 GHz                       
+    42,179,082,708      ref-cycles                       #    2.092 G/sec                     
+   139,278,488,419      instructions                     #    2.68  insn per cycle            
+         20,164.47 msec task-clock                       #    1.008 CPUs utilized             
+    19,023,042,716      core_power.lvl1_turbo_license    #  943.394 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011310341 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:35:09 TE-stock-perf K2 1 clients 3.67 q/s, p50 0.2663 s, p99 0.3233 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-perf K2 8
+ Performance counter stats for process id '689009':
+   413,735,941,403      cycles                           #    2.584 GHz                       
+   335,813,266,656      ref-cycles                       #    2.098 G/sec                     
+ 1,102,567,249,900      instructions                     #    2.66  insn per cycle            
+        160,089.55 msec task-clock                       #    7.999 CPUs utilized             
+   152,311,744,560      core_power.lvl1_turbo_license    #  951.416 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012881208 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 19:35:50 TE-stock-perf K2 8 clients 28.97 q/s, p50 0.2709 s, p99 0.3294 s, errors 0, client CPU 0.02 CPUs
+## perf TE-stock-perf K2 32
+ Performance counter stats for process id '689009':
+ 1,668,279,575,003      cycles                           #    2.607 GHz                       
+ 1,342,749,013,200      ref-cycles                       #    2.099 G/sec                     
+ 4,408,892,187,285      instructions                     #    2.64  insn per cycle            
+        639,859.65 msec task-clock                       #   31.975 CPUs utilized             
+   611,093,164,908      core_power.lvl1_turbo_license    #  955.043 M/sec                     
+        12,064,960      core_power.lvl2_turbo_license    #   18.856 K/sec                     
+      20.011131591 seconds time elapsed
+host busy 33.5 % of 96 CPUs
+2026-12-06 19:36:32 TE-stock-perf K2 32 clients 116.7 q/s, p50 0.2699 s, p99 0.3265 s, errors 0, client CPU 0.08 CPUs
+## perf TE-stock-perf K2 96
+ Performance counter stats for process id '689009':
+ 4,543,528,448,138      cycles                           #    2.422 GHz                       
+ 3,918,812,303,028      ref-cycles                       #    2.089 G/sec                     
+ 7,091,684,955,607      instructions                     #    1.56  insn per cycle            
+      1,876,164.17 msec task-clock                       #   93.745 CPUs utilized             
+ 2,591,522,330,055      core_power.lvl1_turbo_license    #    1.381 G/sec                     
+    89,634,248,324      core_power.lvl2_turbo_license    #   47.775 M/sec                     
+      20.013411652 seconds time elapsed
+host busy 98.0 % of 96 CPUs
+2026-12-06 19:37:14 TE-stock-perf K2 96 clients 187.33 q/s, p50 0.5052 s, p99 0.6259 s, errors 0, client CPU 0.14 CPUs
+green 2026-12-06T19:37:46-05:00
+binary optg: 68fa275d450e7457 2026-12-06T19:37:47-05:00
+2026-12-06 19:38:13 TE-optg-warm K3 8 clients 100.85 q/s, p50 0.0771 s, p99 0.1131 s, errors 0, client CPU 0.05 CPUs
+2026-12-06 19:39:00 TE-optg-warm K2 8 clients 31.27 q/s, p50 0.251 s, p99 0.3055 s, errors 0, client CPU 0.02 CPUs
+EPP balance_performance:  96 balance_performance; 2026-12-06T19:39:00-05:00
+## perf TE-optg-bala K3 1
+ Performance counter stats for process id '703015':
+    35,109,098,720      cycles                           #    1.745 GHz                       
+    42,052,031,532      ref-cycles                       #    2.090 G/sec                     
+    75,717,260,785      instructions                     #    2.16  insn per cycle            
+         20,123.27 msec task-clock                       #    1.006 CPUs utilized             
+        77,448,296      core_power.lvl1_turbo_license    #    3.849 M/sec                     
+    34,351,451,909      core_power.lvl2_turbo_license    #    1.707 G/sec                     
+      20.013180612 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:39:46 TE-optg-bala K3 1 clients 11.77 q/s, p50 0.0827 s, p99 0.1026 s, errors 0, client CPU 0.01 CPUs
+## perf TE-optg-bala K3 8
+ Performance counter stats for process id '703015':
+   285,590,257,770      cycles                           #    1.788 GHz                       
+   334,803,114,492      ref-cycles                       #    2.096 G/sec                     
+   614,619,919,938      instructions                     #    2.15  insn per cycle            
+        159,727.32 msec task-clock                       #    7.981 CPUs utilized             
+       627,367,740      core_power.lvl1_turbo_license    #    3.928 M/sec                     
+   280,431,673,460      core_power.lvl2_turbo_license    #    1.756 G/sec                     
+      20.012937844 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 19:40:28 TE-optg-bala K3 8 clients 95.13 q/s, p50 0.0822 s, p99 0.1032 s, errors 0, client CPU 0.05 CPUs
+## perf TE-optg-bala K3 32
+ Performance counter stats for process id '703015':
+ 1,193,082,039,762      cycles                           #    1.869 GHz                       
+ 1,338,252,079,752      ref-cycles                       #    2.097 G/sec                     
+ 2,420,292,683,165      instructions                     #    2.03  insn per cycle            
+        638,211.03 msec task-clock                       #   31.892 CPUs utilized             
+     2,422,166,614      core_power.lvl1_turbo_license    #    3.795 M/sec                     
+ 1,175,567,712,925      core_power.lvl2_turbo_license    #    1.842 G/sec                     
+      20.011907327 seconds time elapsed
+host busy 33.7 % of 96 CPUs
+2026-12-06 19:41:09 TE-optg-bala K3 32 clients 376.8 q/s, p50 0.0824 s, p99 0.1279 s, errors 0, client CPU 0.19 CPUs
+## perf TE-optg-bala K3 96
+ Performance counter stats for process id '703015':
+ 3,719,002,122,846      cycles                           #    1.998 GHz                       
+ 3,903,761,691,564      ref-cycles                       #    2.098 G/sec                     
+ 4,867,583,374,679      instructions                     #    1.31  insn per cycle            
+      1,861,096.24 msec task-clock                       #   92.995 CPUs utilized             
+       779,179,754      core_power.lvl1_turbo_license    #  418.667 K/sec                     
+ 3,714,454,860,881      core_power.lvl2_turbo_license    #    1.996 G/sec                     
+      20.012761614 seconds time elapsed
+host busy 97.7 % of 96 CPUs
+2026-12-06 19:41:51 TE-optg-bala K3 96 clients 757.7 q/s, p50 0.1239 s, p99 0.1595 s, errors 0, client CPU 0.38 CPUs
+## perf TE-optg-bala K2 1
+ Performance counter stats for process id '703015':
+    49,236,322,456      cycles                           #    2.441 GHz                       
+    42,184,794,372      ref-cycles                       #    2.091 G/sec                     
+   125,595,448,125      instructions                     #    2.55  insn per cycle            
+         20,172.94 msec task-clock                       #    1.008 CPUs utilized             
+     1,890,062,110      core_power.lvl1_turbo_license    #   93.693 M/sec                     
+    11,618,106,391      core_power.lvl2_turbo_license    #  575.925 M/sec                     
+      20.012299208 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:42:32 TE-optg-bala K2 1 clients 3.97 q/s, p50 0.2494 s, p99 0.2971 s, errors 0, client CPU 0.0 CPUs
+## perf TE-optg-bala K2 8
+ Performance counter stats for process id '703015':
+   372,366,988,630      cycles                           #    2.325 GHz                       
+   335,834,040,108      ref-cycles                       #    2.097 G/sec                     
+   950,837,914,784      instructions                     #    2.55  insn per cycle            
+        160,135.54 msec task-clock                       #    8.001 CPUs utilized             
+    14,435,546,831      core_power.lvl1_turbo_license    #   90.146 M/sec                     
+    88,241,411,457      core_power.lvl2_turbo_license    #  551.042 M/sec                     
+      20.013209993 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 19:43:14 TE-optg-bala K2 8 clients 30.07 q/s, p50 0.2626 s, p99 0.3178 s, errors 0, client CPU 0.02 CPUs
+## perf TE-optg-bala K2 32
+ Performance counter stats for process id '703015':
+ 1,509,704,433,637      cycles                           #    2.359 GHz                       
+ 1,342,659,787,896      ref-cycles                       #    2.098 G/sec                     
+ 3,748,455,467,008      instructions                     #    2.48  insn per cycle            
+        640,022.85 msec task-clock                       #   31.983 CPUs utilized             
+    60,321,134,032      core_power.lvl1_turbo_license    #   94.248 M/sec                     
+   372,176,221,196      core_power.lvl2_turbo_license    #  581.505 M/sec                     
+      20.011517756 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 19:43:56 TE-optg-bala K2 32 clients 118.37 q/s, p50 0.2652 s, p99 0.3544 s, errors 0, client CPU 0.09 CPUs
+## perf TE-optg-bala K2 96
+The sys_perf_event_open() syscall returned with 3 (No such process) for event (ref-cycles).
+host busy 97.1 % of 96 CPUs
+2026-12-06 19:44:38 TE-optg-bala K2 96 clients 210.07 q/s, p50 0.4529 s, p99 0.5865 s, errors 0, client CPU 0.16 CPUs
+EPP performance:  96 performance; 2026-12-06T19:44:38-05:00
+## perf TE-optg-perf K3 1
+ Performance counter stats for process id '703015':
+    39,409,558,378      cycles                           #    1.958 GHz                       
+    42,081,786,936      ref-cycles                       #    2.090 G/sec                     
+    84,856,994,741      instructions                     #    2.15  insn per cycle            
+         20,132.09 msec task-clock                       #    1.006 CPUs utilized             
+        93,359,769      core_power.lvl1_turbo_license    #    4.637 M/sec                     
+    38,518,261,125      core_power.lvl2_turbo_license    #    1.913 G/sec                     
+      20.010560082 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:45:24 TE-optg-perf K3 1 clients 13.2 q/s, p50 0.0733 s, p99 0.0937 s, errors 0, client CPU 0.01 CPUs
+## perf TE-optg-perf K3 8
+ Performance counter stats for process id '703015':
+   312,054,988,434      cycles                           #    1.955 GHz                       
+   334,670,204,820      ref-cycles                       #    2.096 G/sec                     
+   671,445,219,117      instructions                     #    2.15  insn per cycle            
+        159,633.58 msec task-clock                       #    7.977 CPUs utilized             
+       747,312,551      core_power.lvl1_turbo_license    #    4.681 M/sec                     
+   305,777,414,753      core_power.lvl2_turbo_license    #    1.915 G/sec                     
+      20.011868611 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 19:46:06 TE-optg-perf K3 8 clients 104.57 q/s, p50 0.0747 s, p99 0.0939 s, errors 0, client CPU 0.05 CPUs
+## perf TE-optg-perf K3 32
+ Performance counter stats for process id '703015':
+ 1,266,268,802,830      cycles                           #    1.984 GHz                       
+ 1,338,521,018,856      ref-cycles                       #    2.097 G/sec                     
+ 2,661,012,360,995      instructions                     #    2.10  insn per cycle            
+        638,167.52 msec task-clock                       #   31.894 CPUs utilized             
+     3,039,657,541      core_power.lvl1_turbo_license    #    4.763 M/sec                     
+ 1,245,527,429,761      core_power.lvl2_turbo_license    #    1.952 G/sec                     
+      20.009142001 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 19:46:47 TE-optg-perf K3 32 clients 414.03 q/s, p50 0.0748 s, p99 0.1107 s, errors 0, client CPU 0.18 CPUs
+## perf TE-optg-perf K3 96
+perf attach failed (try 1)
+perf attach failed (try 2)
+The sys_perf_event_open() syscall returned with 3 (No such process) for event (ref-cycles).
+host busy 97.7 % of 96 CPUs
+2026-12-06 19:47:29 TE-optg-perf K3 96 clients 758.73 q/s, p50 0.1237 s, p99 0.1591 s, errors 0, client CPU 0.37 CPUs
+## perf TE-optg-perf K2 1
+ Performance counter stats for process id '703015':
+    49,961,397,361      cycles                           #    2.477 GHz                       
+    42,176,551,872      ref-cycles                       #    2.091 G/sec                     
+   127,644,328,618      instructions                     #    2.55  insn per cycle            
+         20,166.76 msec task-clock                       #    1.008 CPUs utilized             
+     2,055,215,309      core_power.lvl1_turbo_license    #  101.911 M/sec                     
+    11,741,591,638      core_power.lvl2_turbo_license    #  582.225 M/sec                     
+      20.011282869 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:48:11 TE-optg-perf K2 1 clients 4.03 q/s, p50 0.2459 s, p99 0.2931 s, errors 0, client CPU 0.0 CPUs
+## perf TE-optg-perf K2 8
+ Performance counter stats for process id '703015':
+   395,670,367,336      cycles                           #    2.472 GHz                       
+   335,734,718,172      ref-cycles                       #    2.097 G/sec                     
+ 1,009,045,646,178      instructions                     #    2.55  insn per cycle            
+        160,071.39 msec task-clock                       #    7.999 CPUs utilized             
+    15,389,706,063      core_power.lvl1_turbo_license    #   96.143 M/sec                     
+    94,155,456,505      core_power.lvl2_turbo_license    #  588.209 M/sec                     
+      20.012261022 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 19:48:52 TE-optg-perf K2 8 clients 32.07 q/s, p50 0.2451 s, p99 0.2995 s, errors 0, client CPU 0.02 CPUs
+## perf TE-optg-perf K2 32
+ Performance counter stats for process id '703015':
+ 1,605,421,394,353      cycles                           #    2.509 GHz                       
+ 1,342,448,475,480      ref-cycles                       #    2.098 G/sec                     
+ 4,040,478,120,375      instructions                     #    2.52  insn per cycle            
+        639,788.32 msec task-clock                       #   31.973 CPUs utilized             
+    64,468,994,010      core_power.lvl1_turbo_license    #  100.766 M/sec                     
+   383,720,231,121      core_power.lvl2_turbo_license    #  599.761 M/sec                     
+      20.010527628 seconds time elapsed
+host busy 33.5 % of 96 CPUs
+2026-12-06 19:49:34 TE-optg-perf K2 32 clients 128.1 q/s, p50 0.245 s, p99 0.2978 s, errors 0, client CPU 0.09 CPUs
+## perf TE-optg-perf K2 96
+ Performance counter stats for process id '703015':
+ 4,420,733,369,400      cycles                           #    2.372 GHz                       
+ 3,903,659,525,472      ref-cycles                       #    2.095 G/sec                     
+ 6,603,669,650,864      instructions                     #    1.49  insn per cycle            
+      1,863,721.89 msec task-clock                       #   93.115 CPUs utilized             
+   241,298,027,160      core_power.lvl1_turbo_license    #  129.471 M/sec                     
+ 1,727,370,657,614      core_power.lvl2_turbo_license    #  926.839 M/sec                     
+      20.015242340 seconds time elapsed
+host busy 97.5 % of 96 CPUs
+2026-12-06 19:50:16 TE-optg-perf K2 96 clients 209.67 q/s, p50 0.4538 s, p99 0.5986 s, errors 0, client CPU 0.16 CPUs
+green 2026-12-06T19:50:38-05:00
+binary stock: ed0aa7756bcb3b9f 2026-12-06T19:50:38-05:00
+2026-12-06 19:51:05 TE-stock-r-warm K3 8 clients 76.6 q/s, p50 0.1013 s, p99 0.1412 s, errors 0, client CPU 0.04 CPUs
+2026-12-06 19:51:52 TE-stock-r-warm K2 8 clients 28.5 q/s, p50 0.2755 s, p99 0.3323 s, errors 0, client CPU 0.02 CPUs
+EPP performance:  96 performance; 2026-12-06T19:51:52-05:00
+## perf TE-stock-r-perf K3 1
+ Performance counter stats for process id '717160':
+    45,481,897,735      cycles                           #    2.260 GHz                       
+    42,076,959,120      ref-cycles                       #    2.091 G/sec                     
+   122,587,430,052      instructions                     #    2.70  insn per cycle            
+         20,121.57 msec task-clock                       #    1.005 CPUs utilized             
+    44,911,835,539      core_power.lvl1_turbo_license    #    2.232 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012592350 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:52:38 TE-stock-r-perf K3 1 clients 9.67 q/s, p50 0.1008 s, p99 0.1279 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-r-perf K3 8
+ Performance counter stats for process id '717160':
+   364,737,286,524      cycles                           #    2.282 GHz                       
+   335,195,433,552      ref-cycles                       #    2.097 G/sec                     
+   978,832,543,191      instructions                     #    2.68  insn per cycle            
+        159,822.31 msec task-clock                       #    7.987 CPUs utilized             
+   360,987,739,759      core_power.lvl1_turbo_license    #    2.259 G/sec                     
+        41,030,180      core_power.lvl2_turbo_license    #  256.724 K/sec                     
+      20.009546460 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 19:53:20 TE-stock-r-perf K3 8 clients 77.03 q/s, p50 0.1011 s, p99 0.1287 s, errors 0, client CPU 0.03 CPUs
+## perf TE-stock-r-perf K3 32
+ Performance counter stats for process id '717160':
+ 1,506,651,039,977      cycles                           #    2.358 GHz                       
+ 1,340,297,251,524      ref-cycles                       #    2.098 G/sec                     
+ 3,847,338,226,774      instructions                     #    2.55  insn per cycle            
+        638,854.01 msec task-clock                       #   31.926 CPUs utilized             
+ 1,492,538,709,158      core_power.lvl1_turbo_license    #    2.336 G/sec                     
+     2,022,235,306      core_power.lvl2_turbo_license    #    3.165 M/sec                     
+      20.010435476 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 19:54:01 TE-stock-r-perf K3 32 clients 302.47 q/s, p50 0.1025 s, p99 0.1641 s, errors 0, client CPU 0.13 CPUs
+## perf TE-stock-r-perf K3 96
+ Performance counter stats for process id '717160':
+ 4,261,881,702,200      cycles                           #    2.281 GHz                       
+ 3,890,459,040,804      ref-cycles                       #    2.083 G/sec                     
+ 6,740,347,480,157      instructions                     #    1.58  insn per cycle            
+      1,868,069.52 msec task-clock                       #   93.344 CPUs utilized             
+ 4,224,077,843,058      core_power.lvl1_turbo_license    #    2.261 G/sec                     
+    36,360,327,955      core_power.lvl2_turbo_license    #   19.464 M/sec                     
+      20.012833926 seconds time elapsed
+host busy 97.8 % of 96 CPUs
+2026-12-06 19:54:43 TE-stock-r-perf K3 96 clients 529.33 q/s, p50 0.1779 s, p99 0.2307 s, errors 0, client CPU 0.26 CPUs
+## perf TE-stock-r-perf K2 1
+ Performance counter stats for process id '717160':
+    52,011,864,209      cycles                           #    2.580 GHz                       
+    42,172,856,208      ref-cycles                       #    2.092 G/sec                     
+   139,384,976,284      instructions                     #    2.68  insn per cycle            
+         20,162.36 msec task-clock                       #    1.008 CPUs utilized             
+    18,981,467,439      core_power.lvl1_turbo_license    #  941.431 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.010998226 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:55:24 TE-stock-r-perf K2 1 clients 3.7 q/s, p50 0.2646 s, p99 0.3225 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-r-perf K2 8
+ Performance counter stats for process id '717160':
+   405,657,071,588      cycles                           #    2.533 GHz                       
+   335,930,760,060      ref-cycles                       #    2.098 G/sec                     
+ 1,086,774,409,977      instructions                     #    2.68  insn per cycle            
+        160,152.99 msec task-clock                       #    8.003 CPUs utilized             
+   148,476,971,255      core_power.lvl1_turbo_license    #  927.095 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012208615 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 19:56:06 TE-stock-r-perf K2 8 clients 28.7 q/s, p50 0.2744 s, p99 0.3316 s, errors 0, client CPU 0.02 CPUs
+## perf TE-stock-r-perf K2 32
+ Performance counter stats for process id '717160':
+ 1,646,428,945,154      cycles                           #    2.573 GHz                       
+ 1,342,867,305,696      ref-cycles                       #    2.098 G/sec                     
+ 4,248,102,348,264      instructions                     #    2.58  insn per cycle            
+        639,976.47 msec task-clock                       #   31.982 CPUs utilized             
+   625,474,893,295      core_power.lvl1_turbo_license    #  977.340 M/sec                     
+     1,585,033,343      core_power.lvl2_turbo_license    #    2.477 M/sec                     
+      20.010531576 seconds time elapsed
+host busy 33.5 % of 96 CPUs
+2026-12-06 19:56:48 TE-stock-r-perf K2 32 clients 111.83 q/s, p50 0.2801 s, p99 0.3842 s, errors 0, client CPU 0.07 CPUs
+## perf TE-stock-r-perf K2 96
+ Performance counter stats for process id '717160':
+ 4,545,438,272,925      cycles                           #    2.424 GHz                       
+ 3,917,654,587,140      ref-cycles                       #    2.089 G/sec                     
+ 7,077,302,575,846      instructions                     #    1.56  insn per cycle            
+      1,875,226.95 msec task-clock                       #   93.697 CPUs utilized             
+ 2,608,120,363,052      core_power.lvl1_turbo_license    #    1.391 G/sec                     
+    90,706,056,070      core_power.lvl2_turbo_license    #   48.371 M/sec                     
+      20.013717023 seconds time elapsed
+host busy 98.0 % of 96 CPUs
+2026-12-06 19:57:30 TE-stock-r-perf K2 96 clients 187.03 q/s, p50 0.5056 s, p99 0.627 s, errors 0, client CPU 0.14 CPUs
+EPP balance_performance:  96 balance_performance; 2026-12-06T19:57:30-05:00
+## perf TE-stock-r-bala K3 1
+ Performance counter stats for process id '717160':
+    47,291,682,764      cycles                           #    2.350 GHz                       
+    42,088,713,324      ref-cycles                       #    2.091 G/sec                     
+   126,296,504,909      instructions                     #    2.67  insn per cycle            
+         20,126.02 msec task-clock                       #    1.006 CPUs utilized             
+    46,668,846,279      core_power.lvl1_turbo_license    #    2.319 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011274182 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 19:58:17 TE-stock-r-bala K3 1 clients 9.97 q/s, p50 0.0977 s, p99 0.124 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-r-bala K3 8
+ Performance counter stats for process id '717160':
+   354,719,871,866      cycles                           #    2.220 GHz                       
+   335,144,477,808      ref-cycles                       #    2.097 G/sec                     
+   955,080,563,692      instructions                     #    2.69  insn per cycle            
+        159,819.56 msec task-clock                       #    7.986 CPUs utilized             
+   350,628,458,424      core_power.lvl1_turbo_license    #    2.194 G/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012244127 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 19:58:58 TE-stock-r-bala K3 8 clients 74.87 q/s, p50 0.1055 s, p99 0.1311 s, errors 0, client CPU 0.04 CPUs
+## perf TE-stock-r-bala K3 32
+ Performance counter stats for process id '717160':
+ 1,407,260,769,144      cycles                           #    2.203 GHz                       
+ 1,340,037,101,592      ref-cycles                       #    2.098 G/sec                     
+ 3,610,680,657,889      instructions                     #    2.57  insn per cycle            
+        638,840.11 msec task-clock                       #   31.922 CPUs utilized             
+ 1,395,090,785,782      core_power.lvl1_turbo_license    #    2.184 G/sec                     
+     1,718,183,916      core_power.lvl2_turbo_license    #    2.690 M/sec                     
+      20.012248804 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 19:59:39 TE-stock-r-bala K3 32 clients 283.27 q/s, p50 0.1097 s, p99 0.1694 s, errors 0, client CPU 0.14 CPUs
+## perf TE-stock-r-bala K3 96
+ Performance counter stats for process id '717160':
+ 4,260,515,332,196      cycles                           #    2.280 GHz                       
+ 3,892,464,128,700      ref-cycles                       #    2.083 G/sec                     
+ 6,741,286,609,599      instructions                     #    1.58  insn per cycle            
+      1,868,868.51 msec task-clock                       #   93.382 CPUs utilized             
+ 4,223,874,920,961      core_power.lvl1_turbo_license    #    2.260 G/sec                     
+    35,246,210,315      core_power.lvl2_turbo_license    #   18.860 M/sec                     
+      20.013072224 seconds time elapsed
+host busy 97.8 % of 96 CPUs
+2026-12-06 20:00:21 TE-stock-r-bala K3 96 clients 529.83 q/s, p50 0.1778 s, p99 0.2312 s, errors 0, client CPU 0.26 CPUs
+## perf TE-stock-r-bala K2 1
+ Performance counter stats for process id '717160':
+    51,285,228,204      cycles                           #    2.542 GHz                       
+    42,198,651,852      ref-cycles                       #    2.091 G/sec                     
+   137,089,072,280      instructions                     #    2.67  insn per cycle            
+         20,177.40 msec task-clock                       #    1.008 CPUs utilized             
+    18,830,632,035      core_power.lvl1_turbo_license    #  933.254 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.012070138 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 20:01:03 TE-stock-r-bala K2 1 clients 3.63 q/s, p50 0.2688 s, p99 0.3269 s, errors 0, client CPU 0.0 CPUs
+## perf TE-stock-r-bala K2 8
+ Performance counter stats for process id '717160':
+   398,760,554,557      cycles                           #    2.491 GHz                       
+   335,830,950,672      ref-cycles                       #    2.097 G/sec                     
+ 1,067,313,925,890      instructions                     #    2.68  insn per cycle            
+        160,111.09 msec task-clock                       #    8.001 CPUs utilized             
+   146,038,271,352      core_power.lvl1_turbo_license    #  912.106 M/sec                     
+                 0      core_power.lvl2_turbo_license    #    0.000 /sec                      
+      20.011820926 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 20:01:45 TE-stock-r-bala K2 8 clients 28.07 q/s, p50 0.2817 s, p99 0.3464 s, errors 0, client CPU 0.02 CPUs
+## perf TE-stock-r-bala K2 32
+ Performance counter stats for process id '717160':
+ 1,542,179,824,095      cycles                           #    2.409 GHz                       
+ 1,342,898,783,268      ref-cycles                       #    2.098 G/sec                     
+ 3,905,980,025,954      instructions                     #    2.53  insn per cycle            
+        640,058.73 msec task-clock                       #   31.986 CPUs utilized             
+   602,368,315,517      core_power.lvl1_turbo_license    #  941.114 M/sec                     
+     2,685,425,247      core_power.lvl2_turbo_license    #    4.196 M/sec                     
+      20.010466450 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 20:02:26 TE-stock-r-bala K2 32 clients 103.23 q/s, p50 0.304 s, p99 0.4246 s, errors 0, client CPU 0.08 CPUs
+## perf TE-stock-r-bala K2 96
+perf attach failed (try 1)
+perf attach failed (try 2)
+The sys_perf_event_open() syscall returned with 3 (No such process) for event (ref-cycles).
+host busy 98.2 % of 96 CPUs
+2026-12-06 20:03:09 TE-stock-r-bala K2 96 clients 187.3 q/s, p50 0.5061 s, p99 0.632 s, errors 0, client CPU 0.14 CPUs
+green 2026-12-06T20:03:31-05:00
+binary optg: 68fa275d450e7457 2026-12-06T20:03:31-05:00
+2026-12-06 20:03:58 TE-optg-r-warm K3 8 clients 94.35 q/s, p50 0.0826 s, p99 0.1026 s, errors 0, client CPU 0.05 CPUs
+2026-12-06 20:04:44 TE-optg-r-warm K2 8 clients 29.4 q/s, p50 0.2669 s, p99 0.3265 s, errors 0, client CPU 0.02 CPUs
+EPP performance:  96 performance; 2026-12-06T20:04:45-05:00
+## perf TE-optg-r-perf K3 1
+ Performance counter stats for process id '730966':
+    37,711,306,214      cycles                           #    1.874 GHz                       
+    42,059,363,556      ref-cycles                       #    2.090 G/sec                     
+    81,185,971,846      instructions                     #    2.15  insn per cycle            
+         20,122.14 msec task-clock                       #    1.005 CPUs utilized             
+        84,878,364      core_power.lvl1_turbo_license    #    4.218 M/sec                     
+    36,898,986,294      core_power.lvl2_turbo_license    #    1.834 G/sec                     
+      20.012464475 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 20:05:31 TE-optg-r-perf K3 1 clients 12.63 q/s, p50 0.0778 s, p99 0.0957 s, errors 0, client CPU 0.01 CPUs
+## perf TE-optg-r-perf K3 8
+ Performance counter stats for process id '730966':
+   305,443,948,509      cycles                           #    1.912 GHz                       
+   334,953,857,700      ref-cycles                       #    2.096 G/sec                     
+   649,083,795,406      instructions                     #    2.13  insn per cycle            
+        159,775.63 msec task-clock                       #    7.984 CPUs utilized             
+       650,726,139      core_power.lvl1_turbo_license    #    4.073 M/sec                     
+   299,819,577,058      core_power.lvl2_turbo_license    #    1.877 G/sec                     
+      20.011409430 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 20:06:12 TE-optg-r-perf K3 8 clients 101.17 q/s, p50 0.077 s, p99 0.1089 s, errors 0, client CPU 0.04 CPUs
+## perf TE-optg-r-perf K3 32
+ Performance counter stats for process id '730966':
+ 1,258,637,180,919      cycles                           #    1.972 GHz                       
+ 1,338,952,327,608      ref-cycles                       #    2.097 G/sec                     
+ 2,552,107,864,699      instructions                     #    2.03  insn per cycle            
+        638,406.68 msec task-clock                       #   31.904 CPUs utilized             
+     2,653,365,155      core_power.lvl1_turbo_license    #    4.156 M/sec                     
+ 1,239,961,759,887      core_power.lvl2_turbo_license    #    1.942 G/sec                     
+      20.010455811 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 20:06:54 TE-optg-r-perf K3 32 clients 397.27 q/s, p50 0.078 s, p99 0.1259 s, errors 0, client CPU 0.17 CPUs
+## perf TE-optg-r-perf K3 96
+ Performance counter stats for process id '730966':
+ 3,723,520,441,983      cycles                           #    1.998 GHz                       
+ 3,908,568,136,116      ref-cycles                       #    2.098 G/sec                     
+ 4,874,054,754,452      instructions                     #    1.31  insn per cycle            
+      1,863,409.57 msec task-clock                       #   93.109 CPUs utilized             
+       684,811,809      core_power.lvl1_turbo_license    #  367.505 K/sec                     
+ 3,719,260,572,511      core_power.lvl2_turbo_license    #    1.996 G/sec                     
+      20.013145062 seconds time elapsed
+host busy 97.8 % of 96 CPUs
+2026-12-06 20:07:35 TE-optg-r-perf K3 96 clients 758.87 q/s, p50 0.1237 s, p99 0.1596 s, errors 0, client CPU 0.37 CPUs
+## perf TE-optg-r-perf K2 1
+ Performance counter stats for process id '730966':
+    49,949,274,543      cycles                           #    2.477 GHz                       
+    42,171,680,796      ref-cycles                       #    2.091 G/sec                     
+   128,628,523,752      instructions                     #    2.58  insn per cycle            
+         20,164.43 msec task-clock                       #    1.008 CPUs utilized             
+     1,927,778,299      core_power.lvl1_turbo_license    #   95.603 M/sec                     
+    11,905,993,524      core_power.lvl2_turbo_license    #  590.445 M/sec                     
+      20.010749441 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 20:08:17 TE-optg-r-perf K2 1 clients 4.07 q/s, p50 0.2427 s, p99 0.291 s, errors 0, client CPU 0.0 CPUs
+## perf TE-optg-r-perf K2 8
+ Performance counter stats for process id '730966':
+   397,053,222,839      cycles                           #    2.480 GHz                       
+   335,812,960,980      ref-cycles                       #    2.098 G/sec                     
+ 1,020,953,112,272      instructions                     #    2.57  insn per cycle            
+        160,094.51 msec task-clock                       #    8.000 CPUs utilized             
+    15,746,230,735      core_power.lvl1_turbo_license    #   98.356 M/sec                     
+    94,698,238,558      core_power.lvl2_turbo_license    #  591.515 M/sec                     
+      20.011034412 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 20:08:59 TE-optg-r-perf K2 8 clients 32.37 q/s, p50 0.2422 s, p99 0.2951 s, errors 0, client CPU 0.02 CPUs
+## perf TE-optg-r-perf K2 32
+ Performance counter stats for process id '730966':
+ 1,596,378,482,723      cycles                           #    2.495 GHz                       
+ 1,342,642,773,360      ref-cycles                       #    2.098 G/sec                     
+ 4,020,692,429,234      instructions                     #    2.52  insn per cycle            
+        639,922.95 msec task-clock                       #   31.978 CPUs utilized             
+    64,132,249,466      core_power.lvl1_turbo_license    #  100.219 M/sec                     
+   385,908,056,736      core_power.lvl2_turbo_license    #  603.054 M/sec                     
+      20.011585570 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 20:09:41 TE-optg-r-perf K2 32 clients 127.47 q/s, p50 0.2456 s, p99 0.3232 s, errors 0, client CPU 0.09 CPUs
+## perf TE-optg-r-perf K2 96
+ Performance counter stats for process id '730966':
+ 4,402,369,658,639      cycles                           #    2.359 GHz                       
+ 3,908,414,903,820      ref-cycles                       #    2.095 G/sec                     
+ 6,632,197,236,070      instructions                     #    1.51  insn per cycle            
+      1,866,013.96 msec task-clock                       #   93.237 CPUs utilized             
+   230,186,085,570      core_power.lvl1_turbo_license    #  123.357 M/sec                     
+ 1,730,999,930,273      core_power.lvl2_turbo_license    #  927.646 M/sec                     
+      20.013573928 seconds time elapsed
+host busy 97.6 % of 96 CPUs
+2026-12-06 20:10:23 TE-optg-r-perf K2 96 clients 210.1 q/s, p50 0.4521 s, p99 0.594 s, errors 0, client CPU 0.15 CPUs
+EPP balance_performance:  96 balance_performance; 2026-12-06T20:10:23-05:00
+## perf TE-optg-r-bala K3 1
+ Performance counter stats for process id '730966':
+    39,417,951,910      cycles                           #    1.957 GHz                       
+    42,094,189,368      ref-cycles                       #    2.090 G/sec                     
+    84,695,405,436      instructions                     #    2.15  insn per cycle            
+         20,137.49 msec task-clock                       #    1.006 CPUs utilized             
+        92,369,703      core_power.lvl1_turbo_license    #    4.587 M/sec                     
+    38,516,523,146      core_power.lvl2_turbo_license    #    1.913 G/sec                     
+      20.011814167 seconds time elapsed
+host busy 1.2 % of 96 CPUs
+2026-12-06 20:11:09 TE-optg-r-bala K3 1 clients 13.17 q/s, p50 0.0736 s, p99 0.0937 s, errors 0, client CPU 0.01 CPUs
+## perf TE-optg-r-bala K3 8
+ Performance counter stats for process id '730966':
+   294,107,817,967      cycles                           #    1.842 GHz                       
+   334,662,060,432      ref-cycles                       #    2.096 G/sec                     
+   633,943,509,020      instructions                     #    2.16  insn per cycle            
+        159,656.39 msec task-clock                       #    7.978 CPUs utilized             
+       676,122,650      core_power.lvl1_turbo_license    #    4.235 M/sec                     
+   288,254,901,659      core_power.lvl2_turbo_license    #    1.805 G/sec                     
+      20.012402420 seconds time elapsed
+host busy 8.5 % of 96 CPUs
+2026-12-06 20:11:50 TE-optg-r-bala K3 8 clients 98.3 q/s, p50 0.0806 s, p99 0.1006 s, errors 0, client CPU 0.05 CPUs
+## perf TE-optg-r-bala K3 32
+ Performance counter stats for process id '730966':
+ 1,185,804,400,699      cycles                           #    1.858 GHz                       
+ 1,338,159,424,476      ref-cycles                       #    2.097 G/sec                     
+ 2,404,588,354,551      instructions                     #    2.03  insn per cycle            
+        638,147.31 msec task-clock                       #   31.891 CPUs utilized             
+     2,367,158,724      core_power.lvl1_turbo_license    #    3.709 M/sec                     
+ 1,169,062,648,175      core_power.lvl2_turbo_license    #    1.832 G/sec                     
+      20.010178558 seconds time elapsed
+host busy 33.7 % of 96 CPUs
+2026-12-06 20:12:32 TE-optg-r-bala K3 32 clients 373.17 q/s, p50 0.0831 s, p99 0.1279 s, errors 0, client CPU 0.19 CPUs
+## perf TE-optg-r-bala K3 96
+ Performance counter stats for process id '730966':
+ 3,716,346,096,084      cycles                           #    1.998 GHz                       
+ 3,901,044,108,780      ref-cycles                       #    2.098 G/sec                     
+ 4,866,917,392,832      instructions                     #    1.31  insn per cycle            
+      1,859,833.21 msec task-clock                       #   92.931 CPUs utilized             
+       820,890,121      core_power.lvl1_turbo_license    #  441.378 K/sec                     
+ 3,711,809,845,145      core_power.lvl2_turbo_license    #    1.996 G/sec                     
+      20.013022108 seconds time elapsed
+host busy 97.7 % of 96 CPUs
+2026-12-06 20:13:13 TE-optg-r-bala K3 96 clients 758.2 q/s, p50 0.1239 s, p99 0.1597 s, errors 0, client CPU 0.37 CPUs
+## perf TE-optg-r-bala K2 1
+ Performance counter stats for process id '730966':
+    49,226,636,533      cycles                           #    2.442 GHz                       
+    42,166,232,220      ref-cycles                       #    2.091 G/sec                     
+   125,688,781,666      instructions                     #    2.55  insn per cycle            
+         20,161.67 msec task-clock                       #    1.007 CPUs utilized             
+     2,016,345,605      core_power.lvl1_turbo_license    #  100.009 M/sec                     
+    11,619,154,966      core_power.lvl2_turbo_license    #  576.299 M/sec                     
+      20.011900808 seconds time elapsed
+host busy 1.1 % of 96 CPUs
+2026-12-06 20:13:55 TE-optg-r-bala K2 1 clients 3.93 q/s, p50 0.2488 s, p99 0.2977 s, errors 0, client CPU 0.0 CPUs
+## perf TE-optg-r-bala K2 8
+ Performance counter stats for process id '730966':
+   383,411,803,685      cycles                           #    2.395 GHz                       
+   335,739,968,004      ref-cycles                       #    2.097 G/sec                     
+   984,221,377,655      instructions                     #    2.57  insn per cycle            
+        160,081.80 msec task-clock                       #    7.999 CPUs utilized             
+    15,159,362,686      core_power.lvl1_turbo_license    #   94.698 M/sec                     
+    91,147,204,276      core_power.lvl2_turbo_license    #  569.379 M/sec                     
+      20.012667719 seconds time elapsed
+host busy 8.4 % of 96 CPUs
+2026-12-06 20:14:37 TE-optg-r-bala K2 8 clients 31.1 q/s, p50 0.2531 s, p99 0.3092 s, errors 0, client CPU 0.02 CPUs
+## perf TE-optg-r-bala K2 32
+ Performance counter stats for process id '730966':
+ 1,496,378,186,252      cycles                           #    2.338 GHz                       
+ 1,342,582,743,768      ref-cycles                       #    2.098 G/sec                     
+ 3,709,781,893,951      instructions                     #    2.48  insn per cycle            
+        639,987.34 msec task-clock                       #   31.982 CPUs utilized             
+    59,661,501,728      core_power.lvl1_turbo_license    #   93.223 M/sec                     
+   375,417,310,253      core_power.lvl2_turbo_license    #  586.601 M/sec                     
+      20.010876363 seconds time elapsed
+host busy 33.6 % of 96 CPUs
+2026-12-06 20:15:19 TE-optg-r-bala K2 32 clients 117.4 q/s, p50 0.2671 s, p99 0.3733 s, errors 0, client CPU 0.09 CPUs
+## perf TE-optg-r-bala K2 96
+perf attach failed (try 1)
+perf attach failed (try 2)
+ Performance counter stats for process id '730966':
+ 4,409,215,547,250      cycles                           #    2.361 GHz                       
+ 3,910,983,482,364      ref-cycles                       #    2.094 G/sec                     
+ 6,644,372,532,951      instructions                     #    1.51  insn per cycle            
+      1,867,392.92 msec task-clock                       #   93.312 CPUs utilized             
+   231,389,146,370      core_power.lvl1_turbo_license    #  123.910 M/sec                     
+ 1,731,712,054,719      core_power.lvl2_turbo_license    #  927.342 M/sec                     
+      20.012333716 seconds time elapsed
+host busy 97.6 % of 96 CPUs
+2026-12-06 20:16:01 TE-optg-r-bala K2 96 clients 210.87 q/s, p50 0.4517 s, p99 0.5931 s, errors 0, client CPU 0.16 CPUs
+EPP balance_performance:  96 balance_performance; 2026-12-06T20:16:01-05:00
+## back to binary, official binary, baseline check
+green 2026-12-06T20:16:23-05:00
+binary official: 984f46488bca713d 2026-12-06T20:16:23-05:00
+2026-12-06 20:16:23 TE-back: PATCH original quantization_config {"binary": {"always_ram": true}}
+2026-12-06 20:16:23 TE-back: GET now shows original quantization_config = {"binary": {"always_ram": true}}
+2026-12-06 20:16:38 TE-back: 15 s status yellow, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 21:29:39 TE-back: 4396 s status green, optimizer ok, segments 2, indexed vectors 150261
+2026-12-06 21:29:39 TE-back: done, start 15 s, end 4396 s, rebuild True, P PASS: indexed segment original = [{"binary": {"always_ram": true}}]
+zfs settled: 82.5G	318G
+green 2026-12-06T21:29:40-05:00
+2026-12-06 21:29:40 baseline-check PASS config equals the config after part 1
+## end rc=0
+EPP balance_performance:  96 balance_performance; 2026-12-06T21:29:40-05:00

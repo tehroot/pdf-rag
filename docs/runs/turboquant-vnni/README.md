@@ -29,9 +29,20 @@ on our hosts. **[estimate]** = a calculation or a judgement.
 |---|---|---|
 | T0 host baseline | [t0-host-baseline.md](t0-host-baseline.md) | done (root items 2026-11-02) |
 | T1 kernel benchmark | [t1-kernel-benchmark.md](t1-kernel-benchmark.md) | done 2026-11-03 |
-| T2 test collection | — | not started |
+| T2 test collection | [t2-test-collection.md](t2-test-collection.md) | done 2026-12-03: C1–C3 pass, build 2,791 s; G1; PATCH round trips 6a/6b/7b full rebuilds 2,957–3,721 s, 7a no rebuild (conflicts with F13); baseline check pass |
 | T2a full-MaxSim truth | — | gate: discussion with the user |
-| T3, T3m, T4, T5, T6 | — | not started |
+| T3 pooled matrix | [t3-pooled-matrix.md](t3-pooled-matrix.md) | done 2026-12-04 00:20 (rc=0, baseline check PASS); RAM candidate bits2 + rs2, no speed gain |
+| T4 `original` matrix | [t4-original-matrix.md](t4-original-matrix.md) | done 2026-12-04 10:22 (rc=0, baseline check PASS); Q7 no; TurboQuant bits4 top-1 0.96 but about +140 GB RAM; O0 `rs2` best on 1 segment, production cost not measured |
+| T4b 2-bit codes on disk (HDD / NVMe L2ARC) | [t4b-codes-on-disk.md](t4b-codes-on-disk.md) | done 2026-12-04 15:39 (rc=0, baseline check PASS); 2-bit on disk: RAM about 0, warm unchanged, cold p50 2.29 s (HDD) / 0.405 s (91 % NVMe L2ARC), about 0.2–0.25 s at 100 % [extrapolation] |
+| MaxSim source check | [maxsim-source-check.md](maxsim-source-check.md) | done 2026-12-04: per-pair `score()` calls confirmed in v1.19.2; a batch kernel exists but MaxSim does not use it |
+| MaxSim option A (design note) | [maxsim-option-a.md](maxsim-option-a.md) | written 2026-12-04; not built, not measured; lists the 3 changes and the 15 levers from the source |
+| TA MaxSim option A, built and measured | [ta-maxsim-option-a.md](ta-maxsim-option-a.md) | done 2026-12-04 (19:45–23:10): equal scores; bits2 rerank +29 % q/s, but K2 −6 % and binary −22 %: needs a gated version |
+| TB gated MaxSim option A (new loop only with a batch kernel) | [tb-maxsim-option-a-gated.md](tb-maxsim-option-a-gated.md) | done 2026-12-05 (23:48–03:12): equal scores; binary as stock; bits2 K3 +32 % q/s (CPU −22 %), K2 +9.5 % at 1 client |
+| TC AVX-512 license counters (the clock drop with the batch kernel) | [tc-avx512-license.md](tc-avx512-license.md) | done 2026-12-05 (03:13–06:02): optg 97 % of cycles in license 2, stock 98.6 % in license 1; clock 2.12 → 1.76 GHz; CPU/query −24 % (cycles −37 %) |
+| TD scaling test, 1 to 96 clients, stock against optg, one and two sockets | [td-scaling.md](td-scaling.md) | done 2026-12-06 (13:29–17:24): linear to 32 clients, second socket 2.0×; optg gain K3 +31 to +44 %, K2 +8 to +15 % at 1–96 clients (the TA–TC fall with clients was a load artifact); clock rises with load for both |
+| TE energy preference (EPP) `performance` against `balance_performance`, stock and optg on bits2 | [te-epp-performance.md](te-epp-performance.md) | measurements done 2026-12-06 20:16: `performance` +8 to +10 % q/s at 32 clients, +3 to +6 % at 8, 0 at 96; optg gain unchanged; the 1-client clock depends on the step before; done 21:29 (rc=0, baseline check PASS, EPP restored) |
+| TF pooled vectors in a second Qdrant instance on NVMe (split query) | [tf-pooled-nvme.md](tf-pooled-nvme.md) | done 2026-12-06 (21:30–21:56, rc=0): cold p50 2.74 s (HDD) → 0.34 s (NVMe split), 8.0 ×; warm 0.245 → 0.178 s; quality = today against the exact reference; `qdrant-pf` and `nvtest` still in place |
+| T3m, T5, T6 | — | not started (T3m needs T2a) |
 
 ## Ledger: what exists on the hosts because of this run
 
@@ -54,6 +65,10 @@ table, because the run does not change them.
 | Docker image `rust:1.98.1-slim-trixie` (linux/amd64) | Mac, Docker Desktop | T1 | 0.9 GB | `docker image rm rust:1.98.1-slim-trixie` |
 | `~/.config/cisco-utils/c240.pw` (C240 sudo password, made by the user, mode 600) | Mac | T1 | 8 B | `rm` (and change the password if it was ever pasted in chat) |
 | `logs/` in this folder (copies of the T1 run logs) | repo | T1 | 67 KB | keep |
+| ZFS dataset `tank/qdrant-tq` (quota 400G) + snapshot `@move-2026-12-03` | C240 | T2 | 82.5 GB | old copy since 2026-12-03 (not used); `sudo zfs destroy -r tank/qdrant-tq` after the user says so |
+| ZFS pool `wdtest` (mirror of WD2000FYYZ S/N WD-WCC1P1217358 + WD-WCC1P1236126), dataset `wdtest/qdrant-tq` | C240 | T3 (moved 2026-12-03: tank mirror-0 degraded) | 82.5 GB | `sudo zpool destroy wdtest` (after the container is removed) |
+| Container `qdrant-tq` (127.0.0.1:6343/6344, restart `no`, storage `/wdtest/qdrant-tq` since 2026-12-03), collection `tq50k` | C240 | T2 | — | `sudo docker rm -f qdrant-tq` |
+| `~/tq-t2/` (scripts, `t2_docs.json`, `t2_copy.done`, `t2_verify.json`, results) | C240 | T2 | small | `rm -rf ~/tq-t2` |
 
 ## Scripts
 

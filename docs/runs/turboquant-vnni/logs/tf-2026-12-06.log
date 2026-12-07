@@ -1,0 +1,68 @@
+## TF 2026-12-06T21:30:35-05:00
+binary qdrant-tq 984f46488bca713d, qdrant-pf 984f46488bca713d
+disks wd=sdg1,sdh1+nv=nvme1n1p1
+## state: start 2026-12-06T21:30:36-05:00
+Mem:             282         125          36           0         123         157
+nvtest/qdrant-pf	108K	100G
+wdtest/qdrant-tq	82.5G	318G
+ARC size 18.8 GB
+tq50k green 50087 segments 2 indexed 150261
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; r=json.load(sys.stdin)["result"]; print(sys.argv[1], r["status"], r["points_count"], "segments", r["segments_count"], "indexed", r["indexed_vectors_count"])
+                       ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+KeyError: 'result'
+## copy
+2026-12-06 21:30:36 create tq50k_pooled {"vectors": {"pooled_rows": {"size": 320, "distance": "Cosine", "on_disk": true, "multivector_config": {"comparator": "max_sim"}}, "pooled_cols": {"size": 320, "distance": "Cosine", "on_disk": true, "multivector_config": {"comparator": "max_sim"}}}, "shard_number": 1, "replication_factor": 1, "on_disk_payload": true, "hnsw_config": {"m": 16, "ef_construct": 100, "full_scan_threshold": 10000, "max_indexing_threads": 0, "on_disk": false}, "quantization_config": {"scalar": {"type": "int8", "quantile": 0.99, "always_ram": true}}, "wal_config": {"wal_capacity_mb": 32, "wal_segments_ahead": 0, "wal_retain_closed": 1}, "optimizers_config": {"deleted_threshold": 0.2, "vacuum_min_vector_number": 1000, "default_segment_number": 1, "max_segment_size": 100000000, "indexing_threshold": 0, "flush_interval_sec": 5, "max_optimization_threads": 5}}
+2026-12-06 21:31:57 copied 6400/50087, 80 points/s
+2026-12-06 21:33:17 copied 12800/50087, 80 points/s
+2026-12-06 21:34:37 copied 19200/50087, 80 points/s
+2026-12-06 21:35:57 copied 25600/50087, 80 points/s
+2026-12-06 21:37:18 copied 32000/50087, 80 points/s
+2026-12-06 21:38:38 copied 38400/50087, 80 points/s
+2026-12-06 21:40:00 copied 44800/50087, 80 points/s
+2026-12-06 21:41:06 copy done: 50087 points in 629 s
+2026-12-06 21:41:06 indexing_threshold -> 20000; wait for green
+2026-12-06 21:46:46 green after 340 s: points 50087, segments 2, indexed vectors 100174
+config tq50k_pooled: {"hnsw_config": {"ef_construct": 100, "full_scan_threshold": 10000, "m": 16, "max_indexing_threads": 0, "on_disk": false}, "optimizer_config": {"default_segment_number": 1, "deleted_threshold": 0.2, "flush_interval_sec": 5, "indexing_threshold": 20000, "max_optimization_threads": 5, "max_segment_size": 100000000, "memmap_threshold": null, "prevent_unoptimized": null, "vacuum_min_vector_number": 1000}, "params": {"on_disk_payload": true, "replication_factor": 1, "shard_number": 1, "vectors": {"pooled_cols": {"distance": "Cosine", "multivector_config": {"comparator": "max_sim"}, "on_disk": true, "size": 320}, "pooled_rows": {"distance": "Cosine", "multivector_config": {"comparator": "max_sim"}, "on_disk": true, "size": 320}}, "write_consistency_factor": 1}, "quantization_config": {"scalar": {"always_ram": true, "quantile": 0.99, "type": "int8"}}, "wal_config": {"wal_capacity_mb": 32, "wal_retain_closed": 1, "wal_segments_ahead": 0}}
+same as tq50k: {"hnsw_config": true, "quantization_config": true, "wal_config": true, "vectors": true, "optimizer_config": true}
+## state: copied 2026-12-06T21:46:47-05:00
+Mem:             282         134          21           0         129         148
+nvtest/qdrant-pf	8.67G	91.3G
+wdtest/qdrant-tq	82.5G	318G
+ARC size 25.7 GB
+tq50k green 50087 segments 2 indexed 150261
+tq50k_pooled green 50087 segments 2 indexed 100174
+## quality
+2026-12-06 21:47:23 quality {"label": "TF-quality", "S_top1_vs_S": 1, "S_overlap10_vs_S": 1.0, "S_top1_vs_R": 0.58, "S_overlap10_vs_R": 0.71, "Xt_top1_vs_S": 0.96, "Xt_overlap10_vs_S": 0.994, "Xt_top1_vs_R": 0.6, "Xt_overlap10_vs_R": 0.708, "Xp_top1_vs_S": 0.92, "Xp_overlap10_vs_S": 0.946, "Xp_top1_vs_R": 0.58, "Xp_overlap10_vs_R": 0.71, "cand_overlap_Xp_vs_Xt": 0.9442, "cand_size_Xp": 144.0, "cand_size_Xt": 144.0}
+## warm
+2026-12-06 21:47:36 TF-warm {"path": "S", "clients": 1, "n": 50, "qps": 3.99, "total_p50_s": 0.2448, "total_p90_s": 0.2815, "total_max_s": 0.3096, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 21, "arc_misses": 0}
+2026-12-06 21:47:48 TF-warm {"path": "S", "clients": 1, "n": 50, "qps": 4.0, "total_p50_s": 0.2444, "total_p90_s": 0.2815, "total_max_s": 0.2935, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 21, "arc_misses": 0}
+2026-12-06 21:48:01 TF-warm {"path": "S", "clients": 1, "n": 50, "qps": 3.99, "total_p50_s": 0.2465, "total_p90_s": 0.2818, "total_max_s": 0.2916, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 24, "arc_misses": 0}
+2026-12-06 21:48:03 TF-warm {"path": "S", "clients": 8, "n": 50, "qps": 25.43, "total_p50_s": 0.2825, "total_p90_s": 0.3451, "total_max_s": 0.3825, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 3, "arc_misses": 0}
+2026-12-06 21:48:05 TF-warm {"path": "S", "clients": 8, "n": 50, "qps": 23.07, "total_p50_s": 0.3107, "total_p90_s": 0.41, "total_max_s": 0.4604, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 6, "arc_misses": 0}
+2026-12-06 21:48:07 TF-warm {"path": "S", "clients": 8, "n": 50, "qps": 25.21, "total_p50_s": 0.2773, "total_p90_s": 0.3331, "total_max_s": 0.4, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 0, "arc_misses": 0}
+2026-12-06 21:48:16 TF-warm {"path": "Xp", "clients": 1, "n": 50, "qps": 5.48, "total_p50_s": 0.1792, "total_p90_s": 0.2103, "total_max_s": 0.2176, "prefetch_p50_s": 0.1112, "prefetch_p90_s": 0.1331, "prefetch_max_s": 0.1379, "rerank_p50_s": 0.0684, "rerank_p90_s": 0.0767, "rerank_max_s": 0.0811, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 18, "arc_misses": 0}
+2026-12-06 21:48:25 TF-warm {"path": "Xp", "clients": 1, "n": 50, "qps": 5.52, "total_p50_s": 0.1776, "total_p90_s": 0.2026, "total_max_s": 0.2135, "prefetch_p50_s": 0.1096, "prefetch_p90_s": 0.1277, "prefetch_max_s": 0.1324, "rerank_p50_s": 0.0689, "rerank_p90_s": 0.0763, "rerank_max_s": 0.0824, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 18, "arc_misses": 0}
+2026-12-06 21:48:34 TF-warm {"path": "Xp", "clients": 1, "n": 50, "qps": 5.53, "total_p50_s": 0.1786, "total_p90_s": 0.2045, "total_max_s": 0.2147, "prefetch_p50_s": 0.1095, "prefetch_p90_s": 0.1273, "prefetch_max_s": 0.1374, "rerank_p50_s": 0.0679, "rerank_p90_s": 0.0771, "rerank_max_s": 0.0808, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 12, "arc_misses": 0}
+2026-12-06 21:48:36 TF-warm {"path": "Xp", "clients": 8, "n": 50, "qps": 27.38, "total_p50_s": 0.2679, "total_p90_s": 0.3125, "total_max_s": 0.3944, "prefetch_p50_s": 0.1703, "prefetch_p90_s": 0.2033, "prefetch_max_s": 0.2298, "rerank_p50_s": 0.0952, "rerank_p90_s": 0.1416, "rerank_max_s": 0.2055, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 6, "arc_misses": 0}
+2026-12-06 21:48:38 TF-warm {"path": "Xp", "clients": 8, "n": 50, "qps": 27.73, "total_p50_s": 0.2596, "total_p90_s": 0.3473, "total_max_s": 0.3876, "prefetch_p50_s": 0.1577, "prefetch_p90_s": 0.2121, "prefetch_max_s": 0.2298, "rerank_p50_s": 0.0975, "rerank_p90_s": 0.1461, "rerank_max_s": 0.1913, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 0, "arc_misses": 0}
+2026-12-06 21:48:40 TF-warm {"path": "Xp", "clients": 8, "n": 50, "qps": 26.78, "total_p50_s": 0.2789, "total_p90_s": 0.3311, "total_max_s": 0.3941, "prefetch_p50_s": 0.1756, "prefetch_p90_s": 0.2181, "prefetch_max_s": 0.2336, "rerank_p50_s": 0.1008, "rerank_p90_s": 0.1398, "rerank_max_s": 0.1606, "read_wd_mb": 0.0, "read_nv_mb": 0.0, "arc_hits": 3, "arc_misses": 0}
+## cold round 1
+restarted cold 2026-12-06T21:49:11-05:00, ARC size 7.7 GB
+2026-12-06 21:51:35 TF-cold1 S cold {"path": "S", "clients": 1, "n": 50, "qps": 0.35, "total_p50_s": 2.7388, "total_p90_s": 4.449, "total_max_s": 5.9814, "read_wd_mb": 1877.0, "read_nv_mb": 0.0, "arc_hits": 285842, "arc_misses": 14451} MB per query: {"wd": 37.5, "nv": 0.0}
+restarted cold 2026-12-06T21:52:07-05:00, ARC size 7.7 GB
+2026-12-06 21:52:24 TF-cold1 Xp cold {"path": "Xp", "clients": 1, "n": 50, "qps": 2.85, "total_p50_s": 0.3386, "total_p90_s": 0.4655, "total_max_s": 0.6085, "prefetch_p50_s": 0.2643, "prefetch_p90_s": 0.3609, "prefetch_max_s": 0.4789, "rerank_p50_s": 0.0753, "rerank_p90_s": 0.1045, "rerank_max_s": 0.1296, "read_wd_mb": 0.0, "read_nv_mb": 1841.1, "arc_hits": 284021, "arc_misses": 14176} MB per query: {"wd": 0.0, "nv": 36.8}
+## cold round 2
+restarted cold 2026-12-06T21:52:56-05:00, ARC size 7.7 GB
+2026-12-06 21:53:14 TF-cold2 Xp cold {"path": "Xp", "clients": 1, "n": 50, "qps": 2.79, "total_p50_s": 0.3455, "total_p90_s": 0.4578, "total_max_s": 0.6085, "prefetch_p50_s": 0.2723, "prefetch_p90_s": 0.3643, "prefetch_max_s": 0.474, "rerank_p50_s": 0.0758, "rerank_p90_s": 0.1043, "rerank_max_s": 0.1344, "read_wd_mb": 0.0, "read_nv_mb": 1841.2, "arc_hits": 283979, "arc_misses": 14176} MB per query: {"wd": 0.0, "nv": 36.8}
+restarted cold 2026-12-06T21:53:44-05:00, ARC size 7.7 GB
+2026-12-06 21:56:09 TF-cold2 S cold {"path": "S", "clients": 1, "n": 50, "qps": 0.35, "total_p50_s": 2.7424, "total_p90_s": 4.4137, "total_max_s": 6.1027, "read_wd_mb": 1876.8, "read_nv_mb": 0.0, "arc_hits": 285847, "arc_misses": 14448} MB per query: {"wd": 37.5, "nv": 0.0}
+## state: end 2026-12-06T21:56:09-05:00
+Mem:             282         118          42           0         123         163
+nvtest/qdrant-pf	4.84G	95.2G
+wdtest/qdrant-tq	82.5G	318G
+ARC size 9.6 GB
+tq50k green 50087 segments 2 indexed 150261
+tq50k_pooled green 50087 segments 2 indexed 100174
+## end rc=0

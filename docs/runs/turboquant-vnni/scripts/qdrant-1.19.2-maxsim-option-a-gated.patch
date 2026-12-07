@@ -1,0 +1,73 @@
+diff --git a/lib/quantization/src/encoded_vectors.rs b/lib/quantization/src/encoded_vectors.rs
+index 49f290a..9d8f2f6 100644
+--- a/lib/quantization/src/encoded_vectors.rs
++++ b/lib/quantization/src/encoded_vectors.rs
+@@ -89,6 +89,16 @@ pub trait EncodedVectors: Sized {
+         });
+     }
+ 
++    /// Whether [`Self::score_points`] scores `offsets` with a batch kernel,
++    /// not with one [`Self::score`] call per vector (local test patch,
++    /// gated MaxSim option A). A caller that scores the same small group
++    /// of vectors many times (multivector MaxSim) uses it to choose its
++    /// loop order. Default: no batch kernel.
++    fn batches_score_points(&self, offsets: &[PointOffsetType]) -> bool {
++        let _ = offsets;
++        false
++    }
++
+     fn score_internal(
+         &self,
+         i: PointOffsetType,
+diff --git a/lib/quantization/src/encoded_vectors_tq.rs b/lib/quantization/src/encoded_vectors_tq.rs
+index 2c18c4e..277e0bb 100644
+--- a/lib/quantization/src/encoded_vectors_tq.rs
++++ b/lib/quantization/src/encoded_vectors_tq.rs
+@@ -461,6 +461,10 @@ impl<TStorage: EncodedStorage> EncodedVectors for EncodedVectorsTQ<TStorage> {
+         self.score_bytes(True, query, &encoded_vector, hw_counter)
+     }
+ 
++    fn batches_score_points(&self, offsets: &[PointOffsetType]) -> bool {
++        TStorage::prefers_run_scoring(offsets)
++    }
++
+     fn score_points(
+         &self,
+         query: &EncodedQueryTQ,
+diff --git a/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs b/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
+index 08c8968..546b25e 100644
+--- a/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
++++ b/lib/segment/src/vector_storage/quantized/quantized_multivector_storage/mod.rs
+@@ -334,6 +334,32 @@ where
+         let offset = self.offsets.get_offset(point_id);
+         let offsets: SmallVec<[_; 8]> = (offset.start..offset.start + offset.count).collect();
+ 
++        // Gated option A (local test patch): when the storage scores this
++        // run with a batch kernel (TurboQuant in RAM or mmap), make one
++        // `score_points` call per query row over the point's rows. Else keep
++        // the per-pair loop below: without a batch kernel, one call per
++        // query row only adds loop overhead. Same pair scores, same sum
++        // order over the query rows.
++        if self.quantized_storage.batches_score_points(&offsets) {
++            let mut scores: SmallVec<[ScoreType; 8]> = SmallVec::new();
++            scores.resize(offsets.len(), 0.0);
++
++            let mut sum: ScoreType = 0.0;
++            for inner_query in query {
++                self.quantized_storage
++                    .score_points(inner_query, &offsets, &mut scores, hw_counter);
++
++                let mut max_sim = ScoreType::NEG_INFINITY;
++                for &sim in scores.iter() {
++                    if max_sim < sim {
++                        max_sim = sim;
++                    }
++                }
++                sum += max_sim;
++            }
++            return sum;
++        }
++
+         let mut max_sim: SmallVec<[_; 8]> = SmallVec::new();
+         max_sim.resize(query.len(), ScoreType::NEG_INFINITY);
+ 
