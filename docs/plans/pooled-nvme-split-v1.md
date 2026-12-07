@@ -6,6 +6,10 @@ The design comes from test TF
 2026-12-06). The hardware for production is not in the C240 yet (riser 2
 and NVMe drives, §7).
 
+**Decision 2026-12-07 (user): the pooled instance uses XFS on an mdadm
+RAID 1 mirror of the two NVMe drives, not ZFS** (§7.1). Evidence: TP2
+([`../runs/turboquant-vnni/tp2-storage-levers.md`](../runs/turboquant-vnni/tp2-storage-levers.md)).
+
 **Legend for numbers.** **[measured]** = measured on our hosts.
 **[estimate]** = a calculation or a judgement, not a measurement.
 
@@ -62,7 +66,7 @@ flowchart LR
     end
 
     subgraph NV["NVMe pool, riser 2 (new)"]
-        NVD[("f32 pooled_rows + pooled_cols<br/>78 GB, recordsize 16K-64K")]
+        NVD[("f32 pooled_rows + pooled_cols<br/>78 GB, XFS on mdadm RAID 1<br/>read_ahead_kb 64")]
     end
 
     subgraph TK["tank (HDD mirrors + L2ARC)"]
@@ -174,7 +178,8 @@ idempotent).
 | `qdrant-pooled` down or timeout | option (a): single query on `dtic_archive_pages`, as today (slow but correct), with a warning in the response. Option (b): visual side fails; the search degrades to `text_only_fallback`, as for a sidecar failure. |
 | the two collections differ in point count | a check at startup and after each bulk load: exact count of both; a difference is a warning |
 | Qdrant upgrade | both instances move to the same version together (`QDRANT_VERSION` in the compose file) |
-| NVMe device fails | option (a): rebuild the pooled collection from `tank`. Option (b): restore from the mirror or a snapshot; without them the pooled vectors are lost. |
+| NVMe device fails | the mdadm mirror keeps the data; replace the drive (`mdadm --replace`). If both fail: option (a), rebuild the pooled collection from `tank`; option (b), restore from a Qdrant snapshot, without it the pooled vectors are lost. |
+| silent data corruption on one NVMe | XFS and mdadm do not detect it in file data (ZFS did). A flipped bit changes a rescore score; the result is a slightly wrong ranking, no error. Monthly mdadm `check` with an alarm on `mismatch_cnt`; on a mismatch, rebuild the pooled collection (option a). |
 
 ## 7. Hardware
 
@@ -185,6 +190,24 @@ idempotent).
 | NVMe drives | 2 drives for a mirror; enterprise class with power-loss protection; not QLC; 400 GB or more is sufficient | a mirror is necessary for option (b) and is recommended for (a) |
 | Form factor | HHHL add-in NVMe cards, or passive single M.2 to PCIe x4 adapters with enterprise M.2 22110 drives | the front LFF bays and the 2 rear bays are SAS/SATA only |
 | Write load | about 1–2 TB per year [estimate]: the first load (about 100 GB), merges and new ingest | far below the endurance of any enterprise drive |
+
+### 7.1 File system (decided 2026-12-07)
+
+| Item | Value | Reason |
+|---|---|---|
+| Layout | mdadm RAID 1 of the 2 NVMe drives, write-intent bitmap | redundancy without ZFS |
+| File system | XFS (`mkfs.xfs` defaults: crc, reflink) | TP2: XFS and ext4 the same; XFS for reflink copies, online grow, no `fsck` at mount |
+| Mount | `noatime` | |
+| Read-ahead | `read_ahead_kb` 64 on the md device (128 is also good; never 0), set at boot (udev rule) | TP2: 0 = 374 ms, 64 KiB = 237 ms per segment query cold |
+| Qdrant `storage.mmap_advice` | default (`random`); not a lever | the rescore reads through a mapping with a fixed `MADV_SEQUENTIAL` |
+| Monitoring | `mdmonitor` e-mail, monthly `check`, alarm on `mismatch_cnt` | XFS has no checksums on file data |
+| TRIM | `fstrim.timer` | |
+
+TP2, one segment (`tq50k`), cold mean per query [measured]: ZFS today
+346 ms; XFS + 64 KiB 237 ms (−31 %), p90 453 → 274 ms; warm the same
+(about 182 ms). Per cold read: about 570 µs on ZFS, about 101 µs on XFS
+(drive 94 µs). What ZFS gives and XFS does not: TP2 §6.1. The source
+of truth stays on `tank` (ZFS).
 
 Riser 2 slots get their lanes from CPU 2. Confirm the slot widths
 against the Cisco C240 M5 spec sheet before the purchase.
@@ -214,6 +237,10 @@ candidates are the same) and from score ties, not from the medium.
 query; ZFS reads 37 MB (2.3 ×), because `recordsize` 128K reads a
 128 KB record for a 41 KB vector.
 
+**TP2 (2026-12-07), one segment, cold** [measured]: XFS + read-ahead
+64 KiB 237 ms against ZFS 346 ms per query; 16.3 MB read per query;
+ZFS `recordsize` 64K/32K gave only −10 ms.
+
 ## 9. Production estimate
 
 | Assumption | Visual search, cold [estimate] |
@@ -222,6 +249,7 @@ query; ZFS reads 37 MB (2.3 ×), because `recordsize` 128K reads a
 | the HDD/NVMe ratio of TF (15 ×) holds | about 1.2 s |
 | the reads stay serial at 4.5 ms per MB | about 3.9 s |
 | as above, with a `recordsize` that removes the 2.3 × amplification | about 1.5–2 s |
+| XFS + read-ahead 64 KiB (TP2: −31 % per cold segment query; the cold query is then mostly CPU) | not estimated for 18 segments; TF2 measures it |
 
 The largest unknown is the segment count. `tq50k` has its data in one
 segment; production has 18, and each prefetch rescores in each segment.
@@ -234,17 +262,19 @@ measures this (§11).
 | Decision | Options | Effect |
 |---|---|---|
 | Source of truth | (a) the pooled vectors stay in `dtic_archive_pages` too; (b) only in `dtic_archive_pages_pooled` | (a): rebuild from `tank`, fallback to today's query, single NVMe possible; the int8 copy is in RAM twice (+19 GB) unless the main collection drops its pooled int8 and HNSW, and then the fallback is slow. (b): no extra RAM, but the NVMe holds the only copy: mirror or snapshot necessary, and no fallback. |
-| `recordsize` | 16K, 32K, 64K | fewer bytes per rescore; TF measured only 128K |
+| ~~`recordsize`~~ | decided 2026-12-07: XFS on mdadm, not ZFS (§7.1) | TP2 |
 | Segment count of the pooled collection | 18 as the main collection, or fewer | fewer segments = fewer rescore reads per query; larger segments = longer merges |
 | Names and ports | service `qdrant-pooled`, ports to choose | compose and config keys |
 
 ## 11. Steps to production
 
 1. **TF2 (optional, before purchase):** 18 segments for `tq50k` and
-   `tq50k_pooled`, and a `recordsize` 32K dataset on the borrowed ADATA.
+   `tq50k_pooled`, with `tq50k_pooled` on XFS on the borrowed ADATA
+   (now XFS at `/pftest`).
    Each rebuild of `tq50k` takes about 75–80 min.
 2. **Restore:** `tf_restore.sh` gives the ADATA back to `tank` as L2ARC.
-3. **Hardware:** riser 2, BIOS slots 4–6 Auto, 2 NVMe drives, new pool.
+3. **Hardware:** riser 2, BIOS slots 4–6 Auto, 2 NVMe drives, mdadm
+   RAID 1 + XFS (§7.1). `xfsprogs` is installed on the C240 (2026-12-07).
 4. **`tank` repair:** mirror-0 gets its new disk. The first load reads
    78 GB from `tank` and waits for this step.
 5. **Code plan:** a separate plan for `ColPaliPipeline` (two calls,

@@ -1,0 +1,132 @@
+== cold-light-before
+# started on Mon Dec  7 13:08:19 2026
+
+
+ Performance counter stats for process id '1589433':
+
+          8,787.15 msec task-clock                       #    0.406 CPUs utilized             
+            23,095      context-switches                 #    2.628 K/sec                     
+               154      cpu-migrations                   #   17.526 /sec                      
+           250,481      page-faults                      #   28.505 K/sec                     
+           141,149      major-faults                     #   16.063 K/sec                     
+           109,332      minor-faults                     #   12.442 K/sec                     
+    15,616,390,785      cycles                           #    1.777 GHz                       
+    29,285,318,093      instructions                     #    1.88  insn per cycle            
+
+      21.665301880 seconds time elapsed
+
+# started on Mon Dec  7 13:08:19 2026
+
+
+ Performance counter stats for process id '1589159':
+
+          3,364.02 msec task-clock                       #    0.155 CPUs utilized             
+             9,085      context-switches                 #    2.701 K/sec                     
+               151      cpu-migrations                   #   44.887 /sec                      
+            15,312      page-faults                      #    4.552 K/sec                     
+                 0      major-faults                     #    0.000 /sec                      
+            15,312      minor-faults                     #    4.552 K/sec                     
+     6,339,803,216      cycles                           #    1.885 GHz                       
+    21,071,873,435      instructions                     #    3.32  insn per cycle            
+
+      21.665383232 seconds time elapsed
+
+== cold-full-before
+# started on Mon Dec  7 13:09:13 2026
+
+
+ Performance counter stats for process id '1593233':
+
+          8,575.02 msec task-clock                       #    0.395 CPUs utilized             
+            23,106      context-switches                 #    2.695 K/sec                     
+               134      cpu-migrations                   #   15.627 /sec                      
+           197,634      page-faults                      #   23.048 K/sec                     
+           141,149      major-faults                     #   16.460 K/sec                     
+            56,485      minor-faults                     #    6.587 K/sec                     
+    15,592,844,466      cycles                           #    1.818 GHz                       
+    29,307,956,068      instructions                     #    1.88  insn per cycle            
+
+      21.688711298 seconds time elapsed
+
+# started on Mon Dec  7 13:09:13 2026
+
+
+ Performance counter stats for process id '1592939':
+
+          3,629.06 msec task-clock                       #    0.167 CPUs utilized             
+             9,129      context-switches                 #    2.516 K/sec                     
+               161      cpu-migrations                   #   44.364 /sec                      
+            22,658      page-faults                      #    6.243 K/sec                     
+                 0      major-faults                     #    0.000 /sec                      
+            22,658      minor-faults                     #    6.243 K/sec                     
+     6,868,274,235      cycles                           #    1.893 GHz                       
+    21,420,916,181      instructions                     #    3.12  insn per cycle            
+
+      21.688881085 seconds time elapsed
+
+== warm-full-before
+# started on Mon Dec  7 13:09:37 2026
+
+
+ Performance counter stats for process id '1593233':
+
+          5,075.84 msec task-clock                       #    0.378 CPUs utilized             
+             5,918      context-switches                 #    1.166 K/sec                     
+               110      cpu-migrations                   #   21.671 /sec                      
+            25,774      page-faults                      #    5.078 K/sec                     
+                 0      major-faults                     #    0.000 /sec                      
+            25,774      minor-faults                     #    5.078 K/sec                     
+    10,879,540,681      cycles                           #    2.143 GHz                       
+    25,529,837,413      instructions                     #    2.35  insn per cycle            
+
+      13.426525872 seconds time elapsed
+
+# started on Mon Dec  7 13:09:37 2026
+
+
+ Performance counter stats for process id '1592939':
+
+          3,281.37 msec task-clock                       #    0.244 CPUs utilized             
+             5,890      context-switches                 #    1.795 K/sec                     
+                95      cpu-migrations                   #   28.951 /sec                      
+             9,758      page-faults                      #    2.974 K/sec                     
+                 0      major-faults                     #    0.000 /sec                      
+             9,758      minor-faults                     #    2.974 K/sec                     
+     6,270,050,877      cycles                           #    1.911 GHz                       
+    20,991,943,380      instructions                     #    3.35  insn per cycle            
+
+      13.426878259 seconds time elapsed
+
+== warm-light-before
+# started on Mon Dec  7 13:09:53 2026
+
+
+ Performance counter stats for process id '1593233':
+
+          4,948.45 msec task-clock                       #    0.377 CPUs utilized             
+             5,807      context-switches                 #    1.173 K/sec                     
+                87      cpu-migrations                   #   17.581 /sec                      
+            18,824      page-faults                      #    3.804 K/sec                     
+                 0      major-faults                     #    0.000 /sec                      
+            18,824      minor-faults                     #    3.804 K/sec                     
+    10,701,886,339      cycles                           #    2.163 GHz                       
+    25,394,204,574      instructions                     #    2.37  insn per cycle            
+
+      13.136342567 seconds time elapsed
+
+# started on Mon Dec  7 13:09:53 2026
+
+
+ Performance counter stats for process id '1592939':
+
+          3,107.17 msec task-clock                       #    0.237 CPUs utilized             
+             5,762      context-switches                 #    1.854 K/sec                     
+               106      cpu-migrations                   #   34.115 /sec                      
+             3,216      page-faults                      #    1.035 K/sec                     
+                 0      major-faults                     #    0.000 /sec                      
+             3,216      minor-faults                     #    1.035 K/sec                     
+     6,133,779,797      cycles                           #    1.974 GHz                       
+    20,815,942,694      instructions                     #    3.39  insn per cycle            
+
+      13.136275948 seconds time elapsed
+

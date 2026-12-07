@@ -1,0 +1,15 @@
+## TP2 profile random 64 2026-12-07T15:37:42-05:00
+scripts: 06a367cbc505f616 49ff3b55485d8bdb 075e850cf7c5aa9a 
+nvme dev: nvme1n1 (271581184); hdd devs: sdg sdh 
+kernel 6.12.118+deb13-amd64; fault_around_bytes 65536, max_sectors_kb 128
+Mem:             282         117          37           0         130         164
+disks: nvme1n1 sdg sdh ; block filter: dev == 271581184 || dev == 8388704 || dev == 8388720
+restarted cold 2026-12-07T15:38:15-05:00: xfs /pftest/qdrant-pf advice random, read_ahead_kb: nvme1n1=64, ARC size 6.6 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## pass cold-full 2026-12-07T15:38:15-05:00: qdrant-pf pid 1822089, qdrant-tq pid 1821762
+cold-full: 50 queries, p50 0.239 s, p90 0.287 s, max 0.417 s, sum 12.34 s
+pass cold-full done 2026-12-07T15:38:32-05:00, page cache of the f32 vector files 0 -> 832962560 bytes
+## pass warm-full 2026-12-07T15:38:37-05:00: qdrant-pf pid 1822089, qdrant-tq pid 1821762
+warm-full: 50 queries, p50 0.185 s, p90 0.210 s, max 0.226 s, sum 9.43 s
+pass warm-full done 2026-12-07T15:38:51-05:00, page cache of the f32 vector files 832962560 -> 832962560 bytes
+## end rc=0 2026-12-07T15:38:56-05:00

@@ -1,0 +1,47 @@
+## TP 2026-12-07T13:07:42-05:00
+scripts: f82e9d3806d0df20 49ff3b55485d8bdb 075e850cf7c5aa9a 
+binary qdrant-tq 984f46488bca713d, qdrant-pf 984f46488bca713d
+disks: nvme1n1 sdg sdh ; block filter: dev == 271581184 || dev == 8388704 || dev == 8388720
+cgroups: system.slice/docker-5fd68e909103ec3e2f2db1aae744747be5b8fa28f9bb1dc8f30bfe42c0c65641.scope system.slice/docker-0f6e5021d914e4d5a474b54e2894d1c0c3a0fcef5f80a61d8404d77e93f433dd.scope
+kernel 6.12.118+deb13-amd64; perf version 6.12.118
+cpuidle disable (state: CPUs disabled):
+     96 state0 0
+     96 state1 0
+     96 state2 0
+     96 state3 1
+governor powersave, EPP balance_performance
+Mem:             282         119          42           0         123         163
+nvtest/qdrant-pf	recordsize	128K
+nvtest/qdrant-pf	compression	lz4
+nvtest/qdrant-pf	primarycache	all
+nvtest/qdrant-pf	prefetch	all
+wdtest/qdrant-tq	recordsize	128K
+wdtest/qdrant-tq	compression	lz4
+wdtest/qdrant-tq	primarycache	all
+wdtest/qdrant-tq	prefetch	all
+## preflight
+-rw------- 1 root root 1121893 Dec  7 13:07 /home/<user>/tq-t2/results-2026-12-07/tp/pre.block.data
+-rw------- 1 root root  983966 Dec  7 13:07 /home/<user>/tq-t2/results-2026-12-07/tp/pre.cpu.data
+-rw-r--r-- 1 root root     325 Dec  7 13:07 /home/<user>/tq-t2/results-2026-12-07/tp/pre.stat
+-rw------- 1 root root 1807243 Dec  7 13:07 /home/<user>/tq-t2/results-2026-12-07/tp/pre.trace.data
+preflight ok
+## cold-light
+restarted cold 2026-12-07T13:08:19-05:00, ARC size 7.7 GB
+## pass cold-light (light) 2026-12-07T13:08:19-05:00: qdrant-pf pid 1589433, qdrant-tq pid 1589159
+cold-light: 50 queries, p50 0.343 s, p90 0.452 s, max 0.541 s, sum 17.60 s
+pass cold-light done 2026-12-07T13:08:41-05:00
+## cold-full
+restarted cold 2026-12-07T13:09:13-05:00, ARC size 7.7 GB
+## pass cold-full (full) 2026-12-07T13:09:13-05:00: qdrant-pf pid 1593233, qdrant-tq pid 1592939
+cold-full: 50 queries, p50 0.343 s, p90 0.441 s, max 0.557 s, sum 17.59 s
+pass cold-full done 2026-12-07T13:09:37-05:00
+## warm-full
+## pass warm-full (full) 2026-12-07T13:09:37-05:00: qdrant-pf pid 1593233, qdrant-tq pid 1592939
+warm-full: 50 queries, p50 0.184 s, p90 0.207 s, max 0.220 s, sum 9.35 s
+pass warm-full done 2026-12-07T13:09:52-05:00
+## warm-light
+## pass warm-light (light) 2026-12-07T13:09:52-05:00: qdrant-pf pid 1593233, qdrant-tq pid 1592939
+warm-light: 50 queries, p50 0.180 s, p90 0.206 s, max 0.216 s, sum 9.09 s
+pass warm-light done 2026-12-07T13:10:06-05:00
+74M	/home/<user>/tq-t2/results-2026-12-07/tp
+## end rc=0 2026-12-07T13:10:06-05:00

@@ -1,0 +1,37 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 42K of event 'cycles:P'
+# Event count (approx.): 44831237051
+#
+# Overhead  Command          Shared Object         Symbol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+# ........  ...............  ....................  ......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+#
+     6.28%  search-io-1      qdrant                [.] impl_score_dot_avx
+     5.55%  search-io-2      qdrant                [.] impl_score_dot_avx
+     2.99%  search-io-2      qdrant                [.] _RNCNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB4_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization22encoded_vectors_binary17EncodedVectorsBinhNtNtB6_21quantized_ram_storage19QuantizedRamStorageENtNtB4_7offsets28MultivectorOffsetsStorageRamE26score_point_max_similarity0Ba_
+     2.88%  search-io-1      qdrant                [.] _RNvXs1_NtCsclurDwMWUGx_12quantization18encoded_vectors_u8INtB5_16EncodedVectorsU8NtNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized21quantized_ram_storage19QuantizedRamStorageENtNtB7_15encoded_vectors14EncodedVectors11score_bytesB1p_
+     2.83%  search-io-1      qdrant                [.] _RNCNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB4_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization22encoded_vectors_binary17EncodedVectorsBinhNtNtB6_21quantized_ram_storage19QuantizedRamStorageENtNtB4_7offsets28MultivectorOffsetsStorageRamE26score_point_max_similarity0Ba_
+     2.67%  search-io-2      qdrant                [.] _RNvXs1_NtCsclurDwMWUGx_12quantization18encoded_vectors_u8INtB5_16EncodedVectorsU8NtNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized21quantized_ram_storage19QuantizedRamStorageENtNtB7_15encoded_vectors14EncodedVectors11score_bytesB1p_
+     2.24%  search-io-2      qdrant                [.] impl_xor_popcnt_sse_uint128
+     2.23%  search-io-1      qdrant                [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization18encoded_vectors_u816EncodedVectorsU8NtNtB4_21quantized_ram_storage19QuantizedRamStorageENtNtB2_7offsets28MultivectorOffsetsStorageRamE26score_point_max_similarityB8_
+     2.05%  search-io-1      qdrant                [.] impl_xor_popcnt_sse_uint128
+     1.63%  search-io-2      qdrant                [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization18encoded_vectors_u816EncodedVectorsU8NtNtB4_21quantized_ram_storage19QuantizedRamStorageENtNtB2_7offsets28MultivectorOffsetsStorageRamE26score_point_max_similarityB8_
+     1.20%  search-io-1      qdrant                [.] _RNvXs0_NtCsclurDwMWUGx_12quantization22encoded_vectors_binaryhNtB5_13BitsStoreType10xor_popcnt
+     1.16%  search-io-2      [kernel.kallsyms]     [k] clear_page_erms
+     1.06%  search-io-2      qdrant                [.] _RNvXs0_NtCsclurDwMWUGx_12quantization22encoded_vectors_binaryhNtB5_13BitsStoreType10xor_popcnt
+     1.00%  search-io-1      qdrant                [.] _RNvNtNtCsgQZU8J02QY7_7segment6spaces10simple_avx18dot_similarity_avx
+     0.92%  search-io-2      qdrant                [.] _RNvNtNtCsgQZU8J02QY7_7segment6spaces10simple_avx18dot_similarity_avx
+     0.89%  search-io-1      [kernel.kallsyms]     [k] clear_page_erms
+     0.46%  search-io-1      [kernel.kallsyms]     [k] memcpy_orig
+     0.40%  search-io-2      [kernel.kallsyms]     [k] copy_mc_fragile
+     0.39%  search-io-1      qdrant                [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization22encoded_vectors_binary17EncodedVectorsBinhNtNtB4_21quantized_ram_storage19QuantizedRamStorageENtNtB2_7offsets28MultivectorOffsetsStorageRamE26score_point_max_similarityB8_
+     0.37%  search-io-2      qdrant                [.] _RNvMNtNtNtCsgQZU8J02QY7_7segment14vector_storage9quantized29quantized_multivector_storageINtB2_27QuantizedMultivectorStorageINtNtCsclurDwMWUGx_12quantization22encoded_vectors_binary17EncodedVectorsBinhNtNtB4_21quantized_ram_storage19QuantizedRamStorageENtNtB2_7offsets28MultivectorOffsetsStorageRamE26score_point_max_similarityB8_
+     0.37%  search-io-2      [kernel.kallsyms]     [k] memcpy_orig
+
+
+#
+# (Tip: Compare performance results with: perf diff [<old file> <new file>])
+#

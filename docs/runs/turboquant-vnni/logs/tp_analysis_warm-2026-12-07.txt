@@ -1,0 +1,47 @@
+# warm-full: 50 queries; qdrant-pf 1593233, qdrant-tq 1592939; NVMe 259,0
+qdrant-pf threads on CPU at the same time, share of prefetch windows: 0:1.8%, 1:96.7%, 2:1.5%, 3:0.1%, 4:0.0%
+client total: sum 9.347 s, mean 186.9 ms, p50 183.9 ms
+
+## time parts (mean ms per query; the prefetch and rerank windows include the HTTP parts)
+  client: encode prefetch request                         15.09
+  client: union of ids, encode rerank request              8.53
+  prefetch window: S                                       1.73
+  prefetch window: cpu                                    98.16
+  prefetch window: runq                                    0.03
+  prefetch: HTTP + JSON outside Qdrant `time`              8.22
+  rerank window: D                                         0.00
+  rerank window: S                                         1.11
+  rerank window: cpu                                      62.26
+  rerank window: runq                                      0.02
+  rerank: HTTP + JSON outside Qdrant `time`                5.35
+  read wait split: drive busy 0.00 ms, ZFS and kernel 0.00 ms
+
+## D waits of qdrant-pf threads: 0 with an NVMe read in flight, 0 without
+  issue = first issue - sleep start (negative: issued before the sleep); dev = drive busy inside the wait; done = last completion -> wake-up; wake = wake-up -> on CPU
+
+## NVMe reads in prefetch windows: 0 (0.0 per query), 0.00 MB per query
+  HDD reads (wdtest) in all windows: 0
+
+## CPU, qdrant-pf in prefetch windows: exact on-CPU thread time 99.8 ms per query (sched trace); split by 2745 samples
+  int8 scoring (HNSW walk)                       2018   73.5%  ≈  73.34 ms/query
+  f32 MaxSim (rescore)                            169    6.2%  ≈   6.14 ms/query
+  kernel: other                                   158    5.8%  ≈   5.74 ms/query
+  other user code                                 157    5.7%  ≈   5.71 ms/query
+  HTTP and JSON                                    97    3.5%  ≈   3.53 ms/query
+  kernel: page fault, other                        85    3.1%  ≈   3.09 ms/query
+  allocator                                        27    1.0%  ≈   0.98 ms/query
+  HNSW graph logic                                 18    0.7%  ≈   0.65 ms/query
+  kernel: zero new memory pages                    15    0.5%  ≈   0.55 ms/query
+  kernel: copy                                      1    0.0%  ≈   0.04 ms/query
+
+## CPU, qdrant-tq in rerank windows: exact on-CPU thread time 63.4 ms per query (sched trace); split by 1788 samples
+  binary MaxSim (rerank)                         1413   79.0%  ≈  50.14 ms/query
+  kernel: other                                   122    6.8%  ≈   4.33 ms/query
+  other user code                                  96    5.4%  ≈   3.41 ms/query
+  kernel: page fault, other                        59    3.3%  ≈   2.09 ms/query
+  HTTP and JSON                                    59    3.3%  ≈   2.09 ms/query
+  allocator                                        28    1.6%  ≈   0.99 ms/query
+  kernel: zero new memory pages                    10    0.6%  ≈   0.35 ms/query
+  kernel: copy                                      1    0.1%  ≈   0.04 ms/query
+
+## CPU, ZFS kernel threads in prefetch windows: exact on-CPU thread time 0.0 ms per query (sched trace); split by 0 samples

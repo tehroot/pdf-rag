@@ -1,0 +1,69 @@
+## TP2 zfs-rs   2026-12-07T14:51:56-05:00
+scripts: 7e43a93b07dec639 49ff3b55485d8bdb 075e850cf7c5aa9a 
+nvme dev: nvme1n1 (271581184); hdd devs: sdg sdh 
+kernel 6.12.118+deb13-amd64; fault_around_bytes 65536, max_sectors_kb 128
+Mem:             282         117          43           0         124         164
+qdrant-pf before: image sha256:b7b0444c4c351c970b98e90a6f89c2ee4287c65b44e52b4cb503fa5b2aa927ad, env [QDRANT__TELEMETRY_DISABLED=true QDRANT__STORAGE__MMAP_ADVICE=random PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DIR= TZ=Etc/UTC RUN_MODE=production], binds [/nvtest/qdrant-pf:/qdrant/storage]
+image qdrant/qdrant:v1.19.2 sha256:b7b0444c4c351c970b98e90a6f89c2ee4287c65b44e52b4cb503fa5b2aa927ad
+nvtest/pf-r64: copy ok (196 files)
+nvtest/pf-r64: 64K 4.85G 
+nvtest/pf-r32: copy ok (196 files)
+nvtest/pf-r32: 32K 4.85G 
+nvtest bclonesaved 0
+## variant z-r128-random round 1
+restarted cold 2026-12-07T14:53:46-05:00: zfs /nvtest/qdrant-pf advice random, read_ahead_kb: zfs-137=0 zfs-138=0 zfs-139=0 zfs-140=0, ARC size 7.7 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## pass z-r128-random-c1 2026-12-07T14:53:47-05:00: qdrant-pf pid 1711828, qdrant-tq pid 1711495
+z-r128-random-c1: 50 queries, p50 0.344 s, p90 0.447 s, max 0.822 s, sum 17.90 s
+pass z-r128-random-c1 done 2026-12-07T14:54:08-05:00, page cache of the f32 vector files 0 -> 576942080 bytes
+## pass z-r128-random-w1 2026-12-07T14:54:08-05:00: qdrant-pf pid 1711828, qdrant-tq pid 1711495
+z-r128-random-w1: 50 queries, p50 0.184 s, p90 0.209 s, max 0.220 s, sum 9.29 s
+pass z-r128-random-w1 done 2026-12-07T14:54:20-05:00, page cache of the f32 vector files 576942080 -> 576942080 bytes
+## variant z-r64-random round 1
+restarted cold 2026-12-07T14:54:52-05:00: zfs /nvtest/pf-r64 advice random, read_ahead_kb: zfs-143=0 zfs-144=0 zfs-145=0 zfs-146=0, ARC size 7.7 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## pass z-r64-random-c1 2026-12-07T14:54:52-05:00: qdrant-pf pid 1715645, qdrant-tq pid 1715321
+z-r64-random-c1: 50 queries, p50 0.327 s, p90 0.425 s, max 0.571 s, sum 16.83 s
+pass z-r64-random-c1 done 2026-12-07T14:55:12-05:00, page cache of the f32 vector files 0 -> 576942080 bytes
+## pass z-r64-random-w1 2026-12-07T14:55:12-05:00: qdrant-pf pid 1715645, qdrant-tq pid 1715321
+z-r64-random-w1: 50 queries, p50 0.182 s, p90 0.211 s, max 0.223 s, sum 9.30 s
+pass z-r64-random-w1 done 2026-12-07T14:55:25-05:00, page cache of the f32 vector files 576942080 -> 576942080 bytes
+## variant z-r32-random round 1
+restarted cold 2026-12-07T14:55:56-05:00: zfs /nvtest/pf-r32 advice random, read_ahead_kb: zfs-149=0 zfs-150=0 zfs-151=0 zfs-152=0, ARC size 7.7 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## pass z-r32-random-c1 2026-12-07T14:55:56-05:00: qdrant-pf pid 1719488, qdrant-tq pid 1719140
+z-r32-random-c1: 50 queries, p50 0.333 s, p90 0.414 s, max 0.479 s, sum 16.87 s
+pass z-r32-random-c1 done 2026-12-07T14:56:16-05:00, page cache of the f32 vector files 0 -> 576942080 bytes
+## pass z-r32-random-w1 2026-12-07T14:56:16-05:00: qdrant-pf pid 1719488, qdrant-tq pid 1719140
+z-r32-random-w1: 50 queries, p50 0.179 s, p90 0.206 s, max 0.215 s, sum 9.13 s
+pass z-r32-random-w1 done 2026-12-07T14:56:29-05:00, page cache of the f32 vector files 576942080 -> 576942080 bytes
+## variant z-r32-random round 2
+restarted cold 2026-12-07T14:57:00-05:00: zfs /nvtest/pf-r32 advice random, read_ahead_kb: zfs-155=0 zfs-156=0 zfs-157=0 zfs-158=0, ARC size 7.7 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## pass z-r32-random-c2 2026-12-07T14:57:00-05:00: qdrant-pf pid 1723239, qdrant-tq pid 1722915
+z-r32-random-c2: 50 queries, p50 0.332 s, p90 0.418 s, max 0.499 s, sum 16.92 s
+pass z-r32-random-c2 done 2026-12-07T14:57:20-05:00, page cache of the f32 vector files 0 -> 576942080 bytes
+## pass z-r32-random-w2 2026-12-07T14:57:20-05:00: qdrant-pf pid 1723239, qdrant-tq pid 1722915
+z-r32-random-w2: 50 queries, p50 0.179 s, p90 0.204 s, max 0.216 s, sum 9.03 s
+pass z-r32-random-w2 done 2026-12-07T14:57:33-05:00, page cache of the f32 vector files 576942080 -> 576942080 bytes
+## variant z-r64-random round 2
+restarted cold 2026-12-07T14:58:04-05:00: zfs /nvtest/pf-r64 advice random, read_ahead_kb: zfs-161=0 zfs-162=0 zfs-163=0 zfs-164=0, ARC size 7.7 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## pass z-r64-random-c2 2026-12-07T14:58:04-05:00: qdrant-pf pid 1727058, qdrant-tq pid 1726715
+z-r64-random-c2: 50 queries, p50 0.327 s, p90 0.436 s, max 0.662 s, sum 16.97 s
+pass z-r64-random-c2 done 2026-12-07T14:58:25-05:00, page cache of the f32 vector files 0 -> 576942080 bytes
+## pass z-r64-random-w2 2026-12-07T14:58:25-05:00: qdrant-pf pid 1727058, qdrant-tq pid 1726715
+z-r64-random-w2: 50 queries, p50 0.172 s, p90 0.206 s, max 0.217 s, sum 8.69 s
+pass z-r64-random-w2 done 2026-12-07T14:58:37-05:00, page cache of the f32 vector files 576942080 -> 576942080 bytes
+## variant z-r128-random round 2
+restarted cold 2026-12-07T14:59:08-05:00: zfs /nvtest/qdrant-pf advice random, read_ahead_kb: zfs-167=0 zfs-168=0 zfs-169=0 zfs-170=0, ARC size 7.7 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## pass z-r128-random-c2 2026-12-07T14:59:09-05:00: qdrant-pf pid 1730865, qdrant-tq pid 1730522
+z-r128-random-c2: 50 queries, p50 0.333 s, p90 0.441 s, max 0.529 s, sum 16.92 s
+pass z-r128-random-c2 done 2026-12-07T14:59:29-05:00, page cache of the f32 vector files 0 -> 576942080 bytes
+## pass z-r128-random-w2 2026-12-07T14:59:29-05:00: qdrant-pf pid 1730865, qdrant-tq pid 1730522
+z-r128-random-w2: 50 queries, p50 0.182 s, p90 0.207 s, max 0.223 s, sum 9.27 s
+pass z-r128-random-w2 done 2026-12-07T14:59:42-05:00, page cache of the f32 vector files 576942080 -> 576942080 bytes
+restarted cold 2026-12-07T15:00:12-05:00: zfs /nvtest/qdrant-pf advice random, read_ahead_kb: zfs-173=0 zfs-174=0 zfs-175=0 zfs-176=0, ARC size 7.7 GB
+advice check: 248 chunk mappings, rr 124, sr 124
+## end rc=0 2026-12-07T15:00:12-05:00

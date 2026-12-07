@@ -1,0 +1,62 @@
+# cold-full: 50 queries; qdrant-pf 1593233, qdrant-tq 1592939; NVMe 259,0
+qdrant-pf threads on CPU at the same time, share of prefetch windows: 0:36.8%, 1:61.7%, 2:1.5%, 3:0.0%, 4:0.0%
+client total: sum 17.586 s, mean 351.7 ms, p50 340.6 ms
+
+## time parts (mean ms per query; the prefetch and rerank windows include the HTTP parts)
+  client: encode prefetch request                         15.09
+  client: union of ids, encode rerank request              8.38
+  prefetch window: D                                      93.58
+  prefetch window: S                                       1.93
+  prefetch window: cpu                                   164.89
+  prefetch window: runq                                    0.63
+  prefetch: HTTP + JSON outside Qdrant `time`              8.74
+  rerank window: S                                         1.31
+  rerank window: cpu                                      65.86
+  rerank window: runq                                      0.05
+  rerank: HTTP + JSON outside Qdrant `time`                6.17
+  read wait split: drive busy 65.70 ms, ZFS and kernel 27.88 ms
+
+## D waits of qdrant-pf threads: 13959 with an NVMe read in flight, 3 without
+  issue = first issue - sleep start (negative: issued before the sleep); dev = drive busy inside the wait; done = last completion -> wake-up; wake = wake-up -> on CPU
+  total  µs: mean   343.6  p50   336.8  p90   410.2  p99   460.1
+  issue  µs: mean   -13.5  p50    -9.0  p90    -7.3  p99    -6.9
+  dev    µs: mean   239.7  p50   232.3  p90   302.6  p99   351.3
+  done   µs: mean   101.7  p50   100.7  p90   119.4  p99   139.8
+  wake   µs: mean     2.2  p50     2.2  p90     3.1  p99     4.7
+  reads per wait: mean 1.01; KB per wait: mean 128.6
+
+## NVMe reads in prefetch windows: 14163 (283.3 per query), 36.79 MB per query
+  drive latency µs: p50 244.7  p90 313.2  p99 365.7  max 1470.2
+  sizes KB: 128:13967, 12:122, 112:60, 44:8, 4:4, 28:2
+  queue depth (share of busy time): 1:99.1%, 2:0.7%, 3:0.2%, 4:0.0%
+  HDD reads (wdtest) in all windows: 1
+
+## CPU, qdrant-pf in prefetch windows: exact on-CPU thread time 168.9 ms per query (sched trace); split by 6208 samples
+  int8 scoring (HNSW walk)                       2655   42.8%  ≈  72.24 ms/query
+  kernel: ZFS read path (in the thread)           992   16.0%  ≈  26.99 ms/query
+  kernel: page fault, other                       884   14.2%  ≈  24.05 ms/query
+  kernel: zero new memory pages                   446    7.2%  ≈  12.14 ms/query
+  f32 MaxSim (rescore)                            390    6.3%  ≈  10.61 ms/query
+  kernel: other                                   364    5.9%  ≈   9.90 ms/query
+  other user code                                 283    4.6%  ≈   7.70 ms/query
+  HTTP and JSON                                   115    1.9%  ≈   3.13 ms/query
+  allocator                                        57    0.9%  ≈   1.55 ms/query
+  HNSW graph logic                                 19    0.3%  ≈   0.52 ms/query
+  kernel: copy                                      3    0.0%  ≈   0.08 ms/query
+
+## CPU, qdrant-tq in rerank windows: exact on-CPU thread time 67.3 ms per query (sched trace); split by 2024 samples
+  binary MaxSim (rerank)                         1456   71.9%  ≈  48.41 ms/query
+  kernel: other                                   138    6.8%  ≈   4.59 ms/query
+  other user code                                 137    6.8%  ≈   4.56 ms/query
+  kernel: page fault, other                       111    5.5%  ≈   3.69 ms/query
+  HTTP and JSON                                    68    3.4%  ≈   2.26 ms/query
+  kernel: zero new memory pages                    63    3.1%  ≈   2.09 ms/query
+  allocator                                        47    2.3%  ≈   1.56 ms/query
+  kernel: copy                                      3    0.1%  ≈   0.10 ms/query
+  HNSW graph logic                                  1    0.0%  ≈   0.03 ms/query
+
+## CPU, ZFS kernel threads in prefetch windows: exact on-CPU thread time 24.4 ms per query (sched trace); split by 3072 samples
+  ZFS thread: checksum (fletcher_4)              1315   42.8%  ≈  10.45 ms/query
+  ZFS thread: copy into ARC buffer               1041   33.9%  ≈   8.27 ms/query
+  ZFS thread: other (zio, locks, slab, wake-up)    661   21.5%  ≈   5.25 ms/query
+  ZFS thread: lz4 decompress                       55    1.8%  ≈   0.44 ms/query
