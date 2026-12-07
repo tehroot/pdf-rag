@@ -1,0 +1,256 @@
+# Architecture: pooled vectors on NVMe, split visual query (v1)
+
+Status: draft architecture for review, 2026-12-07. Nothing is built.
+The design comes from test TF
+([`../runs/turboquant-vnni/tf-pooled-nvme.md`](../runs/turboquant-vnni/tf-pooled-nvme.md),
+2026-12-06). The hardware for production is not in the C240 yet (riser 2
+and NVMe drives, §7).
+
+**Legend for numbers.** **[measured]** = measured on our hosts.
+**[estimate]** = a calculation or a judgement, not a measurement.
+
+## 1. Problem
+
+A cold production search on `dtic_archive` takes about 17 s. The visual
+search is 13.2 s of that time [measured]. It reads about 780 MB: 544 MB
+from the `tank` HDD mirrors and 236 MB from the L2ARC [measured].
+
+Most of these reads are the f32 rescore of the prefetch. The prefetch
+walks the int8 copy of `pooled_rows` and `pooled_cols` in RAM. Then it
+rescores 2 × the `limit` candidates (oversampling 2.0) with the f32
+pooled vectors, which are on `tank`. One f32 pooled vector is about
+41 KB per page. Each prefetch rescores in each of the 18 segments.
+
+The rescore is necessary. Without the oversampling and the f32 rescore,
+top-1 falls to 0.94 against the service answer [measured, R530]. Thus
+the fix is a faster medium for the f32 pooled vectors, not fewer reads.
+
+## 2. Why a second Qdrant instance
+
+Qdrant 1.19.2 has one storage path per instance. A named vector can be
+in RAM or on disk (`on_disk`), but all vectors of all collections are
+on the same storage path. There is no setting that puts one named
+vector on a different device.
+
+The f32 pooled vectors are 78 GB. The f32 `original` vectors are about
+2 TB [estimate] and stay on `tank`. Thus the pooled vectors go to a
+separate collection in a second Qdrant instance, whose storage path is
+on NVMe. The two collections use the same point ids.
+
+## 3. Architecture
+
+```mermaid
+flowchart LR
+    subgraph APP["pdf-rag-http (Quarkus)"]
+        FE["FusionEngine"]
+        CP["ColPaliPipeline"]
+        CK["ChunkPipeline<br/>text side, unchanged"]
+        FE --> CK
+        FE --> CP
+    end
+
+    SC["ColPali sidecar pool<br/>colpali-lb"]
+    CP -- "1. embed_query" --> SC
+
+    subgraph PF["qdrant-pooled (new, 2nd instance)"]
+        PFC["dtic_archive_pages_pooled<br/>pooled_rows, pooled_cols<br/>HNSW m 16<br/>int8 always_ram 19 GB<br/>payload: doc_id, filename, page_number"]
+    end
+
+    subgraph MQ["qdrant (production, unchanged instance)"]
+        MQC["dtic_archive_pages<br/>original: binary always_ram 62 GB<br/>page payload"]
+        TXT["dtic_archive<br/>text chunks"]
+    end
+
+    subgraph NV["NVMe pool, riser 2 (new)"]
+        NVD[("f32 pooled_rows + pooled_cols<br/>78 GB, recordsize 16K-64K")]
+    end
+
+    subgraph TK["tank (HDD mirrors + L2ARC)"]
+        TKD[("f32 original, about 2 TB<br/>not read by queries")]
+        TKP[("f32 pooled, 78 GB<br/>only in option a")]
+    end
+
+    CP -- "2. prefetch batch<br/>rows + cols, rs2" --> PFC
+    PFC -- "f32 rescore reads" --> NVD
+    PFC -- "candidate ids" --> CP
+    CP -- "3. rerank original<br/>has_id(candidates)" --> MQC
+    MQC -.-> TKD
+    MQC -.-> TKP
+    CK --> TXT
+```
+
+Solid arrows are on the query path. Dotted arrows are storage that a
+query does not read: the rerank uses `rescore: false`, so it reads
+only the binary `original` in RAM.
+
+### 3.1 Data placement
+
+| Data | Instance and collection | Medium | Size | Read by a query |
+|---|---|---|---|---|
+| int8 `pooled_rows` + `pooled_cols` | `qdrant-pooled` / `dtic_archive_pages_pooled` | RAM (`always_ram`) | about 19 GB | yes: the HNSW walk of the prefetch |
+| HNSW graphs of the pooled vectors | `qdrant-pooled` | RAM (mmap of the NVMe files) | a few GB [estimate] | yes: the HNSW walk |
+| f32 `pooled_rows` + `pooled_cols` | `qdrant-pooled` | **NVMe** | 78 GB | yes: the rescore (about 41 KB per candidate) |
+| filter payload `doc_id`, `filename`, `page_number` | `qdrant-pooled` | NVMe, indexed | small [estimate] | only with a filter (§4.2) |
+| binary `original` | `qdrant` / `dtic_archive_pages` | RAM (`always_ram`) | about 62 GB | yes: the rerank |
+| f32 `original` | `qdrant` / `dtic_archive_pages` | `tank` | about 2 TB [estimate] | no |
+| page payload | `qdrant` / `dtic_archive_pages` | `tank` | — | yes: the result of the rerank |
+| text chunks | `qdrant` / `dtic_archive` | `tank` | — | yes: the text side, unchanged |
+
+NVMe space: 78 GB f32 + 19 GB int8 files + HNSW ≈ 100 GB [estimate].
+
+## 4. Query path
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as FusionEngine
+    participant CP as ColPaliPipeline
+    participant SC as colpali-lb (sidecar)
+    participant PF as qdrant-pooled (NVMe)
+    participant MQ as qdrant (tank)
+
+    FE->>CP: searchPages(kb, query, topK, filter)
+    CP->>SC: POST /embed_query
+    SC-->>CP: query multivector (n × 320)
+    CP->>PF: POST /collections/dtic_archive_pages_pooled/points/query/batch<br/>pooled_rows + pooled_cols, limit topK × 10,<br/>hnsw_ef 128, rescore true, oversampling 2.0
+    Note over PF: int8 HNSW walk in RAM,<br/>then f32 rescore from NVMe
+    PF-->>CP: 2 lists of point ids
+    CP->>CP: union of the ids (about 144 for 2 × 100)
+    CP->>MQ: POST /collections/dtic_archive_pages/points/query<br/>using original, filter has_id(union),<br/>limit topK, rescore false
+    Note over MQ: binary MaxSim in RAM,<br/>no disk reads
+    MQ-->>CP: topK pages with payload
+    CP-->>FE: page hits, then fusion with the text side
+```
+
+### 4.1 The two requests
+
+| Step | Instance | Request |
+|---|---|---|
+| prefetch | `qdrant-pooled` | `POST /collections/dtic_archive_pages_pooled/points/query/batch`, two searches: `using` `pooled_rows` and `pooled_cols`, `limit` = topK × `prefetch-multiplier`, `params` `{"hnsw_ef": 128, "quantization": {"rescore": true, "oversampling": 2.0}}` |
+| rerank | `qdrant` | `POST /collections/dtic_archive_pages/points/query`, `using` `original`, `filter` `{"must": [{"has_id": [<union>]}]}`, `limit` topK, `params` `{"quantization": {"rescore": false}}`, `with_payload` as today |
+
+The prefetch parameters are the production values (`hnsw_ef` 128,
+oversampling 2.0, f32 rescore). Do not remove the oversampling.
+
+This is the same call shape as `POST /v1/prefetch` of the
+[prefetch service contract](../accelerators/prefetch-service-contract.md):
+ids are Qdrant point ids, and the caller reranks by `has_id`. The
+pooled instance is one more prefetch engine for that contract.
+
+### 4.2 Search filters
+
+`searchPages` takes an optional filter (`req.filter()`). Today Qdrant
+applies the top-level filter to each prefetch and to the rerank. In the
+split query, the prefetch runs on `qdrant-pooled`. If that collection
+has no payload, the filter applies only to the rerank. Then the
+prefetch fills its `limit` with pages that the filter removes, and the
+search can return fewer than topK pages.
+
+Thus `dtic_archive_pages_pooled` holds the three indexed payload fields
+of the pages collection (`doc_id` keyword, `filename` keyword,
+`page_number` integer). The prefetch sends the filter. The rerank sends
+the filter and `has_id`. A filter on any other field needs the
+fallback (§6).
+
+## 5. Ingest and delete
+
+| Operation | Today | With the split |
+|---|---|---|
+| upsert a page | one multivector upsert to `dtic_archive_pages`: `original`, `pooled_rows`, `pooled_cols`, payload | upsert `original` + payload to `dtic_archive_pages`; upsert `pooled_rows`, `pooled_cols` + the 3 filter fields to `dtic_archive_pages_pooled`, the same point id (`UuidV5.forPage`). In option (a) the main upsert also keeps the pooled vectors. |
+| batch size | `ingest.qdrant.multivector-upsert-batch-size` (8) | the same limit for both calls; a pooled point is about 82 KB f32, far below the 32 MB request cap |
+| `deleteDoc` | delete by `doc_id` in `dtic_archive_pages` | delete by `doc_id` in both collections, under the same per-doc lock |
+| visual capability flag | `<kb>_pages` exists | unchanged; `<kb>_pages_pooled` is created together with `<kb>_pages` |
+
+Order of the two upserts: the pooled collection last. A page is then
+not a prefetch candidate before its `original` is in the main
+collection. A failure between the two upserts leaves a page that the
+prefetch cannot find; the queue retry writes both again (upsert is
+idempotent).
+
+## 6. Failure and fallback
+
+| Event | Behavior |
+|---|---|
+| `qdrant-pooled` down or timeout | option (a): single query on `dtic_archive_pages`, as today (slow but correct), with a warning in the response. Option (b): visual side fails; the search degrades to `text_only_fallback`, as for a sidecar failure. |
+| the two collections differ in point count | a check at startup and after each bulk load: exact count of both; a difference is a warning |
+| Qdrant upgrade | both instances move to the same version together (`QDRANT_VERSION` in the compose file) |
+| NVMe device fails | option (a): rebuild the pooled collection from `tank`. Option (b): restore from the mirror or a snapshot; without them the pooled vectors are lost. |
+
+## 7. Hardware
+
+| Item | Requirement | Reason |
+|---|---|---|
+| Riser 2 | `UCSC-PCI-2A-240M5` (or `HX-PCI-2A-240M5`, the same riser). Only an M5 riser 2 fits the riser 2 position; a riser 1 does not. | the PROM21 card in slot 3 holds 4 NVMe drives and has no free M.2 position; riser 2 is absent |
+| BIOS | link speed of slots 4–6 from Disabled to Auto (CIMC) | the slots are Disabled while riser 2 is absent |
+| NVMe drives | 2 drives for a mirror; enterprise class with power-loss protection; not QLC; 400 GB or more is sufficient | a mirror is necessary for option (b) and is recommended for (a) |
+| Form factor | HHHL add-in NVMe cards, or passive single M.2 to PCIe x4 adapters with enterprise M.2 22110 drives | the front LFF bays and the 2 rear bays are SAS/SATA only |
+| Write load | about 1–2 TB per year [estimate]: the first load (about 100 GB), merges and new ingest | far below the endurance of any enterprise drive |
+
+Riser 2 slots get their lanes from CPU 2. Confirm the slot widths
+against the Cisco C240 M5 spec sheet before the purchase.
+
+## 8. Evidence (TF, `tq50k`, 50,087 pages, 50 queries)
+
+**Cold, 1 client, caches empty** [measured]:
+
+| | Today (S): f32 pooled on HDD | Split (Xp): f32 pooled on NVMe | Change |
+|---|---|---|---|
+| p50 | 2.74 s | **0.34 s** | 8.0 × |
+| p90 | 4.4 s | 0.46 s | 9.6 × |
+| max | 6.1 s | 0.61 s | 10 × |
+| read per query | 37.5 MB | 36.8 MB | the same |
+| disk wait per MB | about 67 ms | about 4.5 ms | 15 × |
+
+**Warm, no disk reads** [measured]: 1 client p50 0.245 s → 0.178 s
+(prefetch 0.110 s + rerank 0.068 s), 4.0 → 5.5 q/s; 8 clients 24.6 →
+27.3 q/s. The cause of the warm gain is not checked.
+
+**Quality against the exact reference R** [measured]: top-1 0.58 and
+top-10 overlap 0.710 for today and for the split. The differences
+against today's answers come from the new HNSW build (94.4 % of the
+candidates are the same) and from score ties, not from the medium.
+
+**Read amplification** [measured]: the rescore needs about 16 MB per
+query; ZFS reads 37 MB (2.3 ×), because `recordsize` 128K reads a
+128 KB record for a 41 KB vector.
+
+## 9. Production estimate
+
+| Assumption | Visual search, cold [estimate] |
+|---|---|
+| today | 13.2 s [measured] |
+| the HDD/NVMe ratio of TF (15 ×) holds | about 1.2 s |
+| the reads stay serial at 4.5 ms per MB | about 3.9 s |
+| as above, with a `recordsize` that removes the 2.3 × amplification | about 1.5–2 s |
+
+The largest unknown is the segment count. `tq50k` has its data in one
+segment; production has 18, and each prefetch rescores in each segment.
+If Qdrant reads the segments in parallel, the NVMe gains more than the
+HDD, because an NVMe serves many reads at the same time. Test TF2
+measures this (§11).
+
+## 10. Open decisions
+
+| Decision | Options | Effect |
+|---|---|---|
+| Source of truth | (a) the pooled vectors stay in `dtic_archive_pages` too; (b) only in `dtic_archive_pages_pooled` | (a): rebuild from `tank`, fallback to today's query, single NVMe possible; the int8 copy is in RAM twice (+19 GB) unless the main collection drops its pooled int8 and HNSW, and then the fallback is slow. (b): no extra RAM, but the NVMe holds the only copy: mirror or snapshot necessary, and no fallback. |
+| `recordsize` | 16K, 32K, 64K | fewer bytes per rescore; TF measured only 128K |
+| Segment count of the pooled collection | 18 as the main collection, or fewer | fewer segments = fewer rescore reads per query; larger segments = longer merges |
+| Names and ports | service `qdrant-pooled`, ports to choose | compose and config keys |
+
+## 11. Steps to production
+
+1. **TF2 (optional, before purchase):** 18 segments for `tq50k` and
+   `tq50k_pooled`, and a `recordsize` 32K dataset on the borrowed ADATA.
+   Each rebuild of `tq50k` takes about 75–80 min.
+2. **Restore:** `tf_restore.sh` gives the ADATA back to `tank` as L2ARC.
+3. **Hardware:** riser 2, BIOS slots 4–6 Auto, 2 NVMe drives, new pool.
+4. **`tank` repair:** mirror-0 gets its new disk. The first load reads
+   78 GB from `tank` and waits for this step.
+5. **Code plan:** a separate plan for `ColPaliPipeline` (two calls,
+   filters, fallback), `QdrantClient` (batch query), ingest and delete in
+   two collections, config keys, compose service. The user reviews it
+   before any code.
+6. **Load and check:** copy the pooled vectors, build HNSW, exact count
+   check, quality check against R, cold and warm measurements on the
+   production collection.
