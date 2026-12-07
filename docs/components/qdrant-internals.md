@@ -16,6 +16,9 @@ Related documents:
   stage, and the measured speedups.
 - [../plans/turboquant-vnni-test-v1.md](../plans/turboquant-vnni-test-v1.md):
   the TurboQuant and VNNI test plan.
+- [../runs/turboquant-vnni/README.md](../runs/turboquant-vnni/README.md):
+  the measured results of that plan (T0–T4b) and the MaxSim source
+  check. Section 7.6 here links the measurements to the source.
 
 ## Contents
 
@@ -1002,7 +1005,9 @@ $$
 The steps in the code:
 
 1. `_mm512_shuffle_epi8` looks up $u_i$ for each 4-bit code
-   (`simd/query/x64.rs:328-342`).
+   (`simd/query/x64.rs:328-342`). This lookup depends only on the stored
+   codes and the fixed codebook, not on the query; the MaxSim loop
+   repeats it for each query row (7.6, "The cost of one pair").
 2. `_mm512_dpbusd_epi32` (VPDPBUSD) multiplies 4 pairs of u8 × i8 and
    adds the 4 products into each of the 16 i32 lanes.
 3. `postprocess` does the right side of (T12): it subtracts the bias
@@ -1145,7 +1150,133 @@ The order of the rows has no effect.
 
 There is no batch across rows: each pair $(t, r)$ is one
 kernel call, so one point costs $n \times m$ calls. For `original`, a page has up to
-1,280 rows (about 1,275 on average).
+1,280 rows (about 1,256 on average: 1,173,656,993 rows ÷ 934,834 pages;
+`tq50k`: 62,925,223 ÷ 50,087). A query has 14–20 rows. The service
+rerank scores about 144–200 candidate pages, so one query costs about
+2.5–3.6 M pair calls.
+
+The loop order (`:337-351`):
+
+```rust
+self.quantized_storage.for_each_batch(&offsets, |_, vector| {   // each page row p_r
+    for (query_idx, query) in query.iter().enumerate() {         // each query row q_t
+        let sim = self.quantized_storage.score(query, &vector, hw_counter);
+        if max_sim[query_idx] < sim { max_sim[query_idx] = sim; }
+    }
+});
+```
+
+- The page row is the outer loop. Its codes come from memory (or the
+  mmap) once and stay in L1 for the $n$ query rows.
+- The query rows are encoded once per query (`precompute_query`, 7.5).
+  Nothing on the query side is computed again per pair.
+
+**The cost of one pair, TurboQuant 2 bits, $D = 320$**
+(`QuerySimd<4, 2>`, AVX-512 VNNI). The call chain of one `score()`:
+
+| Step | Source | Work |
+|---|---|---|
+| 1 | `encoded_vectors_tq.rs:445,594` `score` → `score_bytes` | `hw_counter` increment |
+| 2 | `quantization.rs:574` `score_precomputed` | `split_vector` (codes and extras) |
+| 3 | `quantization.rs` `raw_dotprod` | `match` on the bit width |
+| 4 | `simd/query/mod.rs:298,353` `dotprod` → `dotprod_raw_best` | `match` on the SIMD backend |
+| 5 | `simd/query/x64.rs:601` `dotprod_raw_avx512_vnni` → `accumulate_avx512` → `Acc512::accumulate` | the kernel, per 64-byte block (below) |
+| 6 | `x64.rs:774` `reduce_avx512` | horizontal sum of the accumulators to one i64 |
+| 7 | `mod.rs:348` `postprocess` | the right side of (T12), i64 → f32 |
+| 8 | `quantization.rs` `score_from_raw_dot` | `match` on the distance; (T11): one add and one multiply |
+
+The kernel body for one 64-byte block of codes (`x64.rs`, `Acc512::accumulate`):
+
+```rust
+let mut shifted = codes;                                   // 64 B of the page row
+for k in 0..PLANES {                                       // 4 code positions at 2 bits
+    let values = _mm512_shuffle_epi8(codebook, _mm512_and_si512(shifted, mask));  // u_i
+    for (acc, planes) in self.bytes.iter_mut().zip(&query.bytes) {               // 2 query bytes
+        acc[k & 1] = _mm512_dpbusd_epi32(acc[k & 1], values, planes[k]);
+    }
+    shifted = next_plane_512::<PLANES>(shifted);           // shift to the next code
+}
+```
+
+Before the loop, `QueryBlock512::load` loads all $4 \times 2 = 8$ query
+planes of the block (8 × 64 B).
+
+Counts per pair at $D = 320$: a 2-bit row has 80 B of codes, so one full
+block of 64 B and a tail of 16 B. The tail runs as a full block with a
+masked load (`_mm512_maskz_loadu_epi8`); 48 of its 64 lanes meet the
+zero padding of the planes.
+
+| Item | Per pair |
+|---|---|
+| Blocks | 2 (1 full, 1 tail with 25 % useful lanes) |
+| `VPDPBUSD` | 16, of which about 10 do useful work |
+| Query-plane loads (64 B, from L1) | 16 (1 KB) |
+| Code loads | 2 |
+| Code → value steps (`and`, `vpshufb`, shift) | 8 + 8 + 8 |
+| Horizontal reductions (step 6) | 1 |
+| `match` dispatches (steps 3, 4, 8) | 3 |
+
+Three parts of this work do not depend on the query row, but the loop
+does them again for each of the $n$ query rows:
+
+1. **The code → value step of the page row** ($u_i$ from the codes and
+   the fixed codebook, 7.5 step 5). Its inputs are the page row's codes
+   and a constant table, so the result is the same for every query row.
+   The run docs call it "the unpack". It is not the dimension-order
+   unpack that the planes avoid (7.5).
+2. **The query-plane loads.** The planes are not recomputed, but they
+   are loaded from L1 again for each pair, not kept in registers.
+3. **The call chain** (steps 1–4, 6–8): about the same cost for every
+   pair, whatever the bit width.
+
+**What the profiles show** (C240, Xeon Gold 6252, 8 clients; run docs
+[t4-original-matrix.md](../runs/turboquant-vnni/t4-original-matrix.md)
+§5.6–5.9):
+
+| Share of CPU | Function |
+|---|---|
+| 48–55 % | `dotprod_raw_avx512_vnni` (steps 5–6) |
+| 28–33 % | `score_precomputed` (steps 1–3, 7–8 and inlined parts) |
+| 9–10 % | `score_point_max_similarity` (the loop) |
+| 6–7 % | `dotprod_raw_best` (step 4) |
+
+That is about 102–114 ms of CPU per query at 1, 1.5, 2 and 4 bits: the
+bit width does not set the cost; the number of pairs does. About 1 G
+multiply-adds per query at 90 q/s is less than 1 % of the measured VNNI
+peak of the host (12.3 T multiply-adds per second, T1).
+
+**The batch kernel that MaxSim does not use.** `score_precomputed_batch`
+(`quantization.rs:594`) → `QuerySimd::dotprod_batch` (`mod.rs:311`) →
+`dotprod_batch_avx512_vnni` (`x64.rs:638`) scores **one query row
+against a run of stored rows** in one call: groups of 4 rows
+(`GROUP_512`) share each query-block load, and the extras are applied
+in a second pass over sub-runs of 64 rows (`SCORE_SUB_RUN`). The source
+says: "Scoring a contiguous run in one call lets the kernels amortize
+their per-call setup and share the query loads across vectors." The
+single-vector path `score_points` (`encoded_vectors_tq.rs:464`) uses
+it. The rows of one multivector point are stored contiguously, but
+`score_point_max_similarity` calls `score()` per pair.
+
+**Binary multivector (production `original`).** The same loop. Each
+pair calls `xor_popcnt` (`encoded_vectors_binary.rs:159`): a runtime
+check `is_x86_feature_detected!("sse4.2")`, then the C function
+`impl_xor_popcnt_sse_uint128` through FFI, which cannot inline. In the
+T4 profile the loop and the wrapper take 66.5 %, the popcount 30.7 %
+(about 60 ms of CPU per query). The C240 CPU has no
+`avx512_vpopcntdq` and no `avx512_bitalg` (`/proc/cpuinfo`).
+
+**Ways to a faster MaxSim** (none is built or measured):
+
+| Change | Where | What it removes |
+|---|---|---|
+| A. One `score_points` call per query row, over the page's run of rows (→ `score_precomputed_batch`); full mechanism in [maxsim-option-a.md](../runs/turboquant-vnni/maxsim-option-a.md) | `score_point_max_similarity` | the per-pair call chain; query loads shared over 4 rows. The code → value step stays per pair. TurboQuant only: binary and int8 have no batch `score_points` in 1.19.2. |
+| B. A MaxSim kernel over a tile of query rows × page rows | new kernel in `simd/query/x64.rs` | also the repeated code → value step and most query loads; the max and (T11) in vector form |
+| C. A wider binary kernel | `encoded_vectors_binary.rs` | the FFI call and the 128-bit width; without `VPOPCNTDQ` a `vpshufb` nibble-table popcount is necessary |
+
+Each change needs a test that its scores equal the per-pair scores (the
+source has `dotprod_batch_matches_dotprod` as a model). The full source
+check is in
+[maxsim-source-check.md](../runs/turboquant-vnni/maxsim-source-check.md).
 
 **The HNSW build with quantized vectors** (`point_scorer.rs:183-215`):
 the builder first asks the quantized storage for an "internal" scorer,

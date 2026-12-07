@@ -183,6 +183,22 @@ L2ARC, `ef` 128):
 The warm rows repeat the same 50 queries. New queries read cold pages
 until the page cache holds the 78 GB of f32 pooled files.
 
+Measured on the C240 (2026-12-03, Qdrant 1.19.2, `tank` DEGRADED, L2ARC
+916 GB, 12 new queries, 1 client;
+[../runs/query-latency/cold-2026-12-03.md](../runs/query-latency/cold-2026-12-03.md)):
+
+| Query | median | Reads per query |
+|---|---|---|
+| `search_documents`, new query, end to end | 16.98 s (4.5–20.3 s) | HDD 632 MB, L2ARC 410 MB |
+| the same, repeated | 0.94 s | 0 |
+| ColPali query embed, CPU | 0.58 s | 0 |
+| text search, cold | 0.24 s | 0.3 MB |
+| visual search (service shape), cold | 13.23 s | HDD 544 MB, L2ARC 236 MB (29 % L2ARC hits) |
+| visual search, warm | 0.34 s | 0 |
+
+The cold visual search is the f32 pooled rescore of the two prefetches,
+served at about 60 MB/s from the mirrors. The L2ARC does not fix it.
+
 ## 5. Settings
 
 | Key | Env | Default | Effect |
