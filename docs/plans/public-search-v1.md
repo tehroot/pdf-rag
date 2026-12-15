@@ -130,7 +130,7 @@ Excluded or disabled in this build:
 | Route | Body / params | Returns |
 |---|---|---|
 | `POST /v1/search` | `{request_id, query, kb?, top_k?, mode?, embedding?}` | `{request_id, generation, models, embedding, hits[], timings}` |
-| `GET /v1/page/{doc_id}/{page}?w=1024` | — | WebP (or PNG) bytes, `ETag` = SHA-256 of the bytes |
+| `GET /v1/page/{doc_id}/{page}?w=1024` | — | PNG bytes (WebP later: Java has no built-in WebP writer), `ETag` = SHA-256 of the bytes |
 | `GET /healthz` | — | `{ready, models, generation}` |
 
 Every other path returns 404 with no body.
@@ -141,7 +141,9 @@ internal `SearchHit` serialized as is:
 - `doc_id`, `accession` (from the filename, for example `ADA459530`),
   `title` if the payload has one, `page_start`, `page_end`,
   `text` (the chunk, at most 700 characters today), `score`,
-  `confidence`, `page_image` (`{doc_id, page, sha256}`).
+  `confidence`, `page_image` (`{doc_id, page}`). Changed 2026-12-15 (corpus map P2): no
+  `sha256` in the hit (a cold hash of 5 files per search, and it differs from the resized
+  bytes); the page route `ETag` carries the hash that the broker checks.
 - Never `source`, `filename` paths, `metadata`, or any payload key not
   on the list.
 
@@ -518,7 +520,7 @@ through a configuration error.
 | Phase | Work | Tests (gate) |
 |---|---|---|
 | 0 | Capacity: profile one cold search (stage timings, tank and L2ARC reads); choose and apply one fix from section 5; measure | 50 new queries at 1, 2, 4 clients through MCP; gate p50 ≤ 3 s, p95 ≤ 8 s at 2 clients |
-| 1 | `server-search` module + core change (return embeddings) + field mapper; run on LAN | unit: mapper output has only allowlisted fields; caps return 400; route list = 3 routes; Qdrant write with the search JWT returns 403; `mvn -pl core test` green |
+| 1 | `server-search` module + core change (return embeddings) + field mapper; run on LAN | unit: mapper output has only allowlisted fields; caps return 400; route list = 4 routes (search, page, overlay, healthz; the overlay is corpus map O1); Qdrant write with the search JWT returns 403; `mvn -pl core test` green |
 | 2 | broker + agent on the LAN (two broker processes) | credits never exceed N under 50 parallel clients; kill one broker → the other serves; kill the agent → 503 and cache hits; deadline expiry drops work; 429 at the bound; coalescing = 1 dispatch for 10 identical requests |
 | 3 | AWS: two EC2 in two AZs, log to S3; Cloudflare Access in front (private preview); `edge1` and the EDGE rules | doc 16 tests 1, 5, 6; the agent reconnects after a broker restart; the log has one record per request; a replay script counts probes against a dummy map |
 | 4 | Public UI with Turnstile, page images, embedding cache sent home | external scan of the home IP: no new open port; OPNsense log on `edge1`: no egress except the broker addresses; load test to 429; image fill through the broker and edge hit; a `PAGE_DATA` with a bad hash is refused; AWS budget alarm fires in a test |
