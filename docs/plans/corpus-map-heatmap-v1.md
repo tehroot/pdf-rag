@@ -21,7 +21,7 @@ the Claude Docs doc "Vector-space map and Xeon Phi search strategies" (Strategie
 | W | Public heat window | 7 d by default; 24 h, 30 d and all as options. | 2026-12-14 |
 | F | Front end | A real React application in `web/` in this repo (not hand-assembled HTML and scripts). See §5. | 2026-12-14 |
 | M1 | Map source vectors | The mean of the 32 `pooled_rows` vectors per page, L2-normalized, read from production Qdrant at a low rate (read only). See §4.1. | 2026-12-15 |
-| M2 | Number of clusters | Two levels: about 40 regions and about √N topics (about 1,000 at 935 k, about 4,000 at 17 M). Heat is per topic; regions sum it. | 2026-12-15 |
+| M2 | Number of clusters | Two levels: about 40 regions and about $\sqrt{N}$ topics (about 1,000 at 935 k, about 4,000 at 17 M). Heat is per topic; regions sum it. | 2026-12-15 |
 | M3 | Layout | UMAP (cosine) on the pages. A new generation starts from the previous coordinates. At 17 M: fit on 1 M, transform the rest. | 2026-12-15 |
 | M4 | Tile format | A quadtree of small binary tiles + `meta.json`, immutable per generation. Reconsider PMTiles at 17 M. | 2026-12-15 |
 | M5 | Page → map lookup | A file per generation (`lookup.bin`, next to the tiles), loaded into `server-search` RAM. Not in the Qdrant payload. See §4.2. | 2026-12-15 |
@@ -69,22 +69,21 @@ The map joins the search path to the heat. The map build gives:
 
 ### 3.1 Tap points on the query path
 
-```
- Browser ──► broker (AWS) ──► server-search (home)
-                                   │
-   ① ColPali sidecar: query text ──► query multivector (≈ 20 rows × 320)
-                                   │        └─► [POSITION]  mean of rows → its place on the map
-                                   │        └─► [PROBE]     nearest N centroids of the map (replay only)
-                                   │
-   ② Qdrant stage 1, HNSW on pooled_rows/cols ──► top-100 candidate pages (10 × top_k)
-                                   │        └─► [CANDIDATE] cluster of each of the 100 pages
-                                   │
-   ③ Qdrant stage 2, rerank on original ──► top-k pages ─┐
-   ④ text side (bge chunks) + RRF fusion  ───────────────┴► returned hits
-                                   │        └─► [HIT]       cluster of each returned page
-                                   │
- Browser: user opens a hit / asks for its overlay
-                                            └─► [ENGAGEMENT] cluster of the opened page
+```mermaid
+flowchart TD
+  B[browser] --> BR["broker (AWS)"] --> S["server-search (home)"]
+  S --> Q1["① ColPali sidecar: query text → query multivector (≈ 20 rows × 320)"]
+  Q1 -.- POS(["[POSITION] mean of rows → its place on the map"])
+  Q1 -.- PRB(["[PROBE] nearest N centroids of the map (replay only)"])
+  Q1 --> Q2["② Qdrant stage 1, HNSW on pooled_rows/cols → top-100 candidate pages (10 × top_k)"]
+  Q2 -.- CAN(["[CANDIDATE] cluster of each of the 100 pages"])
+  Q2 --> Q3["③ Qdrant stage 2, rerank on original → top-k pages"]
+  S --> T4["④ text side (bge chunks)"]
+  Q3 --> RRF["RRF fusion → returned hits"]
+  T4 --> RRF
+  RRF -.- HIT(["[HIT] cluster of each returned page"])
+  RRF --> OPEN["browser: user opens a hit / asks for its overlay"]
+  OPEN -.- ENG(["[ENGAGEMENT] cluster of the opened page"])
 ```
 
 | Heat | Tap point | Exists today? | The query log must record |
@@ -122,10 +121,18 @@ for demand (a user asked), not for work (home did no work). Windows: 24 h, 7 d, 
 
 For each cluster c in the window:
 
+```mermaid
+flowchart LR
+  QL["query log (window)"] --> HC[hits per cluster] --> QS["query share"]
+  MB[map build] --> PC[pages per cluster] --> PS["corpus share"]
+  QS --> LIFT["lift"]
+  PS --> LIFT
 ```
- query log (window) ──► hits per cluster ──► query share  q_c = heat_c / total heat ─┐
-                                                                                     ├─► lift_c = q_c / p_c
- map build ──────────► pages per cluster ──► corpus share p_c = pages_c / all pages ─┘
+
+```math
+q_c = \frac{\mathrm{heat}_c}{\sum_{c'} \mathrm{heat}_{c'}}, \qquad
+p_c = \frac{\mathrm{pages}_c}{\sum_{c'} \mathrm{pages}_{c'}}, \qquad
+\mathrm{lift}_c = \frac{q_c}{p_c}
 ```
 
 Example, 3 of 1,000 clusters (the numbers are made up):
@@ -146,34 +153,37 @@ necessary; decide after the first real data.
 
 ### 3.4 Split of one query over its hits (H2, decided)
 
-```
- one query ──► returned hits, ranked 1..n ──► page of each hit ──► cluster of each page
-                       │                                                   │
-                       └──► weight w_r for each rank r ────────────────────┴─► heat_c += Σ w_r
-                                                                               (all hits in c)
-```
-
-The rule, with r the rank of a hit and n the number of hits (distinct pages):
-
-```
-Hₙ  = Σ_{i=1..n} 1/i  =  1 + 1/2 + 1/3 + … + 1/n      (the harmonic number)
-
-w_r = (1/r) / Hₙ          so that   Σ_{r=1..n} w_r = 1
+```mermaid
+flowchart LR
+  Q[one query] --> H["returned hits, ranked 1..n"] --> P[page of each hit] --> C[cluster of each page]
+  H --> W["weight for each rank"]
+  W --> SUM["heat of each cluster"]
+  C --> SUM
 ```
 
-For n = 10, H₁₀ ≈ 2.929:
+The rule, with $r$ the rank of a hit and $n$ the number of hits (distinct pages):
+
+```math
+\begin{aligned}
+H_n &= \sum_{i=1}^{n} \frac{1}{i} = 1 + \frac{1}{2} + \frac{1}{3} + \dots + \frac{1}{n} && \text{(the harmonic number)} \\
+w_r &= \frac{1/r}{H_n}, \qquad \sum_{r=1}^{n} w_r = 1 \\
+\mathrm{heat}_c &\mathrel{+}= \sum_{r \,:\, \text{hit } r \in c} w_r && \text{(for each query)}
+\end{aligned}
+```
+
+For $n = 10$, $H_{10} \approx 2.929$:
 
 | Rank r | 1 | 2 | 3 | 5 | 10 |
 |---|---|---|---|---|---|
-| w_r | 0.341 | 0.171 | 0.114 | 0.068 | 0.034 |
+| $w_r$ | 0.341 | 0.171 | 0.114 | 0.068 | 0.034 |
 
 Example: a query returns 10 hits; ranks 1–2 are in cluster B, ranks 3–10 in cluster A.
 
-| Rule | w_r | Heat for B | Heat for A | Total for the query |
+| Rule | $w_r$ | Heat for B | Heat for A | Total for the query |
 |---|---|---|---|---|
 | No split | 1 | 2 | 8 | 10 |
-| Equal split | 1/n | 0.20 | 0.80 | 1 |
-| 1/rank, normalized (chosen) | (1/r) / Hₙ | 0.51 | 0.49 | 1 |
+| Equal split | $1/n$ | 0.20 | 0.80 | 1 |
+| 1/rank, normalized (chosen) | $\frac{1/r}{H_n}$ | 0.51 | 0.49 | 1 |
 
 - Normalized to 1: heat counts queries, not hits. Without it, a user who asks for
   top 20 counts twice as much as a user who asks for top 10.
@@ -182,7 +192,7 @@ Example: a query returns 10 hits; ranks 1–2 are in cluster B, ranks 3–10 in 
   80 % of the query in the example. RRF and DCG use the same kind of discount.
 - Reduction to pages first: after RRF fusion, the hits can include several text chunks
   of one page. The replay reduces the hits to distinct pages, each at its best rank,
-  then sets n and applies w_r. If 7 distinct pages remain, n = 7 (H₇ ≈ 2.593) and the
+  then sets $n$ and applies $w_r$. If 7 distinct pages remain, $n = 7$ ($H_7 \approx 2.593$) and the
   query still counts 1.
 
 ### 3.5 Public export and its lossiness settings
@@ -194,10 +204,11 @@ The protection is in the values that leave the replay job, not in the display fo
 the browser draws the map, so the public file is readable (DevTools, curl), and an
 image with a fine color scale gives the values back through the legend.
 
-```
- replay job ──► exact heat per cluster ──┬──► owner view (exact, behind login)
-                                         │
-                                         └──► public export ──► /heat/g/<window>.json
+```mermaid
+flowchart LR
+  R[replay job] --> E[exact heat per cluster]
+  E --> OV["owner view (exact, behind login)"]
+  E --> PE[public export] --> J["/heat/g/{window}.json"]
 ```
 
 | Setting | Effect | Start value |
@@ -216,18 +227,13 @@ too much detail. A change to the settings needs no change in the map, the replay
 
 ## 4. Map build backends (B, decided)
 
-```
-                       page summaries (mean of pooled_rows, 320 f32)
-                       935 k ≈ 1.2 GB · 17 M ≈ 22 GB
-                                     │
-                 ┌───────────────────┴───────────────────┐
-                 ▼                                       ▼
-        CPU backend (C240, 2 × Gold 6252)       GPU backend (sm_80: CMP 170HX 80 GB, or sm_86: A4500)
-        k-means: FAISS CPU                      k-means: FAISS GPU or cuML
-        layout:  umap-learn                     layout:  cuML UMAP
-                 └───────────────────┬───────────────────┘
-                                     ▼
-             same outputs: page → cluster, centroids, (x, y) per page, build report
+```mermaid
+flowchart TD
+  S["page summaries (mean of pooled_rows, 320 f32)<br/>935 k ≈ 1.2 GB · 17 M ≈ 22 GB"]
+  S --> CPU["CPU backend (C240, 2 × Gold 6252)<br/>k-means: FAISS CPU<br/>layout: umap-learn"]
+  S --> GPU["GPU backend (sm_80: CMP 170HX 80 GB, or sm_86: A4500)<br/>k-means: FAISS GPU or cuML<br/>layout: cuML UMAP"]
+  CPU --> OUT["same outputs: page → cluster, centroids, (x, y) per page, build report"]
+  GPU --> OUT
 ```
 
 - One command line, a `--backend cpu|gpu` switch, the same input and output files.
@@ -244,19 +250,31 @@ too much detail. A change to the settings needs no change in the map, the replay
 
 ### 4.1 Map build pipeline (M1–M5 decided)
 
-```
- Qdrant (prod, READ ONLY)                                     generation g (immutable)
- pooled_rows f32 ──[M1]──► summary per page ──[M2]──► k-means ──► page→cluster, centroids
-                           mean of 32 rows,           2 levels          │
-                           L2-normalized                                │
-                                  └────────────[M3]──► UMAP ──► (x, y) per page
-                                                                        │
- chunk text (bge collection) ──► labels per cluster (c-TF-IDF; LLM title optional)
-                                                                        ▼
-                                                    [M4] /map/g/… tiles (static, S3)
-                                                    [M5] /map/g/lookup.bin (server side)
-
- heat (daily, small) ──► /heat/g/7d.json: cluster → band ──► the browser colors the static tiles
+```mermaid
+flowchart LR
+  subgraph prod["Qdrant (prod, READ ONLY)"]
+    PR[pooled_rows f32]
+    CT["chunk text (bge collection)"]
+  end
+  subgraph gen["generation g (immutable)"]
+    KM["page → cluster, centroids"]
+    XY["(x, y) per page"]
+    LB[labels per cluster]
+    M4["[M4] /map/g/… tiles (static, S3)"]
+    M5["[M5] /map/g/lookup.bin (server side)"]
+  end
+  PR -- "[M1] mean of 32 rows, L2-normalized" --> SUM[summary per page]
+  SUM -- "[M2] k-means, 2 levels" --> KM
+  SUM -- "[M3] UMAP" --> XY
+  CT -- "c-TF-IDF; LLM title optional" --> LB
+  KM --> LB
+  KM --> M4
+  XY --> M4
+  LB --> M4
+  KM --> M5
+  XY --> M5
+  HEAT["heat (daily, small)"] --> HJ["/heat/g/7d.json: cluster → band"] --> BRW[the browser colors the static tiles]
+  M4 --> BRW
 ```
 
 - **M1.** `pooled_rows` is about 38 GB to read; `original` is about 1.5 TB (estimate).
@@ -276,13 +294,12 @@ too much detail. A change to the settings needs no change in the map, the replay
 
 The live footprint (§4.3) needs (x, y, cluster) for each hit of a search.
 
-```
- map build (generation g) ──writes──► /tank/map/g/lookup.bin  (+ tiles, same generation)
-                                              │ read at start, and at each generation switch
-                                              ▼
- search ──► Qdrant (hits: page point ids) ──► server-search: lookup in RAM ──► response:
-                                                                hit + {gen, x, y, cluster}
-                                                                or "not on map"
+```mermaid
+flowchart LR
+  MB["map build (generation g)"] -- writes --> LK["/tank/map/g/lookup.bin<br/>(+ tiles, same generation)"]
+  LK -- "read at start, and at each generation switch" --> SS["server-search: lookup in RAM"]
+  S[search] --> Q["Qdrant (hits: page point ids)"] --> SS
+  SS --> R["response: hit + {gen, x, y, cluster}<br/>or 'not on map'"]
 ```
 
 - The lookup is a file per generation, next to the tiles. `server-search` loads it into
@@ -302,27 +319,19 @@ The live footprint (§4.3) needs (x, y, cluster) for each hit of a search.
 
 The hits of one search, shown as marks on the map.
 
+```mermaid
+flowchart TD
+  B[browser] -- "POST /api/search" --> BR["broker<br/>[L3] result cache: key + map_generation"]
+  BR -- WS --> AG[agent] --> SS[server-search]
+  SS --> FE["FusionEngine: chunk hits + page hits<br/>[L1] the page of the hit = the best matching page hit, else page_start"]
+  FE --> U["UuidV5.forPage(doc_id, page)"]
+  U --> M5["M5 lookup (RAM) → x, y, topic"]
+  M5 --> L2["[L2] public mapper: hit + map{x, y, topic}<br/>or map: null ('not on map'); response + map_generation"]
+  L2 --> BR
+  BR --> B4["browser [L4]: numbered marks over the tiles of map_generation;<br/>result list and map linked (hover a hit → its mark; click a mark → its hit)"]
 ```
-browser ──POST /api/search──► broker ──WS──► agent ──► server-search
-                                │                                          │
-                                │ result cache                             ▼
-                                │ [L3] key + map_generation      FusionEngine: chunk hits + page hits
-                                │                                  [L1] the page of the hit = the best
-                                │                                       matching page hit, else page_start
-                                │                                          ▼
-                                │                                UuidV5.forPage(doc_id, page)
-                                │                                          ▼
-                                │                                M5 lookup (RAM) → x, y, topic
-                                │                                          ▼
-                                │                                [L2] public mapper: hit + map{x, y, topic}
-                                │                                     or map: null ("not on map");
-                                │                                     response + map_generation
-                                ◄──────────────────────────────────────────┘
-browser [L4]: numbered marks over the tiles of map_generation;
-              result list and map linked (hover a hit → its mark; click a mark → its hit)
 
-query log (public-search §4.6) records doc_id + page per hit: no change. The heat stays offline.
-```
+The query log (public-search §4.6) records doc_id + page per hit: no change. The heat stays offline.
 
 | # | Concept | Component | Exists today | New |
 |---|---|---|---|---|
@@ -345,23 +354,27 @@ query log (public-search §4.6) records doc_id + page per hit: no change. The he
 The similarity of the query to each 32 × 32 px square of one hit page, drawn over the
 page image.
 
+```mermaid
+flowchart TD
+  B["browser: user opens a hit"] -- "GET /api/overlay/{request_id}/{doc_id}/{page}" --> BR[broker] --> AG[agent]
+  subgraph SS[server-search]
+    QC["[O1b] query cache: request_id → query multivector<br/>(from the search, 10 min LRU)"]
+    RT["[O1a] Qdrant (READ ONLY): retrieve point UuidV5.forPage(doc, page), vector 'original'<br/>f32 on disk, about 1,300 × 320 ≈ 1.6 MB per page (tank, cold read)"]
+    KR["[O1c] keep only the image-token rows (layout below), reshape to h × w"]
+    SC["[O1d] score per square (formula below), word tokens only; ink mask"]
+    RS["response: {h, w, uint8 values, scale} ≈ 1–2 KB"]
+    RT --> KR --> SC --> RS
+    QC --> SC
+  end
+  AG --> QC
+  AG --> RT
+  RS --> BV["browser [O1e]: page image (GET /v1/page) + canvas layer, bilinear up-scale, opacity slider;<br/>the owner view adds a selector for one query token at a time"]
 ```
- browser: user opens hit #3 ──GET /api/overlay/{request_id}/{doc_id}/{page}──► broker ──► agent
-                                                                                           │
- server-search                                                                             ▼
-   ┌─ [O1b] query cache: request_id → query multivector (from the search, 10 min LRU) ────┐
-   │                                                                                      ▼
-   │  Qdrant (READ ONLY): retrieve point UuidV5.forPage(doc, page), vector "original" [O1a]
-   │        f32 on disk, about 1,300 × 320 ≈ 1.6 MB per page (tank, cold read)            │
-   │                                                                                      ▼
-   │  [O1c] keep only the image-token rows (layout below), reshape to h × w              │
-   │                                                                                      ▼
-   │  [O1d] score per square j = maxᵢ ⟨qᵢ, dⱼ⟩, i = word tokens only; ink mask           │
-   │                                                                                      ▼
-   └─ response: {h, w, uint8 values, scale}  ≈ 1–2 KB ────────────────────────────────────┘
-                                                                                           ▼
- browser [O1e]: page image (GET /v1/page) + canvas layer, bilinear up-scale, opacity slider;
-                the owner view adds a selector for one query token at a time
+
+Score of square $j$, with $q_i$ the query rows and $d_j$ the vector of square $j$:
+
+```math
+s_j = \max_{i \,\in\, \text{word tokens}} \langle q_i, d_j \rangle
 ```
 
 | # | Concept | Component | Exists today | New |
@@ -389,9 +402,10 @@ page image.
 revision `bf790bd` (`modeling_colqwen3.py`, `processing_colqwen3.py`, in the big-dumb
 HF cache) and 20 production points read from `dtic_archive_pages`.
 
-```
-[ empty rows (0–41, some pages) ][ 4 prompt rows ][ h × w squares, row-major ][ 7 prompt rows ]
-          skip                        skip                 USED                     skip
+```mermaid
+flowchart LR
+  A["empty rows (0–41, some pages)<br/>skip"] --> P4["4 prompt rows<br/>skip"] --> SQ["h × w squares, row-major<br/>USED"] --> P7["7 prompt rows<br/>skip"]
+  style SQ stroke-width:3px
 ```
 
 - Empty rows: batch padding (`padding_side = "left"`), stored as all-zero vectors.
@@ -450,13 +464,12 @@ shared. No extra state library; add one (for example Zustand) only if a real nee
 
 ### 5.1 API contract (C1 decided: contract-first)
 
-```
- openapi/search-v1.yaml (in the repo, the one source; written by hand)
-      │                            │                                 │
-      ▼                            ▼                                 ▼
- web/: generated TS types     server-search: a contract test     broker: the same file
- (build fails on a mismatch)  checks real Java responses          for /api/* (pass-through)
-                              against the file
+```mermaid
+flowchart TD
+  Y["openapi/search-v1.yaml<br/>(in the repo, the one source; written by hand)"]
+  Y --> W["web/: generated TS types<br/>(build fails on a mismatch)"]
+  Y --> S["server-search: a contract test<br/>checks real Java responses against the file"]
+  Y --> B["broker: the same file for /api/* (pass-through)"]
 ```
 
 - The file holds the public routes: search (with L2 `map` and L3 `map_generation`),
@@ -477,18 +490,14 @@ shared. No extra state library; add one (for example Zustand) only if a real nee
 The query log is already in AWS (public-search-v1 §4.6: brokers upload JSON lines to
 S3). The owner data therefore stays in AWS; the owner routes do not go home.
 
-```
- owner browser ── oidc-client-ts (auth code + PKCE) ──► Cognito user pool (1 user, MFA)
-      │  access token (JWT)
-      ▼
- CloudFront ──► broker  /api/owner/*  ── checks the JWT (issuer, audience, group "owner")
-                   │                                 │
-                   │ public routes: as before        ▼
-                   ▼                        S3 private prefix owner/  (read only)
-                agent ──► home                ▲
-                (no owner frames)             │ upload
-                                     replay job (home): exact heat, gaps, per-query detail
-                                     per map generation, from the query log + the map
+```mermaid
+flowchart TD
+  OB[owner browser] -- "oidc-client-ts (auth code + PKCE)" --> CG["Cognito user pool (1 user, MFA)"]
+  CG -- "access token (JWT)" --> OB
+  OB --> CF[CloudFront] --> BR["broker /api/owner/*<br/>checks the JWT (issuer, audience, group 'owner')"]
+  BR -- "public routes: as before" --> AG["agent → home<br/>(no owner frames)"]
+  BR -- "read only" --> S3["S3 private prefix owner/"]
+  RJ["replay job (home): exact heat, gaps, per-query detail<br/>per map generation, from the query log + the map"] -- upload --> S3
 ```
 
 - Cognito: self sign-up off, one user in group `owner`, TOTP MFA required, short
@@ -507,12 +516,12 @@ S3). The owner data therefore stays in AWS; the owner routes do not go home.
 
 Phases P0–P4 run on the LAN. P5 needs the hosting decision (D1).
 
-```
- P0 checks ──► P1 map build ──► P3 web/ (map, search, footprint, overlay) ──► P4 heat ──► P5 AWS + owner
-                    │                ▲                                           ▲            (needs D1)
-                    ▼                │                                           │
-               map files      P2 server-search ───────────────────────────► local query log
-               (tank/map/g1)  (L1 core change, mapper, M5, O1, contract test)
+```mermaid
+flowchart LR
+  P0[P0 checks] --> P1[P1 map build] --> P3["P3 web/ (map, search, footprint, overlay)"] --> P4[P4 heat] --> P5["P5 AWS + owner (needs D1)"]
+  P1 --> MF["map files (tank/map/g1)"]
+  P2["P2 server-search (L1 core change, mapper, M5, O1, contract test)"] --> P3
+  P2 --> LQ[local query log] --> P4
 ```
 
 | Phase | Work | Runs on | Test gate (the phase is done when) |
