@@ -165,19 +165,37 @@ public class ChunkPipeline {
     }
 
     public SearchResponse searchChunks(SearchRequest req) {
-        if (req.kbName() == null || req.kbName().isBlank()) {
-            throw new IngestException("kb_name is required for search");
-        }
-        if (req.query() == null || req.query().isBlank()) {
+        validateSearch(req);
+        long t0 = System.nanoTime();
+        float[] qv = embedQuery(req.query());
+        long tEmbed = System.nanoTime();
+        SearchResponse resp = searchChunks(req, qv);
+        LOG.debugf("search text kb=%s embed=%dms qdrant=%dms hits=%d",
+                req.kbName(), ms(t0, tEmbed), ms(tEmbed, System.nanoTime()), resp.hits().size());
+        return resp;
+    }
+
+    /** Embed a query string with the text embedder (the text side's query vector). */
+    public float[] embedQuery(String query) {
+        if (query == null || query.isBlank()) {
             throw new IngestException("query is required for search");
         }
-        long t0 = System.nanoTime();
-        float[] qv = embedder.embedOne(req.query());
-        long tEmbed = System.nanoTime();
+        return embedder.embedOne(query);
+    }
+
+    /** Text name of the embedding model (for provenance in search responses). */
+    public String embedModelName() {
+        return embedder.model();
+    }
+
+    /**
+     * Search the chunk collection with a query vector that the caller already
+     * computed ({@link #embedQuery}). Read only: one Qdrant search call.
+     */
+    public SearchResponse searchChunks(SearchRequest req, float[] qv) {
+        validateSearch(req);
         int topK = req.topK() <= 0 ? 5 : req.topK();
         List<QdrantClient.SearchHitRaw> raw = qdrant.search(req.kbName(), qv, topK, req.filter());
-        LOG.debugf("search text kb=%s topK=%d embed=%dms qdrant=%dms hits=%d",
-                req.kbName(), topK, ms(t0, tEmbed), ms(tEmbed, System.nanoTime()), raw.size());
         List<SearchHit> hits = new ArrayList<>(raw.size());
         for (QdrantClient.SearchHitRaw r : raw) {
             Map<String, Object> p = r.payload() == null ? Map.of() : r.payload();
@@ -202,6 +220,15 @@ public class ChunkPipeline {
                     p));
         }
         return new SearchResponse(BACKEND_NAME, req.kbName(), hits);
+    }
+
+    private static void validateSearch(SearchRequest req) {
+        if (req.kbName() == null || req.kbName().isBlank()) {
+            throw new IngestException("kb_name is required for search");
+        }
+        if (req.query() == null || req.query().isBlank()) {
+            throw new IngestException("query is required for search");
+        }
     }
 
     /**

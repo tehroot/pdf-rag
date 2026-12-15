@@ -150,6 +150,26 @@ class RrfFusionTest {
         assertThat(fusedSmall.get(0).score()).isGreaterThan(fusedLarge.get(0).score());
     }
 
+    @Test
+    void l1_page_isTheBestMatchingPageHit_elseNull() {
+        List<SearchHit> text = List.of(
+                spanningChunk("doc-1", 0, 3, 5, 0.9),
+                chunk("doc-2", 0, 1, 0.8));
+        // doc-1 has two page hits in range; rank 1 (page 5) wins over rank 2 (page 4).
+        List<PageHit> pages = List.of(page("doc-1", 5, 40.0), page("doc-1", 4, 45.0),
+                page("doc-7", 9, 30.0));
+
+        List<SearchHit> fused = fusion.fuse(text, pages, config(10));
+
+        SearchHit d1 = fused.stream().filter(h -> "doc-1".equals(h.docId())).findFirst().orElseThrow();
+        SearchHit d2 = fused.stream().filter(h -> "doc-2".equals(h.docId())).findFirst().orElseThrow();
+        SearchHit orphan = fused.stream().filter(h -> "doc-7".equals(h.docId())).findFirst().orElseThrow();
+        assertThat(d1.page()).isEqualTo(5);
+        assertThat(d2.page()).isNull();
+        assertThat(d2.effectivePage()).isEqualTo(1);
+        assertThat(orphan.page()).isEqualTo(9);
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     private static SearchHit chunk(String docId, int chunkIndex, int page, double score) {
