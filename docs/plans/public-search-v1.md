@@ -502,7 +502,7 @@ through a configuration error.
 | T13 | Document text used as prompt injection by MCP clients | results are data; state it in the MCP tool description; no tool in the broker acts on result content |
 | T14 | AWS credentials | instance roles, no long-lived keys; SSM Session Manager, no SSH port |
 | T15 | Comcast terms | the Xfinity AUP prohibits "servers from the Premises that provide network content or any other services to anyone outside of your Premises" [X]. User's position (2026-12-04): the home services are reachable only by a service that the user owns and operates in AWS, and the user's service serves the public. The design enforces that position: the home side sends results and images only to the brokers (sections 2, 4.8); the EDGE egress rule allows only the broker addresses. This is the user's reading of the AUP; Comcast has not confirmed it (D8) |
-| T16 | Redistribution of corpus content | page images and text go public. The DTIC documents came from archive.org; their distribution statements are not checked (decision D10) |
+| T16 | Redistribution of corpus content | page images and text go public. The DTIC documents came from archive.org; their distribution statements are not checked; the user confirmed 2026-12-15 that all are public documents (D10 closed) |
 
 ### 9.2 What each layer enforces
 
@@ -645,7 +645,7 @@ becomes the main driver, B is the fallback to reopen.
 | D7 | Log retention and the public notice text | section 4.7 |
 | D8 | Comcast AUP | **closed 2026-12-04 (user):** the home services serve only the user's own AWS service; that service serves the public. Design rule: home data goes only to the brokers (T15) |
 | D9 | Image storage: lazy fill only (decided 2026-12-04, no pre-fill); optional R2 expiry after N days; home upload bandwidth | expiry off at launch; turn it on if R2 passes the 10 GB free tier; measure the home upload in phase 0 |
-| D10 | Check DTIC distribution statements before images and text go public | yes, before phase 4 |
+| D10 | Check DTIC distribution statements before images and text go public | **closed 2026-12-15 (user):** the documents are fully public (all public documents); no check before images and text go public |
 | D11 | Broker and agent in this repo or a new repo | this repo, new modules (shared request types) |
 | D12 | Qdrant API key + JWT on vector-store (production change) | yes, in phase 1, with a go |
 
