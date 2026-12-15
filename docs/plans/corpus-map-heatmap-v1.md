@@ -315,6 +315,32 @@ flowchart LR
   one entry is about 22 B: about 21 MB at 935 k and about 370 MB at 17 M. A 64-bit hash
   of the UUID as the key makes it about 14 B per entry (about 13 MB and 240 MB).
 
+**File format of `lookup.bin`, version 1 (the interface between P1 and P2, set
+2026-12-15).** P1 writes it; P2 reads it. A change needs a new version number and a
+note to both workers through the coordinator session.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMLK` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | entry size in bytes, u16 = 22 |
+| 8 | 16 | map generation id, ASCII, zero-padded (for example `g1`) |
+| 24 | 8 | entry count $N$, u64 |
+| 32 | $22N$ | entries, sorted by key in unsigned byte order (binary search, no index) |
+
+One entry (22 B):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 16 | key: the page point UUID (`UuidV5.forPage`), the 16 bytes in the order of its canonical hex string |
+| 16 | 2 | x, IEEE 754 binary16, map space $[0, 1]$, x to the right |
+| 18 | 2 | y, binary16, map space $[0, 1]$, y down (the tile space of M4) |
+| 20 | 2 | topic id, u16 (region and label of a topic: `meta.json` of the same generation) |
+
+- All numbers are little-endian. Java 21 reads binary16 with `Float.float16ToFloat`.
+- No entry for a page means "not on map".
+- The file is immutable. A new generation is a new folder: `/tank/map/<generation>/`.
+
 ### 4.3 Live footprint of one query (L1–L4 decided)
 
 The hits of one search, shown as marks on the map.
