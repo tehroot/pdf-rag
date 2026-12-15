@@ -344,6 +344,23 @@ One entry (22 B):
   point has a step of about $1.5 \times 10^{-5}$ (about 1 px at zoom 8). Found by worker A.
 - No entry for a page means "not on map".
 - The file is immutable. A new generation is a new folder: `/tank/map/<generation>/`.
+- The live generation: the one-line file `/tank/map/current` (for example `g1`), written
+  by the operator with an atomic rename. `server-search` reads it every 30 s, loads the
+  new `lookup.bin` fully, then swaps it in one step.
+
+Golden test vector (both the P1 writer and the P2 reader test against it): generation
+`g0`, 2 entries, 76 bytes.
+
+| Key (UUID) | x | y | u_x | u_y | topic |
+|---|---|---|---|---|---|
+| `0123abcd-0000-5000-8000-00000000000a` | 0.25 | 0.75 | 16384 | 49151 | 7 |
+| `f0e1d2c3-b4a5-5968-8776-655443322110` | 1.0 | 0.0 | 65535 | 0 | 65535 |
+
+```text
+434d4c4b01001600673000000000000000000000000000000200000000000000
+0123abcd00005000800000000000000a0040ffbf0700f0e1d2c3b4a559688776
+655443322110ffff0000ffff
+```
 
 ### 4.3 Live footprint of one query (L1–L4 decided)
 
@@ -509,6 +526,17 @@ flowchart TD
   (public-search-v1 §3.1). The contract test runs in `mvn test` (JUnit + a JSON Schema
   validator on the mapper output), with no running server.
 - A change to the API is a change to the YAML first, in the same commit as the code.
+- P2 contract decisions (2026-12-15, worker B draft, coordinator review):
+  - 4 routes: `POST /v1/search`, `GET /v1/page/{doc_id}/{page}`,
+    `GET /v1/overlay/{request_id}/{doc_id}/{page}`, `GET /healthz` (not on the broker).
+  - `server-search` returns `SearchResponseInternal` = the public `SearchResponse` +
+    `internal.embedding`. The broker logs `internal` and removes it. The browser never
+    gets a query vector.
+  - The overlay serves only a page that is the `page` of a hit of that `request_id`.
+    Any other page gets the same 404 `not_found` as an unknown page, so the route is not
+    a probe for other pages. An expired `request_id` gets 404 `query_expired`.
+  - Index `generation` = operator config `SEARCH_INDEX_GENERATION`.
+  - `warnings` are fixed codes only. Error bodies have a fixed text per code.
 
 | Rejected | Why |
 |---|---|
