@@ -333,11 +333,15 @@ One entry (22 B):
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 16 | key: the page point UUID (`UuidV5.forPage`), the 16 bytes in the order of its canonical hex string |
-| 16 | 2 | x, IEEE 754 binary16, map space $[0, 1]$, x to the right |
-| 18 | 2 | y, binary16, map space $[0, 1]$, y down (the tile space of M4) |
+| 16 | 2 | x, u16 fixed point: $x = u / 65535$, map space $[0, 1]$, x to the right |
+| 18 | 2 | y, u16 fixed point: $y = u / 65535$, map space $[0, 1]$, y down (the tile space of M4) |
 | 20 | 2 | topic id, u16 (region and label of a topic: `meta.json` of the same generation) |
 
-- All numbers are little-endian. Java 21 reads binary16 with `Float.float16ToFloat`.
+- All numbers are little-endian. Writer: $u = \mathrm{round}(65535 \cdot x)$.
+- Amendment 2026-12-15 (before any file or reader existed, so still version 1): x and y
+  were binary16. binary16 has a step of $2^{-11}$ on $[0.5, 1]$, so at zoom 8 (map
+  65,536 px wide) a footprint mark could sit about 16 px from its own tile dot. u16 fixed
+  point has a step of about $1.5 \times 10^{-5}$ (about 1 px at zoom 8). Found by worker A.
 - No entry for a page means "not on map".
 - The file is immutable. A new generation is a new folder: `/tank/map/<generation>/`.
 
