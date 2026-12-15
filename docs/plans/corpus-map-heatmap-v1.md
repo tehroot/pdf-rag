@@ -537,13 +537,11 @@ flowchart TD
     a probe for other pages. An expired `request_id` gets 404 `query_expired`.
   - Index `generation` = operator config `SEARCH_INDEX_GENERATION`.
   - `warnings` are fixed codes only. Error bodies have a fixed text per code.
-  - Open risk for P5, decide with D10 (page route scope). `GET /v1/page` serves any
-    page of any document. A `dtic_archive` doc_id is not practical to guess: it is the
-    UUIDv5 of the staged runner path, which holds a batch time to the second and a
-    sequence number (about $10^5$ to $10^6$ candidates per file; worker B, read from the
-    code and docs, not checked on all points). The larger exposure: after a doc_id appears
-    in one hit, the route serves pages $1..N$ of that document. Controls: a broker rule
-    (only pages of recent hits), or a hit-scoped token on the page route.
+  - Page route scope (closed 2026-12-15). `GET /v1/page` serves any page of any
+    document; after a doc_id appears in one hit, pages $1..N$ of that document are
+    reachable. Accepted: the user confirmed that all documents are fully public (D10
+    closed). The broker rate limits still apply. A dtic_archive doc_id is also not
+    practical to guess (UUIDv5 of the staged runner path; worker B, from the code).
 
 | Rejected | Why |
 |---|---|
