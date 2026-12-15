@@ -453,6 +453,15 @@ query benchmarks and the quality check (the scores must be the same).
 
 ### Lever 8: the optg kernel for the binary rerank (TD)
 
+**Correction 2026-12-08.** This lever is wrong as written. The gated
+kernel (`optg`) runs only for TurboQuant storage
+(`batches_score_points`); with binary `original` it uses the stock loop
+and gives the same CPU (+1 %, TB). TD measured `optg` on bits2, not on
+binary. Thus `optg` does not make the binary rerank faster. It makes the
+bits2 rerank about 24 % cheaper in CPU (TB: 110.6 → 85.8 ms per K3
+query). The user decided bits2 + `optg` for the rerank on 2026-12-08
+(top-1 0.76 against 0.60 for binary, T4).
+
 **What it is.** The rerank scores the ≤ 200 candidates with MaxSim on
 the binary `original` vectors (popcount of XOR). TA/TB wrote a faster
 kernel (option A, gated); TD measured it as "optg": +28–32 % K3

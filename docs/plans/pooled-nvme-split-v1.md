@@ -10,6 +10,14 @@ and NVMe drives, §7).
 RAID 1 mirror of the two NVMe drives, not ZFS** (§7.1). Evidence: TP2
 ([`../runs/turboquant-vnni/tp2-storage-levers.md`](../runs/turboquant-vnni/tp2-storage-levers.md)).
 
+**Decision recorded 2026-12-08 (user): the `original` rerank uses
+TurboQuant bits2 with the gated MaxSim patch (`optg`), not binary.** The
+user accepts the lower AVX-512 clock (license 2, TC). Evidence: T4
+(top-1 against f32 0.76, binary 0.60), TB/TD (`optg` K3 +31–44 %). The
+diagram and §3.1 below still show the binary rerank. Open for this plan:
+bits2 in RAM (+47 GB) or on disk with NVMe cache (T4b), and how the
+patched build is built and kept up to date.
+
 **Legend for numbers.** **[measured]** = measured on our hosts.
 **[estimate]** = a calculation or a judgement, not a measurement.
 
@@ -241,6 +249,26 @@ query; ZFS reads 37 MB (2.3 ×), because `recordsize` 128K reads a
 64 KiB 237 ms against ZFS 346 ms per query; 16.3 MB read per query;
 ZFS `recordsize` 64K/32K gave only −10 ms.
 
+**TF2 (2026-12-07), 18 data segments, XFS + read-ahead 64 KiB**
+[measured] ([TF2](../runs/turboquant-vnni/tf2-segments.md)):
+
+| Cold, 1 client | 1 segment | 18 segments |
+|---|---|---|
+| Split (Xp), queries 1–10 of a pass | 0.27 s | **0.19 s** |
+| Split (Xp), pass mean | 0.238 s | 0.139 s |
+| Today (S, HDD), queries 1–10 | 4.3 s | 9.9 s |
+| Split, read per query (NVMe) | 16.7 MB, 263 reads | 68.8 MB, 1,292 reads |
+
+- Qdrant searches the segments in parallel, and the NVMe serves the
+  reads in parallel; the HDDs cannot. 18 segments read 4.1 × the rows
+  of 1 segment, not 18 × (probabilistic sampling per segment).
+- Warm, 1 client: split 0.112 s, today 0.126 s with 18 segments; 8
+  clients 32–40 against 26–29 q/s.
+- Quality against R: 18 segments top-1 0.60, top-10 overlap 0.728
+  (1 segment: 0.58, 0.710).
+- The test collection is small (4.1 GB f32 pooled), so the cache fills
+  during a pass; queries 1–10 are the better model for production.
+
 ## 9. Production estimate
 
 | Assumption | Visual search, cold [estimate] |
@@ -249,13 +277,12 @@ ZFS `recordsize` 64K/32K gave only −10 ms.
 | the HDD/NVMe ratio of TF (15 ×) holds | about 1.2 s |
 | the reads stay serial at 4.5 ms per MB | about 3.9 s |
 | as above, with a `recordsize` that removes the 2.3 × amplification | about 1.5–2 s |
-| XFS + read-ahead 64 KiB (TP2: −31 % per cold segment query; the cold query is then mostly CPU) | not estimated for 18 segments; TF2 measures it |
+| XFS + read-ahead 64 KiB, 18 segments (TF2 queries 1–10: 0.19 s; production segments are about 19 × larger, so the int8 walks are longer) | **about 0.25–0.4 s** (assumes free cores) |
 
-The largest unknown is the segment count. `tq50k` has its data in one
-segment; production has 18, and each prefetch rescores in each segment.
-If Qdrant reads the segments in parallel, the NVMe gains more than the
-HDD, because an NVMe serves many reads at the same time. Test TF2
-measures this (§11).
+TF2 answered the segment question: the segments are searched in
+parallel, the read volume grows only 4.1 × for 18 segments, and the
+NVMe serves the reads in parallel. The remaining unknown is the CPU of
+the int8 walk on production-size segments under load (many clients).
 
 ## 10. Open decisions
 
@@ -263,15 +290,13 @@ measures this (§11).
 |---|---|---|
 | Source of truth | (a) the pooled vectors stay in `dtic_archive_pages` too; (b) only in `dtic_archive_pages_pooled` | (a): rebuild from `tank`, fallback to today's query, single NVMe possible; the int8 copy is in RAM twice (+19 GB) unless the main collection drops its pooled int8 and HNSW, and then the fallback is slow. (b): no extra RAM, but the NVMe holds the only copy: mirror or snapshot necessary, and no fallback. |
 | ~~`recordsize`~~ | decided 2026-12-07: XFS on mdadm, not ZFS (§7.1) | TP2 |
-| Segment count of the pooled collection | 18 as the main collection, or fewer | fewer segments = fewer rescore reads per query; larger segments = longer merges |
+| Segment count of the pooled collection | 18 as the main collection, or fewer | TF2: 18 segments read 4.1 × more but are faster cold and warm (parallel search); keep 18 unless a load test shows CPU limits |
 | Names and ports | service `qdrant-pooled`, ports to choose | compose and config keys |
 
 ## 11. Steps to production
 
-1. **TF2 (optional, before purchase):** 18 segments for `tq50k` and
-   `tq50k_pooled`, with `tq50k_pooled` on XFS on the borrowed ADATA
-   (now XFS at `/pftest`).
-   Each rebuild of `tq50k` takes about 75–80 min.
+1. ~~**TF2**~~ done 2026-12-07: 18 segments, split cold 0.19 s
+   (queries 1–10), production estimate 0.25–0.4 s (§8, §9).
 2. **Restore:** `tf_restore.sh` gives the ADATA back to `tank` as L2ARC.
 3. **Hardware:** riser 2, BIOS slots 4–6 Auto, 2 NVMe drives, mdadm
    RAID 1 + XFS (§7.1). `xfsprogs` is installed on the C240 (2026-12-07).

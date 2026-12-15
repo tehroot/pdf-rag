@@ -1,0 +1,128 @@
+## TF2 2026-12-07T17:39:15-05:00
+scripts: e857539351036d25 42279fa6a41a287c 9efe196374fe4d62 
+qdrant-pf env: QDRANT__TELEMETRY_DISABLED=true QDRANT__STORAGE__MMAP_ADVICE=random 
+binary qdrant-tq 984f46488bca713d, qdrant-pf 984f46488bca713d
+disks wd=sdg1,sdh1+nv=nvme1n1p1
+## state: start 2026-12-07T17:39:16-05:00
+Mem:             282         117          36           0         131         165
+wdtest/qdrant-tq	82.5G	318G
+/dev/nvme1n1p1  954G   24G  931G   3% /pftest
+ARC size 6.6 GB
+tq50k green points 50087 segments 2 indexed 150261
+tq50k_s18 absent
+tq50k_pooled green points 50087 segments 2 indexed 100174
+tq50k_pooled_s18 absent
+## 1. copy pooled 2026-12-07T17:39:16-05:00
+2026-12-07 17:39:16 create tq50k_pooled_s18 {"vectors": {"pooled_rows": {"size": 320, "distance": "Cosine", "on_disk": true, "multivector_config": {"comparator": "max_sim"}}, "pooled_cols": {"size": 320, "distance": "Cosine", "on_disk": true, "multivector_config": {"comparator": "max_sim"}}}, "shard_number": 1, "replication_factor": 1, "on_disk_payload": true, "hnsw_config": {"m": 16, "ef_construct": 100, "full_scan_threshold": 10000, "max_indexing_threads": 0, "on_disk": false}, "quantization_config": {"scalar": {"type": "int8", "quantile": 0.99, "always_ram": true}}, "wal_config": {"wal_capacity_mb": 32, "wal_segments_ahead": 0, "wal_retain_closed": 1}, "optimizers_config": {"deleted_threshold": 0.2, "vacuum_min_vector_number": 1000, "default_segment_number": 18, "max_segment_size": 100000000, "indexing_threshold": 0, "flush_interval_sec": 5, "max_optimization_threads": 5}}
+2026-12-07 17:40:37 copied 6400/50087, 80 points/s
+2026-12-07 17:41:56 copied 12800/50087, 80 points/s
+2026-12-07 17:43:16 copied 19200/50087, 80 points/s
+2026-12-07 17:44:36 copied 25600/50087, 80 points/s
+2026-12-07 17:45:55 copied 32000/50087, 80 points/s
+2026-12-07 17:47:16 copied 38400/50087, 80 points/s
+2026-12-07 17:48:36 copied 44800/50087, 80 points/s
+2026-12-07 17:49:43 pooled copy done: 50087 points in 626 s
+2026-12-07 17:49:43 exact count 50087 = tq50k_pooled
+2026-12-07 17:49:43 layout tq50k_pooled_s18: 18 segments, points per segment [2759, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784], types ['plain']
+2026-12-07 17:49:43 indexing_threshold -> 20000, default_segment_number -> 36; wait for green and 100174 indexed vectors (the source value)
+2026-12-07 17:51:13 green after 90 s: points 50087, segments 19, indexed vectors 100174
+2026-12-07 17:51:13 layout tq50k_pooled_s18: 19 segments, points per segment [0, 2759, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784, 2784], types ['indexed', 'plain']
+same as the source: {"hnsw_config": true, "quantization_config": true, "wal_config": true, "vectors": true}
+optimizer source: {"default_segment_number": 1, "deleted_threshold": 0.2, "flush_interval_sec": 5, "indexing_threshold": 20000, "max_optimization_threads": 5, "max_segment_size": 100000000, "memmap_threshold": null, "prevent_unoptimized": null, "vacuum_min_vector_number": 1000}
+optimizer copy:   {"default_segment_number": 36, "deleted_threshold": 0.2, "flush_interval_sec": 5, "indexing_threshold": 20000, "max_optimization_threads": 5, "max_segment_size": 100000000, "memmap_threshold": null, "prevent_unoptimized": null, "vacuum_min_vector_number": 1000}
+## 2. copy full 2026-12-07T17:51:13-05:00
+2026-12-07 17:51:13 create tq50k_s18 {"vectors": {"original": {"size": 320, "distance": "Cosine", "hnsw_config": {"m": 0}, "quantization_config": {"binary": {"always_ram": true}}, "on_disk": true, "multivector_config": {"comparator": "max_sim"}}, "pooled_cols": {"size": 320, "distance": "Cosine", "on_disk": true, "multivector_config": {"comparator": "max_sim"}}, "pooled_rows": {"size": 320, "distance": "Cosine", "on_disk": true, "multivector_config": {"comparator": "max_sim"}}}, "shard_number": 1, "replication_factor": 1, "on_disk_payload": true, "hnsw_config": {"m": 16, "ef_construct": 100, "full_scan_threshold": 10000, "max_indexing_threads": 0, "on_disk": false}, "quantization_config": {"scalar": {"type": "int8", "quantile": 0.99, "always_ram": true}}, "wal_config": {"wal_capacity_mb": 32, "wal_segments_ahead": 0, "wal_retain_closed": 1}, "optimizers_config": {"deleted_threshold": 0.2, "vacuum_min_vector_number": 1000, "default_segment_number": 18, "max_segment_size": 100000000, "indexing_threshold": 0, "flush_interval_sec": 5, "max_optimization_threads": 5}}
+2026-12-07 17:51:18 payload index page_number integer
+2026-12-07 17:51:24 payload index filename keyword
+2026-12-07 17:51:28 payload index doc_id keyword
+2026-12-07 17:51:28 full copy: 660 documents, 0 done before, 660 to copy (50087 points), 4 workers
+2026-12-07 17:55:31 25/660 docs, 1071/50087 points, 4.4 points/s, ETA 185 min
+2026-12-07 18:00:40 50/660 docs, 2873/50087 points, 5.2 points/s, ETA 151 min
+2026-12-07 18:05:04 75/660 docs, 4276/50087 points, 5.2 points/s, ETA 146 min
+2026-12-07 18:08:17 100/660 docs, 5629/50087 points, 5.6 points/s, ETA 133 min
+2026-12-07 18:13:31 125/660 docs, 7126/50087 points, 5.4 points/s, ETA 133 min
+2026-12-07 18:20:50 150/660 docs, 9329/50087 points, 5.3 points/s, ETA 128 min
+2026-12-07 18:26:55 175/660 docs, 10992/50087 points, 5.2 points/s, ETA 126 min
+2026-12-07 18:35:17 200/660 docs, 13187/50087 points, 5.0 points/s, ETA 123 min
+2026-12-07 18:39:36 225/660 docs, 16163/50087 points, 5.6 points/s, ETA 101 min
+2026-12-07 18:44:27 250/660 docs, 17733/50087 points, 5.6 points/s, ETA 97 min
+2026-12-07 18:51:44 275/660 docs, 19757/50087 points, 5.5 points/s, ETA 93 min
+2026-12-07 18:56:49 300/660 docs, 22326/50087 points, 5.7 points/s, ETA 81 min
+2026-12-07 19:02:25 325/660 docs, 23958/50087 points, 5.6 points/s, ETA 77 min
+2026-12-07 19:07:22 350/660 docs, 25919/50087 points, 5.7 points/s, ETA 71 min
+2026-12-07 19:12:34 375/660 docs, 27450/50087 points, 5.6 points/s, ETA 67 min
+2026-12-07 19:17:18 400/660 docs, 28956/50087 points, 5.6 points/s, ETA 63 min
+2026-12-07 19:23:56 425/660 docs, 31433/50087 points, 5.7 points/s, ETA 55 min
+2026-12-07 19:28:36 450/660 docs, 32857/50087 points, 5.6 points/s, ETA 51 min
+2026-12-07 19:33:29 475/660 docs, 34730/50087 points, 5.7 points/s, ETA 45 min
+2026-12-07 19:39:07 500/660 docs, 36586/50087 points, 5.7 points/s, ETA 40 min
+2026-12-07 19:43:36 525/660 docs, 38081/50087 points, 5.7 points/s, ETA 35 min
+2026-12-07 19:49:11 550/660 docs, 40008/50087 points, 5.7 points/s, ETA 30 min
+2026-12-07 19:56:04 575/660 docs, 41976/50087 points, 5.6 points/s, ETA 24 min
+2026-12-07 20:04:03 600/660 docs, 43541/50087 points, 5.5 points/s, ETA 20 min
+2026-12-07 20:09:54 625/660 docs, 45477/50087 points, 5.5 points/s, ETA 14 min
+2026-12-07 20:16:38 650/660 docs, 48829/50087 points, 5.6 points/s, ETA 4 min
+2026-12-07 20:21:34 660/660 docs, 50087/50087 points, 5.6 points/s, ETA 0 min
+2026-12-07 20:21:34 full copy done: 50087 points in 9006 s, 0 mismatches
+2026-12-07 20:21:34 exact count 50087 = tq50k
+2026-12-07 20:21:34 layout tq50k_s18: 18 segments, points per segment [2778, 2779, 2780, 2780, 2780, 2780, 2782, 2782, 2783, 2783, 2784, 2784, 2784, 2785, 2785, 2785, 2786, 2787], types ['plain']
+2026-12-07 20:21:34 indexing_threshold -> 20000, default_segment_number -> 36; wait for green and 150261 indexed vectors (the source value)
+2026-12-07 21:18:22 green after 3408 s: points 50087, segments 19, indexed vectors 150261
+2026-12-07 21:18:22 layout tq50k_s18: 19 segments, points per segment [0, 2778, 2779, 2780, 2780, 2780, 2780, 2782, 2782, 2783, 2783, 2784, 2784, 2784, 2785, 2785, 2785, 2786, 2787], types ['indexed', 'plain']
+same as the source: {"hnsw_config": true, "quantization_config": true, "wal_config": true, "vectors": true}
+optimizer source: {"default_segment_number": 1, "deleted_threshold": 0.2, "flush_interval_sec": 5, "indexing_threshold": 20000, "max_optimization_threads": 5, "max_segment_size": 100000000, "memmap_threshold": null, "prevent_unoptimized": null, "vacuum_min_vector_number": 1000}
+optimizer copy:   {"default_segment_number": 36, "deleted_threshold": 0.2, "flush_interval_sec": 5, "indexing_threshold": 20000, "max_optimization_threads": 5, "max_segment_size": 100000000, "memmap_threshold": null, "prevent_unoptimized": null, "vacuum_min_vector_number": 1000}
+## state: built 2026-12-07T21:18:22-05:00
+Mem:             282         136          22           0         126         145
+wdtest/qdrant-tq	169G	231G
+/dev/nvme1n1p1  954G   29G  926G   3% /pftest
+ARC size 21.4 GB
+tq50k green points 50087 segments 2 indexed 150261
+tq50k_s18 green points 50087 segments 19 indexed 150261
+tq50k_pooled green points 50087 segments 2 indexed 100174
+tq50k_pooled_s18 green points 50087 segments 19 indexed 100174
+## 3. quality 2026-12-07T21:18:22-05:00
+2026-12-07 21:22:54 quality {"label": "TF2-quality", "S1_top1_vs_S1": 1, "S1_overlap10_vs_S1": 1.0, "S1_top1_vs_R": 0.58, "S1_overlap10_vs_R": 0.712, "Xp1_top1_vs_S1": 0.94, "Xp1_overlap10_vs_S1": 0.946, "Xp1_top1_vs_R": 0.58, "Xp1_overlap10_vs_R": 0.71, "S18_top1_vs_S1": 0.92, "S18_overlap10_vs_S1": 0.94, "S18_top1_vs_R": 0.6, "S18_overlap10_vs_R": 0.726, "Xp18_top1_vs_S1": 0.92, "Xp18_overlap10_vs_S1": 0.95, "Xp18_top1_vs_R": 0.6, "Xp18_overlap10_vs_R": 0.728, "cand_overlap_Xp18_vs_Xp1": 0.9238}
+## 3. warm 2026-12-07T21:22:54-05:00
+2026-12-07 21:23:01 TF2-warm {"path": "S18", "clients": 1, "n": 50, "qps": 7.96, "total_mean_s": 0.1256, "total_p50_s": 0.1234, "total_p90_s": 0.1421, "srv_mean_s": 0.0974, "srv_p50_s": 0.0956, "srv_p90_s": 0.1083, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+2026-12-07 21:23:07 TF2-warm {"path": "S18", "clients": 1, "n": 50, "qps": 7.8, "total_mean_s": 0.1281, "total_p50_s": 0.1281, "total_p90_s": 0.1415, "srv_mean_s": 0.1, "srv_p50_s": 0.0983, "srv_p90_s": 0.1113, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+2026-12-07 21:23:13 TF2-warm {"path": "S18", "clients": 1, "n": 50, "qps": 7.75, "total_mean_s": 0.129, "total_p50_s": 0.1267, "total_p90_s": 0.1464, "srv_mean_s": 0.0996, "srv_p50_s": 0.0984, "srv_p90_s": 0.1119, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+2026-12-07 21:23:15 TF2-warm {"path": "S18", "clients": 8, "n": 50, "qps": 26.01, "total_mean_s": 0.2834, "total_p50_s": 0.2645, "total_p90_s": 0.4233, "srv_mean_s": 0.2165, "srv_p50_s": 0.2003, "srv_p90_s": 0.3136, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+2026-12-07 21:23:17 TF2-warm {"path": "S18", "clients": 8, "n": 50, "qps": 28.61, "total_mean_s": 0.2555, "total_p50_s": 0.2398, "total_p90_s": 0.337, "srv_mean_s": 0.2, "srv_p50_s": 0.1967, "srv_p90_s": 0.2566, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+2026-12-07 21:23:19 TF2-warm {"path": "S18", "clients": 8, "n": 50, "qps": 29.13, "total_mean_s": 0.2534, "total_p50_s": 0.2604, "total_p90_s": 0.3118, "srv_mean_s": 0.1962, "srv_p50_s": 0.2001, "srv_p90_s": 0.2363, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+2026-12-07 21:23:24 TF2-warm {"path": "Xp18", "clients": 1, "n": 50, "qps": 8.94, "total_mean_s": 0.1118, "total_p50_s": 0.1121, "total_p90_s": 0.1258, "prefetch_mean_s": 0.0888, "prefetch_p50_s": 0.0889, "prefetch_p90_s": 0.0975, "rerank_mean_s": 0.023, "rerank_p50_s": 0.0224, "rerank_p90_s": 0.0314, "srv_pf_mean_s": 0.069, "srv_pf_p50_s": 0.0685, "srv_pf_p90_s": 0.0749, "srv_rr_mean_s": 0.0145, "srv_rr_p50_s": 0.014, "srv_rr_p90_s": 0.0204, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0, "cand_mean": 144.1}
+2026-12-07 21:23:30 TF2-warm {"path": "Xp18", "clients": 1, "n": 50, "qps": 8.81, "total_mean_s": 0.1134, "total_p50_s": 0.1125, "total_p90_s": 0.124, "prefetch_mean_s": 0.09, "prefetch_p50_s": 0.0905, "prefetch_p90_s": 0.0992, "rerank_mean_s": 0.0234, "rerank_p50_s": 0.0235, "rerank_p90_s": 0.0277, "srv_pf_mean_s": 0.0694, "srv_pf_p50_s": 0.0701, "srv_pf_p90_s": 0.0759, "srv_rr_mean_s": 0.0143, "srv_rr_p50_s": 0.0139, "srv_rr_p90_s": 0.0174, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0, "cand_mean": 144.1}
+2026-12-07 21:23:36 TF2-warm {"path": "Xp18", "clients": 1, "n": 50, "qps": 9.0, "total_mean_s": 0.1111, "total_p50_s": 0.1109, "total_p90_s": 0.1244, "prefetch_mean_s": 0.0887, "prefetch_p50_s": 0.0885, "prefetch_p90_s": 0.0966, "rerank_mean_s": 0.0224, "rerank_p50_s": 0.0223, "rerank_p90_s": 0.0297, "srv_pf_mean_s": 0.0693, "srv_pf_p50_s": 0.0694, "srv_pf_p90_s": 0.0753, "srv_rr_mean_s": 0.0138, "srv_rr_p50_s": 0.0136, "srv_rr_p90_s": 0.0176, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0, "cand_mean": 144.1}
+2026-12-07 21:23:37 TF2-warm {"path": "Xp18", "clients": 8, "n": 50, "qps": 31.84, "total_mean_s": 0.2305, "total_p50_s": 0.2268, "total_p90_s": 0.3242, "prefetch_mean_s": 0.1799, "prefetch_p50_s": 0.1743, "prefetch_p90_s": 0.2368, "rerank_mean_s": 0.0506, "rerank_p50_s": 0.0421, "rerank_p90_s": 0.1035, "srv_pf_mean_s": 0.1198, "srv_pf_p50_s": 0.119, "srv_pf_p90_s": 0.1562, "srv_rr_mean_s": 0.0162, "srv_rr_p50_s": 0.0154, "srv_rr_p90_s": 0.0242, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0, "cand_mean": 144.1}
+2026-12-07 21:23:39 TF2-warm {"path": "Xp18", "clients": 8, "n": 50, "qps": 35.78, "total_mean_s": 0.2037, "total_p50_s": 0.19, "total_p90_s": 0.2895, "prefetch_mean_s": 0.1603, "prefetch_p50_s": 0.1509, "prefetch_p90_s": 0.2201, "rerank_mean_s": 0.0434, "rerank_p50_s": 0.0355, "rerank_p90_s": 0.0762, "srv_pf_mean_s": 0.1116, "srv_pf_p50_s": 0.1028, "srv_pf_p90_s": 0.153, "srv_rr_mean_s": 0.0157, "srv_rr_p50_s": 0.0156, "srv_rr_p90_s": 0.022, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0, "cand_mean": 144.1}
+2026-12-07 21:23:40 TF2-warm {"path": "Xp18", "clients": 8, "n": 50, "qps": 40.08, "total_mean_s": 0.1805, "total_p50_s": 0.1722, "total_p90_s": 0.2459, "prefetch_mean_s": 0.1447, "prefetch_p50_s": 0.1368, "prefetch_p90_s": 0.1954, "rerank_mean_s": 0.0358, "rerank_p50_s": 0.0337, "rerank_p90_s": 0.0508, "srv_pf_mean_s": 0.1067, "srv_pf_p50_s": 0.1013, "srv_pf_p90_s": 0.1415, "srv_rr_mean_s": 0.0147, "srv_rr_p50_s": 0.0143, "srv_rr_p90_s": 0.0193, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0, "cand_mean": 144.1}
+2026-12-07 21:23:53 TF2-warm {"path": "S1", "clients": 1, "n": 50, "qps": 3.75, "total_mean_s": 0.2668, "total_p50_s": 0.2637, "total_p90_s": 0.2982, "srv_mean_s": 0.237, "srv_p50_s": 0.2348, "srv_p90_s": 0.2649, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+2026-12-07 21:24:02 TF2-warm {"path": "Xp1", "clients": 1, "n": 50, "qps": 5.54, "total_mean_s": 0.1804, "total_p50_s": 0.1783, "total_p90_s": 0.2023, "prefetch_mean_s": 0.1106, "prefetch_p50_s": 0.1088, "prefetch_p90_s": 0.126, "rerank_mean_s": 0.0698, "rerank_p50_s": 0.0689, "rerank_p90_s": 0.0767, "srv_pf_mean_s": 0.0903, "srv_pf_p50_s": 0.0891, "srv_pf_p90_s": 0.1049, "srv_rr_mean_s": 0.0579, "srv_rr_p50_s": 0.0571, "srv_rr_p90_s": 0.0638, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0, "cand_mean": 144.0}
+## 4. cold round 1 2026-12-07T21:24:02-05:00
+restarted cold 2026-12-07T21:25:08-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:25:15 TF2-cold1 Xp18 cold {"path": "Xp18", "clients": 1, "n": 50, "qps": 7.12, "total_mean_s": 0.1404, "total_p50_s": 0.1326, "total_p90_s": 0.1795, "prefetch_mean_s": 0.115, "prefetch_p50_s": 0.107, "prefetch_p90_s": 0.1552, "rerank_mean_s": 0.0254, "rerank_p50_s": 0.025, "rerank_p90_s": 0.0294, "srv_pf_mean_s": 0.0927, "srv_pf_p50_s": 0.0846, "srv_pf_p90_s": 0.1335, "srv_rr_mean_s": 0.013, "srv_rr_p50_s": 0.0128, "srv_rr_p90_s": 0.0162, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 1291.7, "mb_nv_per_q": 68.84, "cand_mean": 144.1}
+restarted cold 2026-12-07T21:26:19-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:28:23 TF2-cold1 S18 cold {"path": "S18", "clients": 1, "n": 50, "qps": 0.4, "total_mean_s": 2.4786, "total_p50_s": 0.5867, "total_p90_s": 9.3928, "srv_mean_s": 2.4466, "srv_p50_s": 0.5549, "srv_p90_s": 9.3556, "reads_wd_per_q": 623.5, "mb_wd_per_q": 81.41, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+restarted cold 2026-12-07T21:29:26-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:29:39 TF2-cold1 Xp1 cold {"path": "Xp1", "clients": 1, "n": 50, "qps": 4.2, "total_mean_s": 0.2378, "total_p50_s": 0.2291, "total_p90_s": 0.2737, "prefetch_mean_s": 0.1668, "prefetch_p50_s": 0.1631, "prefetch_p90_s": 0.198, "rerank_mean_s": 0.071, "rerank_p50_s": 0.0693, "rerank_p90_s": 0.0774, "srv_pf_mean_s": 0.144, "srv_pf_p50_s": 0.143, "srv_pf_p90_s": 0.1745, "srv_rr_mean_s": 0.0573, "srv_rr_p50_s": 0.0565, "srv_rr_p90_s": 0.0631, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 262.5, "mb_nv_per_q": 16.68, "cand_mean": 144.0}
+restarted cold 2026-12-07T21:30:40-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:33:05 TF2-cold1 S1 cold {"path": "S1", "clients": 1, "n": 50, "qps": 0.35, "total_mean_s": 2.8798, "total_p50_s": 2.7254, "total_p90_s": 4.4942, "srv_mean_s": 2.8478, "srv_p50_s": 2.6938, "srv_p90_s": 4.4598, "reads_wd_per_q": 288.9, "mb_wd_per_q": 37.52, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+## 4. cold round 2 2026-12-07T21:33:05-05:00
+restarted cold 2026-12-07T21:34:05-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:36:29 TF2-cold2 S1 cold {"path": "S1", "clients": 1, "n": 50, "qps": 0.35, "total_mean_s": 2.8785, "total_p50_s": 2.7311, "total_p90_s": 4.4913, "srv_mean_s": 2.8469, "srv_p50_s": 2.6998, "srv_p90_s": 4.4548, "reads_wd_per_q": 288.9, "mb_wd_per_q": 37.53, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+restarted cold 2026-12-07T21:37:32-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:37:44 TF2-cold2 Xp1 cold {"path": "Xp1", "clients": 1, "n": 50, "qps": 4.21, "total_mean_s": 0.2375, "total_p50_s": 0.2296, "total_p90_s": 0.2712, "prefetch_mean_s": 0.1665, "prefetch_p50_s": 0.1634, "prefetch_p90_s": 0.1959, "rerank_mean_s": 0.071, "rerank_p50_s": 0.0703, "rerank_p90_s": 0.0786, "srv_pf_mean_s": 0.1436, "srv_pf_p50_s": 0.1422, "srv_pf_p90_s": 0.1721, "srv_rr_mean_s": 0.0574, "srv_rr_p50_s": 0.0572, "srv_rr_p90_s": 0.0644, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 262.5, "mb_nv_per_q": 16.68, "cand_mean": 144.0}
+restarted cold 2026-12-07T21:38:47-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:40:51 TF2-cold2 S18 cold {"path": "S18", "clients": 1, "n": 50, "qps": 0.41, "total_mean_s": 2.4673, "total_p50_s": 0.5632, "total_p90_s": 9.2989, "srv_mean_s": 2.4352, "srv_p50_s": 0.533, "srv_p90_s": 9.2633, "reads_wd_per_q": 623.5, "mb_wd_per_q": 81.39, "reads_nv_per_q": 0.0, "mb_nv_per_q": 0.0}
+restarted cold 2026-12-07T21:41:54-05:00: read_ahead_kb nvme1n1=64, ARC size 10.6 GB
+2026-12-07 21:42:01 TF2-cold2 Xp18 cold {"path": "Xp18", "clients": 1, "n": 50, "qps": 7.26, "total_mean_s": 0.1376, "total_p50_s": 0.128, "total_p90_s": 0.1813, "prefetch_mean_s": 0.1115, "prefetch_p50_s": 0.1026, "prefetch_p90_s": 0.1562, "rerank_mean_s": 0.0262, "rerank_p50_s": 0.0255, "rerank_p90_s": 0.0301, "srv_pf_mean_s": 0.0878, "srv_pf_p50_s": 0.0796, "srv_pf_p90_s": 0.1327, "srv_rr_mean_s": 0.0129, "srv_rr_p50_s": 0.0124, "srv_rr_p90_s": 0.0156, "reads_wd_per_q": 0.0, "mb_wd_per_q": 0.0, "reads_nv_per_q": 1291.7, "mb_nv_per_q": 68.84, "cand_mean": 144.1}
+## state: end 2026-12-07T21:42:01-05:00
+Mem:             282         126          32           0         126         155
+wdtest/qdrant-tq	165G	235G
+/dev/nvme1n1p1  954G   29G  926G   3% /pftest
+ARC size 10.6 GB
+tq50k green points 50087 segments 2 indexed 150261
+tq50k_s18 green points 50087 segments 19 indexed 150261
+tq50k_pooled green points 50087 segments 2 indexed 100174
+tq50k_pooled_s18 green points 50087 segments 19 indexed 100174
+## end rc=0 2026-12-07T21:42:02-05:00
