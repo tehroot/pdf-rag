@@ -115,8 +115,38 @@ with the limited FP32 rate of the CMP 170HX (the open question in §4).
 5. kNN-15 preservation of 0.12–0.13 is the expected order for a 2-D layout of 320-dim
    data. It is the baseline for P1 parameter tuning (`n_neighbors`, `min_dist`).
 
+## O1 visual check (page patch overlay)
+
+Script: `scripts/o1_overlay_check.py` (read only; run with sudo because the page PNGs
+belong to root). Per query: sidecar `/embed_query` on the C240 (CPU), Qdrant query
+(prefetch `pooled_rows` 50, rerank `original`), retrieve the top hit's `original`, layout
+of §4.4, score per square, render over the page PNG. Images: `o1/`, logs:
+`logs/o1_results*-2026-12-15.jsonl`.
+
+| Query | Hit | Grid | Zero rows | Layout check | MaxSim recomputed = Qdrant score |
+|---|---|---|---|---|---|
+| REPORT DOCUMENTATION PAGE | ADA239356 p. 1 | 40 × 31 | 0 | 1,251 = 1,251 ✓ | 9.2971 = 9.2971 ✓ |
+| Approved for public release; distribution unlimited | ADA602540 p. 3 | 40 × 31 | 0 | 1,251 = 1,251 ✓ | 13.2768 = 13.2768 ✓ |
+| block diagram of the system | AD0406078 p. 10 | 40 × 31 | 8 | 1,259 = 1,259 ✓ | 11.7283 = 11.7283 ✓ |
+
+The layout of §4.4 is correct, also on a page with padding rows. Three overlay versions:
+
+| Version | Files | Result |
+|---|---|---|
+| all query rows, max per square (the O1 default as decided) | `o1/o1_*_all.jpg` | The matching text lights up, but many **blank squares** light up too; 4 of the top 5 squares of query 1 are in the blank right margin. |
+| word tokens only | `o1/o1_*_words.jpg` | Better on page 1 (the heading takes the top squares). Page 3 is still noisy. |
+| word tokens + ink mask (squares with mean ink < 0.02 get no color) | `o1/o1_*_ink.jpg` | Clean: the heading, the release line and the figure caption are the strongest; on page 3 the boxes of the block diagram light up as well (correct for the query). |
+
+Why: the processor appends **10 `<|endoftext|>` augmentation tokens** to every query
+(14 rows = 4 word tokens + 10). The model also puts page-level context into blank squares,
+so blank squares match query words. Neither effect changes the search score (MaxSim stays
+the same); they only make the per-square picture noisy.
+
+Change to O1, accepted by the user 2026-12-15 (plan §4.4): overlay from the word tokens
+only, and an ink mask from the page image. Both are computed in `server-search`, so the
+contract and the browser do not change.
+
 ## Open
 
-- The O1 visual check (3 pages) needs a query embedding; not run yet.
 - The CPU run on 1 M vectors (a) is not repeated. Repeat it only with the memory limit,
   and only when no other work runs on the C240.
