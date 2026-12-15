@@ -1,0 +1,6513 @@
+{
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/q/openapi",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/q/swagger-ui",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/q/health",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/q/dev",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "POST",
+   "path": "/mcp",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/mcp/sse",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "POST",
+   "path": "/ingest/directory",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "POST",
+   "path": "/ingest/upload",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/ingest/jobs",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/kb",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "DELETE",
+   "path": "/kb/dtic_archive",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "DELETE",
+   "path": "/ingest/document?doc_id=x",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/nope",
+   "status": 404,
+   "body_bytes": 0
+  },
+  {
+   "method": "GET",
+   "path": "/v1/search",
+   "status": 405,
+   "body_bytes": 0
+  }
+ ],
+ "searches": [
+  {
+   "i": 1,
+   "query": "contrast limited adaptive histogram equalization of infrared imagery",
+   "status": 200,
+   "s": 14.14,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 14078,
+    "embed_visual_ms": 730,
+    "embed_text_ms": 51,
+    "text_ms": 464,
+    "visual_ms": 12778
+   },
+   "map_generation": null,
+   "visual_rows": 19,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "9ea1f1f9-1bd1-5f8c-a8ca-dac8a7be1367",
+     "accession": "ADA264280",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "2246f383-7d9b-510c-88d3-d5094cb31940",
+     "accession": "ADA014928",
+     "page": 56,
+     "page_start": 56,
+     "page_end": 56,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "2246f383-7d9b-510c-88d3-d5094cb31940",
+      "page": 56
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "3e12bb4b-4d34-5e04-ae74-27e101aa7c97",
+     "accession": "ADA591386",
+     "page": 2,
+     "page_start": 2,
+     "page_end": 2,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "2246f383-7d9b-510c-88d3-d5094cb31940",
+     "accession": "ADA014928",
+     "page": 54,
+     "page_start": 54,
+     "page_end": 54,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "2246f383-7d9b-510c-88d3-d5094cb31940",
+      "page": 54
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "3e12bb4b-4d34-5e04-ae74-27e101aa7c97",
+     "accession": "ADA591386",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 1,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 2,
+   "query": "microscanning to improve infrared focal plane array resolution",
+   "status": 200,
+   "s": 12.04,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 12026,
+    "embed_visual_ms": 607,
+    "embed_text_ms": 37,
+    "text_ms": 469,
+    "visual_ms": 10905
+   },
+   "map_generation": null,
+   "visual_rows": 20,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "0ca67f4b-f114-5419-98b9-c0b4063c5d91",
+     "accession": "ADA390374",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 1,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "0ca67f4b-f114-5419-98b9-c0b4063c5d91",
+      "page": 1
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "c1d3defd-c742-5c82-bbdc-3f7cd4c34687",
+     "accession": "ADA390373",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 1,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "2b305454-cd85-5a75-a555-e7d76c91cc3d",
+     "accession": "ADA637830",
+     "page": 7,
+     "page_start": 7,
+     "page_end": 7,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "2b305454-cd85-5a75-a555-e7d76c91cc3d",
+      "page": 7
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "4a506263-398a-5bf0-a16e-c9f6787fec3a",
+     "accession": "ADA478593",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 1,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "2b305454-cd85-5a75-a555-e7d76c91cc3d",
+     "accession": "ADA637830",
+     "page": 11,
+     "page_start": 11,
+     "page_end": 11,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "2b305454-cd85-5a75-a555-e7d76c91cc3d",
+      "page": 11
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 3,
+   "query": "FPGA implementation of real-time image processing pipeline",
+   "status": 200,
+   "s": 13.19,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 13174,
+    "embed_visual_ms": 598,
+    "embed_text_ms": 37,
+    "text_ms": 447,
+    "visual_ms": 12084
+   },
+   "map_generation": null,
+   "visual_rows": 19,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "e1cdf530-33ed-5f37-95cd-b73db5ca04f9",
+     "accession": "ADA493427",
+     "page": 57,
+     "page_start": 57,
+     "page_end": 57,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e1cdf530-33ed-5f37-95cd-b73db5ca04f9",
+      "page": 57
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "3e5c0516-1a7d-54e3-b948-cce3a6a4b6ec",
+     "accession": "ADA419779",
+     "page": 274,
+     "page_start": 274,
+     "page_end": 275,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "2bbb9a3c-2911-55cd-a822-78ea4ff1b6d6",
+     "accession": "ADA614890",
+     "page": 18,
+     "page_start": 18,
+     "page_end": 18,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "2bbb9a3c-2911-55cd-a822-78ea4ff1b6d6",
+      "page": 18
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "c32b32f9-42b0-58da-8caa-d6931a0532ab",
+     "accession": "ADA457245",
+     "page": 21,
+     "page_start": 21,
+     "page_end": 22,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "2bbb9a3c-2911-55cd-a822-78ea4ff1b6d6",
+     "accession": "ADA614890",
+     "page": 58,
+     "page_start": 58,
+     "page_end": 58,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "2bbb9a3c-2911-55cd-a822-78ea4ff1b6d6",
+      "page": 58
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 4,
+   "query": "block diagram of a synthetic aperture radar signal processor",
+   "status": 200,
+   "s": 11.69,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 11680,
+    "embed_visual_ms": 562,
+    "embed_text_ms": 40,
+    "text_ms": 428,
+    "visual_ms": 10642
+   },
+   "map_generation": null,
+   "visual_rows": 19,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "faac118b-0e07-5d6e-933c-71c6b3f3076d",
+     "accession": "ADA098176",
+     "page": 25,
+     "page_start": 25,
+     "page_end": 26,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "faac118b-0e07-5d6e-933c-71c6b3f3076d",
+      "page": 25
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "fe5b8a9c-8b9d-52e5-ac00-6d836fb14e27",
+     "accession": "ADA051247",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 10,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "342b46d6-0e9d-58b1-aa9c-c0688eed273e",
+     "accession": "ADA521939",
+     "page": 8,
+     "page_start": 8,
+     "page_end": 8,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "342b46d6-0e9d-58b1-aa9c-c0688eed273e",
+      "page": 8
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "de4fbc28-af8c-5ec7-8cfe-68d151f2f4ff",
+     "accession": "ADA213870",
+     "page": 22,
+     "page_start": 22,
+     "page_end": 22,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "5c28a069-6939-5dd5-a4b9-a82601681910",
+     "accession": "ADA217996",
+     "page": 14,
+     "page_start": 14,
+     "page_end": 14,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 5,
+   "query": "Kalman filter for inertial navigation error estimation",
+   "status": 200,
+   "s": 13.96,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 13949,
+    "embed_visual_ms": 587,
+    "embed_text_ms": 38,
+    "text_ms": 426,
+    "visual_ms": 12893
+   },
+   "map_generation": null,
+   "visual_rows": 19,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "3434c5e3-fae3-5fc4-b391-f97d4de8d535",
+     "accession": "AD0851052",
+     "page": 61,
+     "page_start": 61,
+     "page_end": 62,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "de9f4af9-f439-5bc3-b43d-9f376b1c579b",
+     "accession": "ADA117090",
+     "page": 376,
+     "page_start": 376,
+     "page_end": 376,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "3434c5e3-fae3-5fc4-b391-f97d4de8d535",
+     "accession": "AD0851052",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 10,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "94962352-0016-59c8-acf6-db281b15520b",
+     "accession": "ADA462963",
+     "page": 5,
+     "page_start": 5,
+     "page_end": 5,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "94962352-0016-59c8-acf6-db281b15520b",
+      "page": 5
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "56dd4540-edc6-5fcf-be18-61e280a5f2cc",
+     "accession": "AD0674526",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 2,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 6,
+   "query": "ring laser gyroscope bias drift measurement",
+   "status": 200,
+   "s": 13.07,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 13060,
+    "embed_visual_ms": 569,
+    "embed_text_ms": 36,
+    "text_ms": 387,
+    "visual_ms": 12062
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "87c89edb-a966-551f-806e-13e4e9825f4f",
+     "accession": "AD1011588",
+     "page": 29,
+     "page_start": 29,
+     "page_end": 29,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "de9f4af9-f439-5bc3-b43d-9f376b1c579b",
+     "accession": "ADA117090",
+     "page": 236,
+     "page_start": 236,
+     "page_end": 236,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "eb8fe7c9-0da0-5865-bf71-70a23432f096",
+     "accession": "ADA248884",
+     "page": 33,
+     "page_start": 33,
+     "page_end": 33,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "eb8fe7c9-0da0-5865-bf71-70a23432f096",
+      "page": 33
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "93a3732c-caa7-50ac-a830-34f3eae8d001",
+     "accession": "ADA220987",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "e553b628-6648-5091-adc3-3e20f1e13509",
+     "accession": "ADA363917",
+     "page": 106,
+     "page_start": 106,
+     "page_end": 106,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "e553b628-6648-5091-adc3-3e20f1e13509",
+      "page": 106
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 7,
+   "query": "thermal image nonuniformity correction two point calibration",
+   "status": 200,
+   "s": 10.03,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 10017,
+    "embed_visual_ms": 571,
+    "embed_text_ms": 34,
+    "text_ms": 373,
+    "visual_ms": 9032
+   },
+   "map_generation": null,
+   "visual_rows": 19,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "53c90e8e-c894-5d66-902a-cb42b9babed1",
+     "accession": "ADA256339",
+     "page": 56,
+     "page_start": 56,
+     "page_end": 56,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "53c90e8e-c894-5d66-902a-cb42b9babed1",
+      "page": 56
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "53c90e8e-c894-5d66-902a-cb42b9babed1",
+     "accession": "ADA256339",
+     "page": 48,
+     "page_start": 48,
+     "page_end": 48,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "fdc55726-f217-5c11-b090-4d27208a02c3",
+     "accession": "ADA422901",
+     "page": 50,
+     "page_start": 50,
+     "page_end": 50,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "fdc55726-f217-5c11-b090-4d27208a02c3",
+      "page": 50
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "13257ea3-fe81-5976-8a38-51d819b2493d",
+     "accession": "ADA459530",
+     "page": 65,
+     "page_start": 65,
+     "page_end": 65,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "e95459eb-c9dd-5968-92fb-e58483b0d55a",
+     "accession": "ADA373752",
+     "page": 196,
+     "page_start": 196,
+     "page_end": 196,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "e95459eb-c9dd-5968-92fb-e58483b0d55a",
+      "page": 196
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 8,
+   "query": "phased array antenna beam steering diagram",
+   "status": 200,
+   "s": 12.25,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 12245,
+    "embed_visual_ms": 568,
+    "embed_text_ms": 31,
+    "text_ms": 442,
+    "visual_ms": 11198
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "38298942-e7eb-52bf-85b6-84979fd65ab2",
+     "accession": "ADA044416",
+     "page": 101,
+     "page_start": 101,
+     "page_end": 101,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "5d6f25c8-2230-5019-b8da-dee3d6b680b0",
+     "accession": "ADA298797",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 4,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "5d6f25c8-2230-5019-b8da-dee3d6b680b0",
+      "page": 4
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "13c06c8d-0d7a-5b07-85f6-d8cc5e46e70f",
+     "accession": "AD0744630",
+     "page": 89,
+     "page_start": 89,
+     "page_end": 90,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "76828077-eeca-5d03-9545-bea280e0548e",
+     "accession": "ADA169316",
+     "page": 257,
+     "page_start": 257,
+     "page_end": 257,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "76828077-eeca-5d03-9545-bea280e0548e",
+      "page": 257
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "2d4db1f6-dbf7-5e31-a216-b3645d810020",
+     "accession": "ADA456947",
+     "page": 108,
+     "page_start": 108,
+     "page_end": 108,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 9,
+   "query": "radar cross section measurements of aircraft",
+   "status": 200,
+   "s": 7.97,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 7956,
+    "embed_visual_ms": 537,
+    "embed_text_ms": 30,
+    "text_ms": 187,
+    "visual_ms": 7195
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "6feef82e-c981-5f16-8f7c-065aa4d51be5",
+     "accession": "ADA267570",
+     "page": 5,
+     "page_start": 5,
+     "page_end": 5,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "6feef82e-c981-5f16-8f7c-065aa4d51be5",
+      "page": 5
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "df50ae07-8a91-5cb1-a127-afc4225bcad3",
+     "accession": "AD0850426",
+     "page": 6,
+     "page_start": 6,
+     "page_end": 6,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "9aa01818-0aec-560d-b1e9-8502d4294220",
+     "accession": "ADA247043",
+     "page": 144,
+     "page_start": 144,
+     "page_end": 144,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "cbf6a56e-7a93-5985-8c80-47e0c3b3e54b",
+     "accession": "ADA040472",
+     "page": 28,
+     "page_start": 28,
+     "page_end": 28,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "cbf6a56e-7a93-5985-8c80-47e0c3b3e54b",
+      "page": 28
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "ca461e5f-06e0-56f4-a6a4-8545f24a5b89",
+     "accession": "ADA111404",
+     "page": 11,
+     "page_start": 11,
+     "page_end": 11,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 10,
+   "query": "sonar signal processing beamforming",
+   "status": 200,
+   "s": 7.53,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 7524,
+    "embed_visual_ms": 539,
+    "embed_text_ms": 29,
+    "text_ms": 414,
+    "visual_ms": 6536
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "3e5c0516-1a7d-54e3-b948-cce3a6a4b6ec",
+     "accession": "ADA419779",
+     "page": 237,
+     "page_start": 237,
+     "page_end": 237,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "3e5c0516-1a7d-54e3-b948-cce3a6a4b6ec",
+      "page": 237
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "3e5c0516-1a7d-54e3-b948-cce3a6a4b6ec",
+     "accession": "ADA419779",
+     "page": 266,
+     "page_start": 266,
+     "page_end": 266,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "3e5c0516-1a7d-54e3-b948-cce3a6a4b6ec",
+      "page": 266
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "e5043ffb-310b-581a-a6c4-46e225ec1214",
+     "accession": "ADA451687",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 1,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e5043ffb-310b-581a-a6c4-46e225ec1214",
+      "page": 1
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "095dad32-b264-5fa1-a8e0-91a6bb4f1c47",
+     "accession": "ADA433398",
+     "page": 13,
+     "page_start": 13,
+     "page_end": 13,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "095dad32-b264-5fa1-a8e0-91a6bb4f1c47",
+      "page": 13
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "bbd31ef5-9514-587b-9b0a-6533381a35b3",
+     "accession": "ADA459282",
+     "page": 6,
+     "page_start": 6,
+     "page_end": 6,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 11,
+   "query": "optical flow computation for missile seeker",
+   "status": 200,
+   "s": 10.91,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 10905,
+    "embed_visual_ms": 521,
+    "embed_text_ms": 30,
+    "text_ms": 411,
+    "visual_ms": 9938
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "4689b1e4-0c90-5a33-af6d-5323dfa96dc3",
+     "accession": "ADA093954",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "b209a81d-812f-50a3-a197-183aa65c97a1",
+     "accession": "ADA397228",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "b209a81d-812f-50a3-a197-183aa65c97a1",
+      "page": 3
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "71a7f9d6-7708-5771-b128-a259abd6aff2",
+     "accession": "ADA179908",
+     "page": 5,
+     "page_start": 5,
+     "page_end": 5,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "601f98bb-4450-53d5-82a8-b2946404c302",
+     "accession": "ADA400886",
+     "page": 8,
+     "page_start": 8,
+     "page_end": 8,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "601f98bb-4450-53d5-82a8-b2946404c302",
+      "page": 8
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "feb2d70c-704d-5042-baa4-ccf9b3ba8638",
+     "accession": "ADA392466",
+     "page": 21,
+     "page_start": 21,
+     "page_end": 21,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 12,
+   "query": "laser rangefinder timing circuit schematic",
+   "status": 200,
+   "s": 10.8,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 10789,
+    "embed_visual_ms": 517,
+    "embed_text_ms": 30,
+    "text_ms": 422,
+    "visual_ms": 9814
+   },
+   "map_generation": null,
+   "visual_rows": 18,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "f45c7d55-dfa2-5a6d-912f-6de025f920d9",
+     "accession": "ADA088836",
+     "page": 10,
+     "page_start": 10,
+     "page_end": 10,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "ced44387-ee24-5e68-a19a-acf772d64bfa",
+     "accession": "ADA095596",
+     "page": 41,
+     "page_start": 41,
+     "page_end": 41,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "ced44387-ee24-5e68-a19a-acf772d64bfa",
+      "page": 41
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "f45c7d55-dfa2-5a6d-912f-6de025f920d9",
+     "accession": "ADA088836",
+     "page": 11,
+     "page_start": 11,
+     "page_end": 11,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "a984a63a-e74f-5b81-9145-94041aad3c3c",
+     "accession": "ADA130539",
+     "page": 214,
+     "page_start": 214,
+     "page_end": 214,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "a984a63a-e74f-5b81-9145-94041aad3c3c",
+      "page": 214
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "4e86a034-d7ea-5f98-a63a-ee5ccf838ac7",
+     "accession": "AD0912391",
+     "page": 7,
+     "page_start": 7,
+     "page_end": 8,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 13,
+   "query": "image registration using mutual information",
+   "status": 200,
+   "s": 11.05,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 11038,
+    "embed_visual_ms": 543,
+    "embed_text_ms": 29,
+    "text_ms": 368,
+    "visual_ms": 10091
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+     "accession": "ADB275123",
+     "page": 57,
+     "page_start": 56,
+     "page_end": 57,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+      "page": 57
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+     "accession": "ADB275123",
+     "page": 60,
+     "page_start": 60,
+     "page_end": 60,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+      "page": 60
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+     "accession": "ADB275123",
+     "page": 59,
+     "page_start": 59,
+     "page_end": 59,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+      "page": 59
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "e1cdf530-33ed-5f37-95cd-b73db5ca04f9",
+     "accession": "ADA493427",
+     "page": 45,
+     "page_start": 45,
+     "page_end": 45,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e1cdf530-33ed-5f37-95cd-b73db5ca04f9",
+      "page": 45
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "bd1d321c-3d1b-59a0-8f7f-1964996e8895",
+     "accession": "ADA605693",
+     "page": 36,
+     "page_start": 36,
+     "page_end": 36,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 14,
+   "query": "wavelet compression of reconnaissance imagery",
+   "status": 200,
+   "s": 8.1,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8095,
+    "embed_visual_ms": 546,
+    "embed_text_ms": 29,
+    "text_ms": 321,
+    "visual_ms": 7192
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "b5c68c57-7fe4-5d26-934f-cb6f5247fd6a",
+     "accession": "ADA110811",
+     "page": 21,
+     "page_start": 20,
+     "page_end": 21,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "b5c68c57-7fe4-5d26-934f-cb6f5247fd6a",
+      "page": 21
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "b5c68c57-7fe4-5d26-934f-cb6f5247fd6a",
+     "accession": "ADA110811",
+     "page": 22,
+     "page_start": 21,
+     "page_end": 23,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "b5c68c57-7fe4-5d26-934f-cb6f5247fd6a",
+      "page": 22
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "ab847881-b4dc-5107-9c1e-b7738f6ad3f9",
+     "accession": "ADA243918",
+     "page": 118,
+     "page_start": 118,
+     "page_end": 118,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "957986f8-d958-5f3e-90db-fb08b57c7f9d",
+     "accession": "ADA326904",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 4,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "957986f8-d958-5f3e-90db-fb08b57c7f9d",
+      "page": 4
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "029640d8-3c5c-58c7-a462-73fa2d698bb4",
+     "accession": "ADA278372",
+     "page": 55,
+     "page_start": 55,
+     "page_end": 57,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 15,
+   "query": "target detection in cluttered infrared background",
+   "status": 200,
+   "s": 8.58,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8574,
+    "embed_visual_ms": 539,
+    "embed_text_ms": 29,
+    "text_ms": 322,
+    "visual_ms": 7664
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "33d53326-1648-517b-8e64-a2b21961780b",
+     "accession": "ADA072197",
+     "page": 244,
+     "page_start": 244,
+     "page_end": 244,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "d746b2ad-abd6-5802-bc2d-1f4cb681c45c",
+     "accession": "ADA404004",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 4,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "d746b2ad-abd6-5802-bc2d-1f4cb681c45c",
+      "page": 4
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "c90302e5-9272-5a5e-a7c0-2169ca7ce688",
+     "accession": "ADA237436",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 2,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "62f67bf5-1667-53db-9bd4-2e0fcdf2f0a3",
+     "accession": "ADA191135",
+     "page": 17,
+     "page_start": 17,
+     "page_end": 17,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "62f67bf5-1667-53db-9bd4-2e0fcdf2f0a3",
+      "page": 17
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "c90302e5-9272-5a5e-a7c0-2169ca7ce688",
+     "accession": "ADA237436",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 5,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 16,
+   "query": "automatic target recognition neural network",
+   "status": 200,
+   "s": 8.1,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8097,
+    "embed_visual_ms": 545,
+    "embed_text_ms": 27,
+    "text_ms": 423,
+    "visual_ms": 7095
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "2fdb57bc-3ea0-59b6-80b1-b43dea7de7c4",
+     "accession": "ADA636917",
+     "page": 12,
+     "page_start": 12,
+     "page_end": 12,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "2fdb57bc-3ea0-59b6-80b1-b43dea7de7c4",
+      "page": 12
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "2501b395-6c07-59ef-a586-2869150797b4",
+     "accession": "ADA345009",
+     "page": 4,
+     "page_start": 3,
+     "page_end": 4,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "2501b395-6c07-59ef-a586-2869150797b4",
+      "page": 4
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "fd16f54e-8bf9-5681-b658-5b98b0a0b0ff",
+     "accession": "ADA247362",
+     "page": 7,
+     "page_start": 7,
+     "page_end": 7,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "4c17f196-48bc-55e0-8a00-2a73c2b9e513",
+     "accession": "ADA243873",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 5,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "f0f3e199-322d-5fa7-bfd9-26954b73b9c2",
+     "accession": "ADA326180",
+     "page": 90,
+     "page_start": 90,
+     "page_end": 90,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "f0f3e199-322d-5fa7-bfd9-26954b73b9c2",
+      "page": 90
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 17,
+   "query": "strapdown inertial navigation system alignment",
+   "status": 200,
+   "s": 7.84,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 7833,
+    "embed_visual_ms": 554,
+    "embed_text_ms": 29,
+    "text_ms": 355,
+    "visual_ms": 6889
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "63d38dc6-6d58-5f76-b9a8-c248b67f161a",
+     "accession": "ADA1001099",
+     "page": 264,
+     "page_start": 264,
+     "page_end": 264,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "63d38dc6-6d58-5f76-b9a8-c248b67f161a",
+      "page": 264
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "c54fd10b-6e98-52f0-9f50-2319580e038f",
+     "accession": "ADA1001096",
+     "page": 264,
+     "page_start": 264,
+     "page_end": 264,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "c54fd10b-6e98-52f0-9f50-2319580e038f",
+      "page": 264
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "42af8ed4-0da3-5fa2-8883-5805ad2e45df",
+     "accession": "ADA1001092",
+     "page": 264,
+     "page_start": 264,
+     "page_end": 264,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "42af8ed4-0da3-5fa2-8883-5805ad2e45df",
+      "page": 264
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "20912b5f-a3c0-57bd-9648-499d01aca636",
+     "accession": "ADA1001091",
+     "page": 264,
+     "page_start": 264,
+     "page_end": 264,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "20912b5f-a3c0-57bd-9648-499d01aca636",
+      "page": 264
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "78268008-225a-54e9-9118-322afc962856",
+     "accession": "ADA1001090",
+     "page": 264,
+     "page_start": 264,
+     "page_end": 264,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "78268008-225a-54e9-9118-322afc962856",
+      "page": 264
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 18,
+   "query": "GPS receiver jamming resistance",
+   "status": 200,
+   "s": 7.65,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 7644,
+    "embed_visual_ms": 558,
+    "embed_text_ms": 28,
+    "text_ms": 397,
+    "visual_ms": 6657
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "79562d1b-f561-5808-aff4-993dd7d1ade2",
+     "accession": "ADA282715",
+     "page": 29,
+     "page_start": 29,
+     "page_end": 29,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "79562d1b-f561-5808-aff4-993dd7d1ade2",
+      "page": 29
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "4dc0fee8-c3a8-5c75-81d0-68132736a39a",
+     "accession": "ADA458609",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "0d6cdb42-044d-5559-bcb8-96cfaa8c3d25",
+     "accession": "ADB312396",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 10,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "0d6cdb42-044d-5559-bcb8-96cfaa8c3d25",
+     "accession": "ADB312396",
+     "page": 43,
+     "page_start": 43,
+     "page_end": 43,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "a3e3ee4c-4e9f-5fe9-abb7-f9aeaafdf46a",
+     "accession": "ADA542231",
+     "page": 102,
+     "page_start": 102,
+     "page_end": 102,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "a3e3ee4c-4e9f-5fe9-abb7-f9aeaafdf46a",
+      "page": 102
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 19,
+   "query": "adaptive optics wavefront sensor",
+   "status": 200,
+   "s": 13.6,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 13595,
+    "embed_visual_ms": 534,
+    "embed_text_ms": 27,
+    "text_ms": 309,
+    "visual_ms": 12717
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "f6560c3d-cae3-5f7a-98fa-d9f0fc6ba78c",
+     "accession": "ADA466498",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 9,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "f6560c3d-cae3-5f7a-98fa-d9f0fc6ba78c",
+      "page": 9
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "81a7584f-02c2-5241-8838-5099b7aea8f4",
+     "accession": "ADA339170",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 5,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "8a96246d-6a8a-5ed7-8c54-a388f15221e2",
+     "accession": "ADA305716",
+     "page": 34,
+     "page_start": 34,
+     "page_end": 34,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "8a96246d-6a8a-5ed7-8c54-a388f15221e2",
+      "page": 34
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "73786881-f6a9-5528-bf01-85361800bd9f",
+     "accession": "ADA445364",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 9,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "9b4fc441-eed0-5289-a7b6-8f8702865963",
+     "accession": "ADA071205",
+     "page": 24,
+     "page_start": 24,
+     "page_end": 24,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "9b4fc441-eed0-5289-a7b6-8f8702865963",
+      "page": 24
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 20,
+   "query": "hyperspectral image classification",
+   "status": 200,
+   "s": 10.78,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 10771,
+    "embed_visual_ms": 579,
+    "embed_text_ms": 25,
+    "text_ms": 367,
+    "visual_ms": 9793
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "574195af-54fb-5b43-b0f0-b0a9ee96e340",
+     "accession": "ADA519659",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "574195af-54fb-5b43-b0f0-b0a9ee96e340",
+      "page": 3
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "574195af-54fb-5b43-b0f0-b0a9ee96e340",
+     "accession": "ADA519659",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "574195af-54fb-5b43-b0f0-b0a9ee96e340",
+      "page": 3
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "ea2302f5-4a51-506c-9b86-0c87b4fdd461",
+     "accession": "ADA610486",
+     "page": 135,
+     "page_start": 135,
+     "page_end": 135,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "ea2302f5-4a51-506c-9b86-0c87b4fdd461",
+      "page": 135
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "9510e85c-340c-5db7-9347-9b5bfde66407",
+     "accession": "ADA443196",
+     "page": 128,
+     "page_start": 128,
+     "page_end": 128,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "9510e85c-340c-5db7-9347-9b5bfde66407",
+      "page": 128
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "427feaad-ecb6-50fb-bb1b-d8af81951478",
+     "accession": "ADA484377",
+     "page": 35,
+     "page_start": 35,
+     "page_end": 35,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 21,
+   "query": "turbulence effects on laser beam propagation",
+   "status": 200,
+   "s": 12.18,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 12172,
+    "embed_visual_ms": 582,
+    "embed_text_ms": 25,
+    "text_ms": 369,
+    "visual_ms": 11189
+   },
+   "map_generation": null,
+   "visual_rows": 18,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "75470bb0-eec6-5773-8914-e3abf94be850",
+     "accession": "ADA534869",
+     "page": 87,
+     "page_start": 86,
+     "page_end": 87,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "75470bb0-eec6-5773-8914-e3abf94be850",
+      "page": 87
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "09a35604-85c7-51c7-a082-5dfd31a274f4",
+     "accession": "ADA1000150",
+     "page": 560,
+     "page_start": 560,
+     "page_end": 560,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "4173aedd-0e58-5a19-9946-659b3d02bedd",
+     "accession": "ADA127859",
+     "page": 17,
+     "page_start": 17,
+     "page_end": 17,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "4173aedd-0e58-5a19-9946-659b3d02bedd",
+      "page": 17
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "02bafe94-a9ff-5bc3-9ad0-014b258fde12",
+     "accession": "ADA1000156",
+     "page": 560,
+     "page_start": 560,
+     "page_end": 560,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "2f38858b-68ec-5d91-a3ac-2c18dff5c750",
+     "accession": "ADA1000152",
+     "page": 560,
+     "page_start": 560,
+     "page_end": 560,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 22,
+   "query": "electro-optical sensor performance model",
+   "status": 200,
+   "s": 8.09,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8085,
+    "embed_visual_ms": 580,
+    "embed_text_ms": 26,
+    "text_ms": 359,
+    "visual_ms": 7114
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "9a01d632-8ba3-5fd1-9328-de64cc1e0e47",
+     "accession": "AD0884829",
+     "page": 5,
+     "page_start": 5,
+     "page_end": 5,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9a01d632-8ba3-5fd1-9328-de64cc1e0e47",
+      "page": 5
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "94dd2941-2f00-5f79-823e-21e3a90ab42d",
+     "accession": "ADA086284",
+     "page": 121,
+     "page_start": 121,
+     "page_end": 121,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "94dd2941-2f00-5f79-823e-21e3a90ab42d",
+      "page": 121
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "c9079b41-c134-510a-9ba8-81494f6de1f4",
+     "accession": "ADB006948",
+     "page": 30,
+     "page_start": 30,
+     "page_end": 30,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "fce9d745-63c2-5637-8c8f-9469934afe02",
+     "accession": "ADA154102",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 9,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "fce9d745-63c2-5637-8c8f-9469934afe02",
+      "page": 9
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "8eb9a54a-b04f-5cf2-8f2d-2032404894ff",
+     "accession": "AD0905291",
+     "page": 294,
+     "page_start": 294,
+     "page_end": 294,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 23,
+   "query": "scanning mirror servo control loop",
+   "status": 200,
+   "s": 14.17,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 14159,
+    "embed_visual_ms": 582,
+    "embed_text_ms": 25,
+    "text_ms": 1026,
+    "visual_ms": 12520
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "480d42c9-703a-588c-a2da-975701304b4d",
+     "accession": "ADA089379",
+     "page": 111,
+     "page_start": 111,
+     "page_end": 111,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "480d42c9-703a-588c-a2da-975701304b4d",
+      "page": 111
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "b904a819-dafb-5fc0-b596-c1c93bbb69d9",
+     "accession": "ADA118043",
+     "page": 173,
+     "page_start": 173,
+     "page_end": 175,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "b904a819-dafb-5fc0-b596-c1c93bbb69d9",
+      "page": 173
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "b96a9547-71d3-5230-9e8e-5cc767f84a9e",
+     "accession": "ADA193752",
+     "page": 21,
+     "page_start": 21,
+     "page_end": 21,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "7ea7dda8-2eaa-5f78-82eb-f0a2d144998e",
+     "accession": "AD0908924",
+     "page": 152,
+     "page_start": 152,
+     "page_end": 152,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "0a58c0fb-98ae-53b6-bffd-70444834ea05",
+     "accession": "AD0867780",
+     "page": 44,
+     "page_start": 44,
+     "page_end": 45,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 24,
+   "query": "photodiode preamplifier noise analysis",
+   "status": 200,
+   "s": 13.57,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 13566,
+    "embed_visual_ms": 585,
+    "embed_text_ms": 142,
+    "text_ms": 556,
+    "visual_ms": 12277
+   },
+   "map_generation": null,
+   "visual_rows": 19,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "e04b4af6-464d-5ccd-a356-1f2bdef0c2e4",
+     "accession": "AD1009598",
+     "page": 19,
+     "page_start": 19,
+     "page_end": 20,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e04b4af6-464d-5ccd-a356-1f2bdef0c2e4",
+      "page": 19
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "376cc2a7-7fbe-55de-ab97-aa7e2b07f464",
+     "accession": "ADA1028867",
+     "page": 6,
+     "page_start": 6,
+     "page_end": 7,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "aa507e7d-aa5c-5e0c-926f-2212a371ee17",
+     "accession": "ADA102886",
+     "page": 6,
+     "page_start": 6,
+     "page_end": 7,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "c4ed50d6-06ea-5d83-bf2c-82b24108ca06",
+     "accession": "ADA1028862",
+     "page": 6,
+     "page_start": 6,
+     "page_end": 7,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "3f7c9e58-950b-55e7-ba92-cd36c999dfbb",
+     "accession": "ADB019116",
+     "page": 32,
+     "page_start": 32,
+     "page_end": 32,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "3f7c9e58-950b-55e7-ba92-cd36c999dfbb",
+      "page": 32
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 25,
+   "query": "digital signal processor architecture for radar",
+   "status": 200,
+   "s": 9.27,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 9264,
+    "embed_visual_ms": 563,
+    "embed_text_ms": 24,
+    "text_ms": 280,
+    "visual_ms": 8392
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "fe5b8a9c-8b9d-52e5-ac00-6d836fb14e27",
+     "accession": "ADA051247",
+     "page": 10,
+     "page_start": 10,
+     "page_end": 10,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "fe5b8a9c-8b9d-52e5-ac00-6d836fb14e27",
+      "page": 10
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "fe5b8a9c-8b9d-52e5-ac00-6d836fb14e27",
+     "accession": "ADA051247",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 9,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "025484b4-aa2d-5bd6-ada6-5988e07c66df",
+     "accession": "ADB010399",
+     "page": 127,
+     "page_start": 127,
+     "page_end": 127,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "025484b4-aa2d-5bd6-ada6-5988e07c66df",
+      "page": 127
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "14ba17ff-8dc6-56e9-b677-f254996c6d4c",
+     "accession": "ADA469484",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 2,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "025484b4-aa2d-5bd6-ada6-5988e07c66df",
+     "accession": "ADB010399",
+     "page": 119,
+     "page_start": 119,
+     "page_end": 119,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "025484b4-aa2d-5bd6-ada6-5988e07c66df",
+      "page": 119
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 26,
+   "query": "convolution kernel for edge detection",
+   "status": 200,
+   "s": 15.07,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 15056,
+    "embed_visual_ms": 569,
+    "embed_text_ms": 26,
+    "text_ms": 329,
+    "visual_ms": 14126
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "6418dbc0-d77a-5c0f-aa17-1c7b87a43d33",
+     "accession": "ADA186104",
+     "page": 246,
+     "page_start": 246,
+     "page_end": 246,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "6418dbc0-d77a-5c0f-aa17-1c7b87a43d33",
+      "page": 246
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "8f0dd925-e8cc-546e-9831-121fb4c3e1f9",
+     "accession": "ADA017765",
+     "page": 57,
+     "page_start": 57,
+     "page_end": 58,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "56920fc5-c596-55a5-991c-f0df51d20ae5",
+     "accession": "ADA203994",
+     "page": 94,
+     "page_start": 94,
+     "page_end": 94,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "56920fc5-c596-55a5-991c-f0df51d20ae5",
+      "page": 94
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "bcea080d-0e8d-57a4-9596-bb7a2f985868",
+     "accession": "ADA279914",
+     "page": 851,
+     "page_start": 851,
+     "page_end": 852,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "4609e337-ae72-5eda-91c4-6fed7ca959a1",
+     "accession": "ADA624847",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 4,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 27,
+   "query": "CCD camera readout noise",
+   "status": 200,
+   "s": 9.06,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 9054,
+    "embed_visual_ms": 601,
+    "embed_text_ms": 24,
+    "text_ms": 488,
+    "visual_ms": 7935
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "1d23ff26-2fd4-5573-9657-bac8c742eb74",
+     "accession": "ADA410929",
+     "page": 8,
+     "page_start": 7,
+     "page_end": 8,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "1d23ff26-2fd4-5573-9657-bac8c742eb74",
+      "page": 8
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "b54273d2-0d21-5ce6-88cc-8584b90e631d",
+     "accession": "ADA277469",
+     "page": 116,
+     "page_start": 115,
+     "page_end": 116,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "b54273d2-0d21-5ce6-88cc-8584b90e631d",
+      "page": 116
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "70a61443-6b86-5f7a-9ec1-4b239f89498f",
+     "accession": "ADA451258",
+     "page": 18,
+     "page_start": 18,
+     "page_end": 18,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "cad23a6c-5cbb-50ea-b80d-98f19990621c",
+     "accession": "ADA349753",
+     "page": 18,
+     "page_start": 18,
+     "page_end": 18,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "cad23a6c-5cbb-50ea-b80d-98f19990621c",
+      "page": 18
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "a161e629-1e6a-5e16-9343-06c17db5f4cd",
+     "accession": "ADA266349",
+     "page": 17,
+     "page_start": 17,
+     "page_end": 17,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 28,
+   "query": "image intensifier tube gain",
+   "status": 200,
+   "s": 10.94,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 10939,
+    "embed_visual_ms": 614,
+    "embed_text_ms": 22,
+    "text_ms": 356,
+    "visual_ms": 9941
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "2bf30879-f201-513e-8117-72db290244d4",
+     "accession": "AD0741227",
+     "page": 32,
+     "page_start": 32,
+     "page_end": 32,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "2bf30879-f201-513e-8117-72db290244d4",
+      "page": 32
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "1b4f5e99-8897-54ba-8792-bd478fd3299c",
+     "accession": "ADA214593",
+     "page": 31,
+     "page_start": 31,
+     "page_end": 31,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "64114061-fd3f-5d3f-ab4c-79ccc01a8747",
+     "accession": "ADA053984",
+     "page": 168,
+     "page_start": 168,
+     "page_end": 168,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "64114061-fd3f-5d3f-ab4c-79ccc01a8747",
+      "page": 168
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "139256b7-f95a-50d6-a0eb-39d5a9166876",
+     "accession": "ADA207556",
+     "page": 19,
+     "page_start": 19,
+     "page_end": 19,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "e403f3bc-9a2d-5c91-8da1-654cc66b84f8",
+     "accession": "ADA124283",
+     "page": 10,
+     "page_start": 10,
+     "page_end": 11,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 29,
+   "query": "Fourier transform infrared spectroscopy of explosives",
+   "status": 200,
+   "s": 8.83,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8824,
+    "embed_visual_ms": 581,
+    "embed_text_ms": 33,
+    "text_ms": 875,
+    "visual_ms": 7328
+   },
+   "map_generation": null,
+   "visual_rows": 18,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+     "accession": "ADA544647",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+      "page": 3
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+     "accession": "ADA544647",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+      "page": 3
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+     "accession": "ADA544647",
+     "page": 38,
+     "page_start": 37,
+     "page_end": 38,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+      "page": 38
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+     "accession": "ADA544647",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+      "page": 3
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+     "accession": "ADA544647",
+     "page": 40,
+     "page_start": 40,
+     "page_end": 40,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+      "page": 40
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 30,
+   "query": "acoustic emission monitoring of composite structures",
+   "status": 200,
+   "s": 12.53,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 12520,
+    "embed_visual_ms": 609,
+    "embed_text_ms": 21,
+    "text_ms": 345,
+    "visual_ms": 11539
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "01ed2dce-0e38-5461-97b2-18da1f17a44b",
+     "accession": "ADA223125",
+     "page": 820,
+     "page_start": 820,
+     "page_end": 820,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "01ed2dce-0e38-5461-97b2-18da1f17a44b",
+      "page": 820
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "02363d9e-5f45-5aaa-ae54-169f9184a7ea",
+     "accession": "ADA226858",
+     "page": 94,
+     "page_start": 94,
+     "page_end": 94,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "01ed2dce-0e38-5461-97b2-18da1f17a44b",
+     "accession": "ADA223125",
+     "page": 826,
+     "page_start": 826,
+     "page_end": 826,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "02363d9e-5f45-5aaa-ae54-169f9184a7ea",
+     "accession": "ADA226858",
+     "page": 73,
+     "page_start": 73,
+     "page_end": 73,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "758b68bb-74f8-5bd0-9428-868557837eba",
+     "accession": "ADA137156",
+     "page": 61,
+     "page_start": 61,
+     "page_end": 61,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "758b68bb-74f8-5bd0-9428-868557837eba",
+      "page": 61
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 31,
+   "query": "fatigue crack growth in aluminum alloy",
+   "status": 200,
+   "s": 10.43,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 10426,
+    "embed_visual_ms": 589,
+    "embed_text_ms": 20,
+    "text_ms": 245,
+    "visual_ms": 9566
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "7d4aff76-be2f-53a9-9663-5c3c51459b4c",
+     "accession": "ADA624448",
+     "page": 157,
+     "page_start": 156,
+     "page_end": 157,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "7d4aff76-be2f-53a9-9663-5c3c51459b4c",
+      "page": 157
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+     "accession": "ADA429753",
+     "page": 135,
+     "page_start": 135,
+     "page_end": 136,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+      "page": 135
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+     "accession": "ADA429753",
+     "page": 90,
+     "page_start": 90,
+     "page_end": 90,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+      "page": 90
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+     "accession": "ADA429753",
+     "page": 158,
+     "page_start": 158,
+     "page_end": 158,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+      "page": 158
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "01ed2dce-0e38-5461-97b2-18da1f17a44b",
+     "accession": "ADA223125",
+     "page": 348,
+     "page_start": 348,
+     "page_end": 348,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 32,
+   "query": "finite element analysis of turbine blade",
+   "status": 200,
+   "s": 8.92,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8914,
+    "embed_visual_ms": 592,
+    "embed_text_ms": 21,
+    "text_ms": 360,
+    "visual_ms": 7936
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+     "accession": "ADA037874",
+     "page": 20,
+     "page_start": 20,
+     "page_end": 20,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+      "page": 20
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+     "accession": "ADA037874",
+     "page": 23,
+     "page_start": 23,
+     "page_end": 23,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+      "page": 23
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+     "accession": "ADA037874",
+     "page": 19,
+     "page_start": 19,
+     "page_end": 19,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+      "page": 19
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+     "accession": "ADA037874",
+     "page": 20,
+     "page_start": 20,
+     "page_end": 20,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+      "page": 20
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+     "accession": "ADA037874",
+     "page": 19,
+     "page_start": 19,
+     "page_end": 19,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+      "page": 19
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 33,
+   "query": "computational fluid dynamics of hypersonic inlet",
+   "status": 200,
+   "s": 8.67,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8666,
+    "embed_visual_ms": 546,
+    "embed_text_ms": 22,
+    "text_ms": 387,
+    "visual_ms": 7706
+   },
+   "map_generation": null,
+   "visual_rows": 18,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "439c1e0a-f4f7-52a0-9ce1-809f7a72c562",
+     "accession": "AD0723823",
+     "page": 149,
+     "page_start": 149,
+     "page_end": 150,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "f00f0f40-e809-5885-9a61-d7cdafd1c04e",
+     "accession": "ADA183011",
+     "page": 26,
+     "page_start": 26,
+     "page_end": 26,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "f00f0f40-e809-5885-9a61-d7cdafd1c04e",
+      "page": 26
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "439c1e0a-f4f7-52a0-9ce1-809f7a72c562",
+     "accession": "AD0723823",
+     "page": 155,
+     "page_start": 155,
+     "page_end": 155,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "f00f0f40-e809-5885-9a61-d7cdafd1c04e",
+     "accession": "ADA183011",
+     "page": 23,
+     "page_start": 23,
+     "page_end": 23,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "f00f0f40-e809-5885-9a61-d7cdafd1c04e",
+      "page": 23
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "439c1e0a-f4f7-52a0-9ce1-809f7a72c562",
+     "accession": "AD0723823",
+     "page": 166,
+     "page_start": 166,
+     "page_end": 172,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 34,
+   "query": "rocket motor nozzle erosion",
+   "status": 200,
+   "s": 7.93,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 7923,
+    "embed_visual_ms": 549,
+    "embed_text_ms": 20,
+    "text_ms": 393,
+    "visual_ms": 6954
+   },
+   "map_generation": null,
+   "visual_rows": 14,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "1cba77d3-39b4-575b-969c-48126c061814",
+     "accession": "AD0377073",
+     "page": 800,
+     "page_start": 800,
+     "page_end": 801,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "1cba77d3-39b4-575b-969c-48126c061814",
+      "page": 800
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "af5f8f79-04ce-59b6-9033-f6de234690cc",
+     "accession": "ADA193650",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "18e8055d-a017-5d67-890d-eaf3cc63e62d",
+     "accession": "AD0606393",
+     "page": 214,
+     "page_start": 214,
+     "page_end": 214,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "9aa01818-0aec-560d-b1e9-8502d4294220",
+     "accession": "ADA247043",
+     "page": 568,
+     "page_start": 568,
+     "page_end": 568,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "9aa01818-0aec-560d-b1e9-8502d4294220",
+      "page": 568
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "18e8055d-a017-5d67-890d-eaf3cc63e62d",
+     "accession": "AD0606393",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 5,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 35,
+   "query": "composite armor ballistic testing",
+   "status": 200,
+   "s": 6.59,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 6584,
+    "embed_visual_ms": 540,
+    "embed_text_ms": 20,
+    "text_ms": 387,
+    "visual_ms": 5632
+   },
+   "map_generation": null,
+   "visual_rows": 14,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+     "accession": "ADA264477",
+     "page": 15,
+     "page_start": 14,
+     "page_end": 15,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+     "accession": "ADA264477",
+     "page": 4,
+     "page_start": 3,
+     "page_end": 4,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+      "page": 4
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+     "accession": "ADA264477",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "d5b37f34-1d78-59d5-a4c9-e10219a20057",
+     "accession": "ADA090387",
+     "page": 53,
+     "page_start": 53,
+     "page_end": 53,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "b1f6bc53-eb1d-5c5c-9cf0-a26e0bfd70c4",
+     "accession": "ADA463633",
+     "page": 11,
+     "page_start": 11,
+     "page_end": 11,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 36,
+   "query": "helicopter rotor blade vibration",
+   "status": 200,
+   "s": 5.17,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 5168,
+    "embed_visual_ms": 544,
+    "embed_text_ms": 22,
+    "text_ms": 307,
+    "visual_ms": 4290
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "e9a1ab70-4be4-5746-9ea0-85a0ffd90139",
+     "accession": "ADA134452",
+     "page": 21,
+     "page_start": 19,
+     "page_end": 21,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e9a1ab70-4be4-5746-9ea0-85a0ffd90139",
+      "page": 21
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "d5b37f34-1d78-59d5-a4c9-e10219a20057",
+     "accession": "ADA090387",
+     "page": 165,
+     "page_start": 165,
+     "page_end": 165,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "d5b37f34-1d78-59d5-a4c9-e10219a20057",
+      "page": 165
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "f0b19aa4-d4a1-56d9-8faf-793e95b8b20d",
+     "accession": "ADP011124",
+     "page": 2,
+     "page_start": 2,
+     "page_end": 2,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "f0b19aa4-d4a1-56d9-8faf-793e95b8b20d",
+      "page": 2
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "e9a1ab70-4be4-5746-9ea0-85a0ffd90139",
+     "accession": "ADA134452",
+     "page": 17,
+     "page_start": 17,
+     "page_end": 17,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "e9a1ab70-4be4-5746-9ea0-85a0ffd90139",
+      "page": 17
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "019d43f9-ddb3-53b2-97e6-f7a71022555d",
+     "accession": "ADA014989",
+     "page": 100,
+     "page_start": 100,
+     "page_end": 100,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 37,
+   "query": "wind tunnel test of delta wing",
+   "status": 200,
+   "s": 5.49,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 5481,
+    "embed_visual_ms": 542,
+    "embed_text_ms": 24,
+    "text_ms": 362,
+    "visual_ms": 4548
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+     "accession": "ADA464389",
+     "page": 6,
+     "page_start": 6,
+     "page_end": 6,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+      "page": 6
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+     "accession": "ADA464389",
+     "page": 7,
+     "page_start": 6,
+     "page_end": 7,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+      "page": 7
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "3cf80c99-f25c-5cae-9bb5-872af642d56b",
+     "accession": "AD0011094",
+     "page": 7,
+     "page_start": 7,
+     "page_end": 7,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "3cf80c99-f25c-5cae-9bb5-872af642d56b",
+      "page": 7
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "8a22de44-5b20-57a8-8698-e237016608f3",
+     "accession": "AD0005531",
+     "page": 14,
+     "page_start": 14,
+     "page_end": 14,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "8a22de44-5b20-57a8-8698-e237016608f3",
+      "page": 14
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+     "accession": "ADA464389",
+     "page": 7,
+     "page_start": 7,
+     "page_end": 7,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+      "page": 7
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 38,
+   "query": "jet engine compressor stall",
+   "status": 200,
+   "s": 4.13,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 4129,
+    "embed_visual_ms": 544,
+    "embed_text_ms": 21,
+    "text_ms": 329,
+    "visual_ms": 3231
+   },
+   "map_generation": null,
+   "visual_rows": 14,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+     "accession": "AD0010749",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+     "accession": "AD0010749",
+     "page": 31,
+     "page_start": 30,
+     "page_end": 31,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+      "page": 31
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+     "accession": "AD0010749",
+     "page": 6,
+     "page_start": 5,
+     "page_end": 6,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+      "page": 6
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "439c1e0a-f4f7-52a0-9ce1-809f7a72c562",
+     "accession": "AD0723823",
+     "page": 222,
+     "page_start": 222,
+     "page_end": 223,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "439c1e0a-f4f7-52a0-9ce1-809f7a72c562",
+      "page": 222
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+     "accession": "AD0010749",
+     "page": 34,
+     "page_start": 33,
+     "page_end": 36,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+      "page": 34
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 39,
+   "query": "shipboard fire suppression system",
+   "status": 200,
+   "s": 6.26,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 6257,
+    "embed_visual_ms": 541,
+    "embed_text_ms": 21,
+    "text_ms": 336,
+    "visual_ms": 5354
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+     "accession": "ADA601462",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+     "accession": "ADA601462",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+     "accession": "ADA601462",
+     "page": 28,
+     "page_start": 28,
+     "page_end": 28,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+      "page": 28
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+     "accession": "ADA601462",
+     "page": 7,
+     "page_start": 7,
+     "page_end": 7,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+      "page": 7
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "92f9065c-8860-5f3d-ac1e-eb672111a51d",
+     "accession": "ADA1026931",
+     "page": 16,
+     "page_start": 16,
+     "page_end": 17,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 40,
+   "query": "submarine hull pressure testing",
+   "status": 200,
+   "s": 7.47,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 7462,
+    "embed_visual_ms": 536,
+    "embed_text_ms": 20,
+    "text_ms": 315,
+    "visual_ms": 6586
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "cb535667-b226-598e-b06b-d77c57812b4b",
+     "accession": "AD0006996",
+     "page": 8,
+     "page_start": 8,
+     "page_end": 8,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "cb535667-b226-598e-b06b-d77c57812b4b",
+      "page": 8
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "fa2f35f8-093b-5010-83c9-28430fff4a8c",
+     "accession": "ADA112527",
+     "page": 27,
+     "page_start": 27,
+     "page_end": 27,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "fa2f35f8-093b-5010-83c9-28430fff4a8c",
+      "page": 27
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "fa2f35f8-093b-5010-83c9-28430fff4a8c",
+     "accession": "ADA112527",
+     "page": 29,
+     "page_start": 29,
+     "page_end": 29,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "fa2f35f8-093b-5010-83c9-28430fff4a8c",
+      "page": 29
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "e0a9536f-1ed5-5b3f-8770-d0d8b2c18114",
+     "accession": "ADA003305",
+     "page": 12,
+     "page_start": 12,
+     "page_end": 12,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "d38a9621-af61-5bf1-b048-ea936da9a525",
+     "accession": "ADA412962",
+     "page": 143,
+     "page_start": 143,
+     "page_end": 143,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "d38a9621-af61-5bf1-b048-ea936da9a525",
+      "page": 143
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 41,
+   "query": "night vision goggle field of view",
+   "status": 200,
+   "s": 5.34,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 5336,
+    "embed_visual_ms": 534,
+    "embed_text_ms": 23,
+    "text_ms": 331,
+    "visual_ms": 4443
+   },
+   "map_generation": null,
+   "visual_rows": 17,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "d25d6731-7fa3-59eb-8cb6-1408c1cb09ae",
+     "accession": "ADA435253",
+     "page": 16,
+     "page_start": 16,
+     "page_end": 16,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "bb83bf84-cc5b-5e05-9cac-a2c6e436e79a",
+     "accession": "ADA414823",
+     "page": 24,
+     "page_start": 24,
+     "page_end": 24,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "bb83bf84-cc5b-5e05-9cac-a2c6e436e79a",
+      "page": 24
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "ee9497e9-f553-5a9a-9373-8bb3c64674ab",
+     "accession": "ADA517298",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 1,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "90a3fd05-c577-5416-83be-c6c51990eb98",
+     "accession": "ADA281728",
+     "page": 8,
+     "page_start": 8,
+     "page_end": 8,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "90a3fd05-c577-5416-83be-c6c51990eb98",
+      "page": 8
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "06b3caa7-8fbb-5ff6-9b48-58acf0596077",
+     "accession": "ADA237641",
+     "page": 4,
+     "page_start": 4,
+     "page_end": 4,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 42,
+   "query": "laser designator pulse coding",
+   "status": 200,
+   "s": 7.42,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 7414,
+    "embed_visual_ms": 509,
+    "embed_text_ms": 22,
+    "text_ms": 410,
+    "visual_ms": 6469
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "2aa69a8f-37dc-556e-ad3b-a064220a35df",
+     "accession": "ADA257894",
+     "page": 36,
+     "page_start": 36,
+     "page_end": 36,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "54bc5783-de99-52da-b5ff-967c4e3dfe9f",
+     "accession": "AD0271724",
+     "page": 166,
+     "page_start": 166,
+     "page_end": 166,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "54bc5783-de99-52da-b5ff-967c4e3dfe9f",
+      "page": 166
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "b2eaf5b7-3d02-534f-af14-fee76867b1cb",
+     "accession": "ADA274249",
+     "page": 22,
+     "page_start": 22,
+     "page_end": 23,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "98f74a92-3e0b-5d7b-bba1-8fdf8f79fa0b",
+     "accession": "ADA1044573",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 9,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "98f74a92-3e0b-5d7b-bba1-8fdf8f79fa0b",
+      "page": 9
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "d3320ba3-1e82-5809-99b6-515d2cb41c25",
+     "accession": "ADA253787",
+     "page": 102,
+     "page_start": 102,
+     "page_end": 102,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 43,
+   "query": "missile guidance proportional navigation",
+   "status": 200,
+   "s": 4.51,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 4509,
+    "embed_visual_ms": 545,
+    "embed_text_ms": 20,
+    "text_ms": 289,
+    "visual_ms": 3649
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "ea953ec0-5ae7-5488-9029-bcdb15197b95",
+     "accession": "ADA267411",
+     "page": 10,
+     "page_start": 10,
+     "page_end": 10,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "ea953ec0-5ae7-5488-9029-bcdb15197b95",
+      "page": 10
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "2be608e4-a986-5a27-bbee-00d1894ef991",
+     "accession": "ADA035293",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "2be608e4-a986-5a27-bbee-00d1894ef991",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "ea953ec0-5ae7-5488-9029-bcdb15197b95",
+     "accession": "ADA267411",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 9,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "ea953ec0-5ae7-5488-9029-bcdb15197b95",
+      "page": 9
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "2be608e4-a986-5a27-bbee-00d1894ef991",
+     "accession": "ADA035293",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 16,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "2be608e4-a986-5a27-bbee-00d1894ef991",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "a341b9f3-783b-5a90-a966-a69151a5ea44",
+     "accession": "ADA394520",
+     "page": 51,
+     "page_start": 51,
+     "page_end": 51,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "a341b9f3-783b-5a90-a966-a69151a5ea44",
+      "page": 51
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 44,
+   "query": "satellite attitude control reaction wheel",
+   "status": 200,
+   "s": 6.78,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 6771,
+    "embed_visual_ms": 569,
+    "embed_text_ms": 22,
+    "text_ms": 285,
+    "visual_ms": 5887
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+     "accession": "ADA392077",
+     "page": 93,
+     "page_start": 93,
+     "page_end": 94,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+      "page": 93
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "ddfca421-a534-5fcf-8969-e988b239b867",
+     "accession": "ADA536386",
+     "page": 24,
+     "page_start": 24,
+     "page_end": 24,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "ddfca421-a534-5fcf-8969-e988b239b867",
+      "page": 24
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+     "accession": "ADA392077",
+     "page": 48,
+     "page_start": 48,
+     "page_end": 49,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+      "page": 48
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+     "accession": "ADA392077",
+     "page": 48,
+     "page_start": 47,
+     "page_end": 48,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+      "page": 48
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+     "accession": "ADA392077",
+     "page": 34,
+     "page_start": 34,
+     "page_end": 34,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+      "page": 34
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 45,
+   "query": "antenna radiation pattern measurement",
+   "status": 200,
+   "s": 5.57,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 5564,
+    "embed_visual_ms": 562,
+    "embed_text_ms": 21,
+    "text_ms": 310,
+    "visual_ms": 4666
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "76828077-eeca-5d03-9545-bea280e0548e",
+     "accession": "ADA169316",
+     "page": 300,
+     "page_start": 300,
+     "page_end": 300,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "76828077-eeca-5d03-9545-bea280e0548e",
+      "page": 300
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "d1006786-2a44-566c-bcf6-363d466b6de4",
+     "accession": "ADA503422",
+     "page": 7,
+     "page_start": 7,
+     "page_end": 8,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "0197a15d-3c2c-5521-a26d-303e41311410",
+     "accession": "ADB164018",
+     "page": 289,
+     "page_start": 289,
+     "page_end": 289,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "0197a15d-3c2c-5521-a26d-303e41311410",
+      "page": 289
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "35f04f01-5cc1-56ee-ac35-8ad5a34442a5",
+     "accession": "ADA447460",
+     "page": 1,
+     "page_start": 1,
+     "page_end": 1,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "07a275bf-141d-53d8-901a-2afb753d8b43",
+     "accession": "ADA130015",
+     "page": 19,
+     "page_start": 19,
+     "page_end": 20,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 46,
+   "query": "electromagnetic pulse hardening of electronics",
+   "status": 200,
+   "s": 8.08,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 8079,
+    "embed_visual_ms": 550,
+    "embed_text_ms": 22,
+    "text_ms": 348,
+    "visual_ms": 7153
+   },
+   "map_generation": null,
+   "visual_rows": 18,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "b7a7847e-38dd-5d20-9aff-fa446f512243",
+     "accession": "ADA109434",
+     "page": 57,
+     "page_start": 57,
+     "page_end": 57,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "b7a7847e-38dd-5d20-9aff-fa446f512243",
+      "page": 57
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "f4f06e2f-7ca1-5500-bc15-557fe60a214e",
+     "accession": "AD0430654",
+     "page": 6,
+     "page_start": 6,
+     "page_end": 7,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "3a713d9a-b839-532d-bdf1-9c0424ea2300",
+     "accession": "ADA230012",
+     "page": 84,
+     "page_start": 84,
+     "page_end": 84,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "3a713d9a-b839-532d-bdf1-9c0424ea2300",
+      "page": 84
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "2d21a960-91fd-5013-b862-6056115ad896",
+     "accession": "ADA105067",
+     "page": 35,
+     "page_start": 35,
+     "page_end": 36,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "00c3b830-483b-52d9-9d1c-5d0bd30342a3",
+     "accession": "ADA407973",
+     "page": 35,
+     "page_start": 35,
+     "page_end": 35,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "00c3b830-483b-52d9-9d1c-5d0bd30342a3",
+      "page": 35
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 47,
+   "query": "software reliability growth model",
+   "status": 200,
+   "s": 9.34,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 9336,
+    "embed_visual_ms": 552,
+    "embed_text_ms": 20,
+    "text_ms": 415,
+    "visual_ms": 8345
+   },
+   "map_generation": null,
+   "visual_rows": 14,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+     "accession": "ADA268966",
+     "page": 31,
+     "page_start": 31,
+     "page_end": 31,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+      "page": 31
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+     "accession": "ADA268966",
+     "page": 31,
+     "page_start": 31,
+     "page_end": 31,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+      "page": 31
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+     "accession": "ADA268966",
+     "page": 25,
+     "page_start": 25,
+     "page_end": 25,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "6157381d-9b39-5b13-9ea2-b60df9c9f8bf",
+     "accession": "ADA278419",
+     "page": 67,
+     "page_start": 67,
+     "page_end": 67,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "6157381d-9b39-5b13-9ea2-b60df9c9f8bf",
+      "page": 67
+     },
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+     "accession": "ADA268966",
+     "page": 23,
+     "page_start": 23,
+     "page_end": 23,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 48,
+   "query": "human factors in cockpit display design",
+   "status": 200,
+   "s": 6.22,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 6220,
+    "embed_visual_ms": 534,
+    "embed_text_ms": 22,
+    "text_ms": 339,
+    "visual_ms": 5320
+   },
+   "map_generation": null,
+   "visual_rows": 16,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "1b0b4232-eab6-568a-9591-6fdb9053b6d9",
+     "accession": "ADA250719",
+     "page": 15,
+     "page_start": 15,
+     "page_end": 15,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "1b0b4232-eab6-568a-9591-6fdb9053b6d9",
+      "page": 15
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "9d58f4d8-4409-5301-912d-e8f9ec151422",
+     "accession": "AD0684849",
+     "page": 335,
+     "page_start": 335,
+     "page_end": 335,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "1524c2f1-9772-526f-9012-92babbfb517f",
+     "accession": "AD0273831",
+     "page": 74,
+     "page_start": 74,
+     "page_end": 74,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "1524c2f1-9772-526f-9012-92babbfb517f",
+      "page": 74
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "2f84182f-3c01-54e3-a95d-95db51221682",
+     "accession": "ADA166653",
+     "page": 12,
+     "page_start": 12,
+     "page_end": 12,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "2f84182f-3c01-54e3-a95d-95db51221682",
+     "accession": "ADA166653",
+     "page": 223,
+     "page_start": 223,
+     "page_end": 223,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 49,
+   "query": "tank gun stabilization system",
+   "status": 200,
+   "s": 4.09,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 4090,
+    "embed_visual_ms": 559,
+    "embed_text_ms": 20,
+    "text_ms": 328,
+    "visual_ms": 3178
+   },
+   "map_generation": null,
+   "visual_rows": 14,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "8e8387ab-ca02-55f3-8845-a60385cf128b",
+     "accession": "ADA038394",
+     "page": 9,
+     "page_start": 9,
+     "page_end": 9,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "8e8387ab-ca02-55f3-8845-a60385cf128b",
+      "page": 9
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "3402809d-b51f-57db-a27c-dc1ffa22e8a0",
+     "accession": "ADA007135",
+     "page": 120,
+     "page_start": 120,
+     "page_end": 120,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "3402809d-b51f-57db-a27c-dc1ffa22e8a0",
+      "page": 120
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "8e8387ab-ca02-55f3-8845-a60385cf128b",
+     "accession": "ADA038394",
+     "page": 10,
+     "page_start": 10,
+     "page_end": 10,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "8e8387ab-ca02-55f3-8845-a60385cf128b",
+      "page": 10
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "3402809d-b51f-57db-a27c-dc1ffa22e8a0",
+     "accession": "ADA007135",
+     "page": 3,
+     "page_start": 3,
+     "page_end": 3,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "3402809d-b51f-57db-a27c-dc1ffa22e8a0",
+     "accession": "ADA007135",
+     "page": 38,
+     "page_start": 38,
+     "page_end": 39,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    }
+   ],
+   "error": null
+  },
+  {
+   "i": 50,
+   "query": "parachute deployment dynamics",
+   "status": 200,
+   "s": 4.5,
+   "mode": "fusion",
+   "warnings": [],
+   "timings": {
+    "total_ms": 4490,
+    "embed_visual_ms": 540,
+    "embed_text_ms": 17,
+    "text_ms": 412,
+    "visual_ms": 3516
+   },
+   "map_generation": null,
+   "visual_rows": 15,
+   "hits": [
+    {
+     "rank": 1,
+     "doc_id": "874b4a06-b4e4-5eb0-b198-2e9bf336be85",
+     "accession": "ADA438264",
+     "page": 11,
+     "page_start": 11,
+     "page_end": 11,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "874b4a06-b4e4-5eb0-b198-2e9bf336be85",
+      "page": 11
+     },
+     "map": null
+    },
+    {
+     "rank": 2,
+     "doc_id": "7b5eaab0-202c-516d-837e-f02210b85087",
+     "accession": "AD1029880",
+     "page": 39,
+     "page_start": 39,
+     "page_end": 39,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "7b5eaab0-202c-516d-837e-f02210b85087",
+      "page": 39
+     },
+     "map": null
+    },
+    {
+     "rank": 3,
+     "doc_id": "874b4a06-b4e4-5eb0-b198-2e9bf336be85",
+     "accession": "ADA438264",
+     "page": 29,
+     "page_start": 29,
+     "page_end": 29,
+     "confidence": "high",
+     "page_image": {
+      "doc_id": "874b4a06-b4e4-5eb0-b198-2e9bf336be85",
+      "page": 29
+     },
+     "map": null
+    },
+    {
+     "rank": 4,
+     "doc_id": "af2664e8-7632-534c-a53a-868f89712e12",
+     "accession": "ADA397071",
+     "page": 126,
+     "page_start": 126,
+     "page_end": 126,
+     "confidence": "medium",
+     "page_image": null,
+     "map": null
+    },
+    {
+     "rank": 5,
+     "doc_id": "5311cced-b45e-5145-abc7-4a4af5ae1d63",
+     "accession": "AD0809829",
+     "page": 51,
+     "page_start": 51,
+     "page_end": 51,
+     "confidence": "medium",
+     "page_image": {
+      "doc_id": "5311cced-b45e-5145-abc7-4a4af5ae1d63",
+      "page": 51
+     },
+     "map": null
+    }
+   ],
+   "error": null
+  }
+ ],
+ "overlays": [
+  {
+   "q": 1,
+   "rank": 2,
+   "doc_id": "2246f383-7d9b-510c-88d3-d5094cb31940",
+   "page": 56,
+   "status": 200,
+   "s": 0.54,
+   "error": null,
+   "h": 41,
+   "w": 31,
+   "squares": 1271,
+   "colored": 343,
+   "p50": 0.13700787401574804,
+   "p90": 0.42047244094488184,
+   "p99": 0.6661417322834645,
+   "max": 0.7748031496062991
+  },
+  {
+   "q": 1,
+   "rank": 4,
+   "doc_id": "2246f383-7d9b-510c-88d3-d5094cb31940",
+   "page": 54,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 41,
+   "w": 31,
+   "squares": 1271,
+   "colored": 329,
+   "p50": 0.1795275590551181,
+   "p90": 0.38267716535433066,
+   "p99": 0.6661417322834645,
+   "max": 0.7606299212598425
+  },
+  {
+   "q": 2,
+   "rank": 1,
+   "doc_id": "0ca67f4b-f114-5419-98b9-c0b4063c5d91",
+   "page": 1,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 531,
+   "p50": 0.2692913385826771,
+   "p90": 0.5716535433070866,
+   "p99": 0.7275590551181103,
+   "max": 0.8031496062992126
+  },
+  {
+   "q": 2,
+   "rank": 3,
+   "doc_id": "2b305454-cd85-5a75-a555-e7d76c91cc3d",
+   "page": 7,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 535,
+   "p50": 0.18425196850393702,
+   "p90": 0.5716535433070866,
+   "p99": 0.7086614173228346,
+   "max": 0.8409448818897637
+  },
+  {
+   "q": 2,
+   "rank": 5,
+   "doc_id": "2b305454-cd85-5a75-a555-e7d76c91cc3d",
+   "page": 11,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 662,
+   "p50": 0.25039370078740153,
+   "p90": 0.5007874015748031,
+   "p99": 0.7181102362204724,
+   "max": 0.8692913385826772
+  },
+  {
+   "q": 3,
+   "rank": 1,
+   "doc_id": "e1cdf530-33ed-5f37-95cd-b73db5ca04f9",
+   "page": 57,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 526,
+   "p50": 0.1984251968503937,
+   "p90": 0.505511811023622,
+   "p99": 0.7228346456692913,
+   "max": 0.8078740157480315
+  },
+  {
+   "q": 3,
+   "rank": 3,
+   "doc_id": "2bbb9a3c-2911-55cd-a822-78ea4ff1b6d6",
+   "page": 18,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 79,
+   "p50": 0.2031496062992126,
+   "p90": 0.5905511811023622,
+   "p99": 0.7464566929133858,
+   "max": 0.7795275590551181
+  },
+  {
+   "q": 3,
+   "rank": 5,
+   "doc_id": "2bbb9a3c-2911-55cd-a822-78ea4ff1b6d6",
+   "page": 58,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 500,
+   "p50": 0.1795275590551181,
+   "p90": 0.3496062992125984,
+   "p99": 0.7417322834645669,
+   "max": 0.8409448818897637
+  },
+  {
+   "q": 4,
+   "rank": 1,
+   "doc_id": "faac118b-0e07-5d6e-933c-71c6b3f3076d",
+   "page": 25,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 397,
+   "p50": 0.1795275590551181,
+   "p90": 0.505511811023622,
+   "p99": 0.7039370078740157,
+   "max": 0.8740157480314961
+  },
+  {
+   "q": 4,
+   "rank": 3,
+   "doc_id": "342b46d6-0e9d-58b1-aa9c-c0688eed273e",
+   "page": 8,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 639,
+   "p50": 0.1937007874015748,
+   "p90": 0.45354330708661417,
+   "p99": 0.7322834645669292,
+   "max": 0.8881889763779528
+  },
+  {
+   "q": 5,
+   "rank": 4,
+   "doc_id": "94962352-0016-59c8-acf6-db281b15520b",
+   "page": 5,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 42,
+   "w": 30,
+   "squares": 1260,
+   "colored": 632,
+   "p50": 0.28346456692913385,
+   "p90": 0.552755905511811,
+   "p99": 0.7417322834645669,
+   "max": 0.7984251968503937
+  },
+  {
+   "q": 6,
+   "rank": 3,
+   "doc_id": "eb8fe7c9-0da0-5865-bf71-70a23432f096",
+   "page": 33,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 433,
+   "p50": 0.1889763779527559,
+   "p90": 0.4110236220472441,
+   "p99": 0.7133858267716536,
+   "max": 0.8031496062992126
+  },
+  {
+   "q": 6,
+   "rank": 5,
+   "doc_id": "e553b628-6648-5091-adc3-3e20f1e13509",
+   "page": 106,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 579,
+   "p50": 0.1700787401574803,
+   "p90": 0.3968503937007874,
+   "p99": 0.7275590551181103,
+   "max": 0.784251968503937
+  },
+  {
+   "q": 7,
+   "rank": 1,
+   "doc_id": "53c90e8e-c894-5d66-902a-cb42b9babed1",
+   "page": 56,
+   "status": 200,
+   "s": 0.34,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 592,
+   "p50": 0.1984251968503937,
+   "p90": 0.49133858267716535,
+   "p99": 0.7748031496062991,
+   "max": 0.8173228346456692
+  },
+  {
+   "q": 7,
+   "rank": 3,
+   "doc_id": "fdc55726-f217-5c11-b090-4d27208a02c3",
+   "page": 50,
+   "status": 200,
+   "s": 0.4,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 540,
+   "p50": 0.1748031496062992,
+   "p90": 0.5149606299212598,
+   "p99": 0.7511811023622047,
+   "max": 0.7748031496062991
+  },
+  {
+   "q": 7,
+   "rank": 5,
+   "doc_id": "e95459eb-c9dd-5968-92fb-e58483b0d55a",
+   "page": 196,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 666,
+   "p50": 0.16535433070866143,
+   "p90": 0.3921259842519685,
+   "p99": 0.6850393700787402,
+   "max": 0.8173228346456692
+  },
+  {
+   "q": 8,
+   "rank": 2,
+   "doc_id": "5d6f25c8-2230-5019-b8da-dee3d6b680b0",
+   "page": 4,
+   "status": 200,
+   "s": 0.37,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 652,
+   "p50": 0.1984251968503937,
+   "p90": 0.46299212598425193,
+   "p99": 0.7937007874015748,
+   "max": 0.8409448818897637
+  },
+  {
+   "q": 8,
+   "rank": 4,
+   "doc_id": "76828077-eeca-5d03-9545-bea280e0548e",
+   "page": 257,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 322,
+   "p50": 0.12755905511811025,
+   "p90": 0.4346456692913386,
+   "p99": 0.7748031496062991,
+   "max": 0.8125984251968504
+  },
+  {
+   "q": 9,
+   "rank": 1,
+   "doc_id": "6feef82e-c981-5f16-8f7c-065aa4d51be5",
+   "page": 5,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 509,
+   "p50": 0.1700787401574803,
+   "p90": 0.4818897637795275,
+   "p99": 0.6992125984251968,
+   "max": 0.7606299212598425
+  },
+  {
+   "q": 9,
+   "rank": 4,
+   "doc_id": "cbf6a56e-7a93-5985-8c80-47e0c3b3e54b",
+   "page": 28,
+   "status": 200,
+   "s": 0.38,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 1229,
+   "p50": 0.2173228346456693,
+   "p90": 0.48661417322834644,
+   "p99": 0.7322834645669292,
+   "max": 0.8078740157480315
+  },
+  {
+   "q": 10,
+   "rank": 1,
+   "doc_id": "3e5c0516-1a7d-54e3-b948-cce3a6a4b6ec",
+   "page": 237,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 543,
+   "p50": 0.1748031496062992,
+   "p90": 0.42992125984251967,
+   "p99": 0.7133858267716536,
+   "max": 0.8456692913385826
+  },
+  {
+   "q": 10,
+   "rank": 2,
+   "doc_id": "3e5c0516-1a7d-54e3-b948-cce3a6a4b6ec",
+   "page": 266,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 706,
+   "p50": 0.1889763779527559,
+   "p90": 0.4110236220472441,
+   "p99": 0.7511811023622047,
+   "max": 0.8645669291338584
+  },
+  {
+   "q": 10,
+   "rank": 3,
+   "doc_id": "e5043ffb-310b-581a-a6c4-46e225ec1214",
+   "page": 1,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 630,
+   "p50": 0.1748031496062992,
+   "p90": 0.4346456692913386,
+   "p99": 0.7133858267716536,
+   "max": 0.8409448818897637
+  },
+  {
+   "q": 11,
+   "rank": 2,
+   "doc_id": "b209a81d-812f-50a3-a197-183aa65c97a1",
+   "page": 3,
+   "status": 200,
+   "s": 0.26,
+   "error": null,
+   "h": 31,
+   "w": 40,
+   "squares": 1240,
+   "colored": 1098,
+   "p50": 0.16535433070866143,
+   "p90": 0.5716535433070866,
+   "p99": 0.784251968503937,
+   "max": 0.8881889763779528
+  },
+  {
+   "q": 11,
+   "rank": 4,
+   "doc_id": "601f98bb-4450-53d5-82a8-b2946404c302",
+   "page": 8,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 971,
+   "p50": 0.16062992125984252,
+   "p90": 0.5007874015748031,
+   "p99": 0.689763779527559,
+   "max": 0.7984251968503937
+  },
+  {
+   "q": 12,
+   "rank": 2,
+   "doc_id": "ced44387-ee24-5e68-a19a-acf772d64bfa",
+   "page": 41,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 299,
+   "p50": 0.18425196850393702,
+   "p90": 0.32125984251968503,
+   "p99": 0.5763779527559054,
+   "max": 0.7795275590551181
+  },
+  {
+   "q": 12,
+   "rank": 4,
+   "doc_id": "a984a63a-e74f-5b81-9145-94041aad3c3c",
+   "page": 214,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 327,
+   "p50": 0.1937007874015748,
+   "p90": 0.3874015748031496,
+   "p99": 0.6377952755905513,
+   "max": 0.7133858267716536
+  },
+  {
+   "q": 13,
+   "rank": 1,
+   "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+   "page": 57,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 471,
+   "p50": 0.1748031496062992,
+   "p90": 0.46299212598425193,
+   "p99": 0.7559055118110236,
+   "max": 0.8267716535433071
+  },
+  {
+   "q": 13,
+   "rank": 2,
+   "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+   "page": 60,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 741,
+   "p50": 0.24094488188976376,
+   "p90": 0.5291338582677165,
+   "p99": 0.7653543307086613,
+   "max": 0.8173228346456692
+  },
+  {
+   "q": 13,
+   "rank": 3,
+   "doc_id": "a6bd5a2c-dfde-5154-84df-edca9cf022f0",
+   "page": 59,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 805,
+   "p50": 0.23622047244094488,
+   "p90": 0.458267716535433,
+   "p99": 0.7086614173228346,
+   "max": 0.7937007874015748
+  },
+  {
+   "q": 14,
+   "rank": 1,
+   "doc_id": "b5c68c57-7fe4-5d26-934f-cb6f5247fd6a",
+   "page": 21,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 555,
+   "p50": 0.2173228346456693,
+   "p90": 0.4818897637795275,
+   "p99": 0.6661417322834645,
+   "max": 0.7133858267716536
+  },
+  {
+   "q": 14,
+   "rank": 2,
+   "doc_id": "b5c68c57-7fe4-5d26-934f-cb6f5247fd6a",
+   "page": 22,
+   "status": 200,
+   "s": 0.24,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 311,
+   "p50": 0.14645669291338584,
+   "p90": 0.48661417322834644,
+   "p99": 0.6803149606299213,
+   "max": 0.7322834645669292
+  },
+  {
+   "q": 14,
+   "rank": 4,
+   "doc_id": "957986f8-d958-5f3e-90db-fb08b57c7f9d",
+   "page": 4,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 222,
+   "p50": 0.11338582677165354,
+   "p90": 0.415748031496063,
+   "p99": 0.6566929133858268,
+   "max": 0.7039370078740157
+  },
+  {
+   "q": 15,
+   "rank": 2,
+   "doc_id": "d746b2ad-abd6-5802-bc2d-1f4cb681c45c",
+   "page": 4,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 594,
+   "p50": 0.1937007874015748,
+   "p90": 0.47244094488188976,
+   "p99": 0.6850393700787402,
+   "max": 0.8740157480314961
+  },
+  {
+   "q": 15,
+   "rank": 4,
+   "doc_id": "62f67bf5-1667-53db-9bd4-2e0fcdf2f0a3",
+   "page": 17,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 762,
+   "p50": 0.1889763779527559,
+   "p90": 0.4393700787401575,
+   "p99": 0.6425196850393701,
+   "max": 0.8503937007874015
+  },
+  {
+   "q": 16,
+   "rank": 1,
+   "doc_id": "2fdb57bc-3ea0-59b6-80b1-b43dea7de7c4",
+   "page": 12,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 827,
+   "p50": 0.10866141732283464,
+   "p90": 0.2740157480314961,
+   "p99": 0.647244094488189,
+   "max": 0.8125984251968504
+  },
+  {
+   "q": 16,
+   "rank": 2,
+   "doc_id": "2501b395-6c07-59ef-a586-2869150797b4",
+   "page": 4,
+   "status": 200,
+   "s": 0.36,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 206,
+   "p50": 0.1700787401574803,
+   "p90": 0.4393700787401575,
+   "p99": 0.6236220472440944,
+   "max": 0.7039370078740157
+  },
+  {
+   "q": 16,
+   "rank": 5,
+   "doc_id": "f0f3e199-322d-5fa7-bfd9-26954b73b9c2",
+   "page": 90,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 197,
+   "p50": 0.07086614173228346,
+   "p90": 0.25039370078740153,
+   "p99": 0.6141732283464566,
+   "max": 0.7086614173228346
+  },
+  {
+   "q": 17,
+   "rank": 1,
+   "doc_id": "63d38dc6-6d58-5f76-b9a8-c248b67f161a",
+   "page": 264,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 41,
+   "w": 30,
+   "squares": 1230,
+   "colored": 609,
+   "p50": 0.1984251968503937,
+   "p90": 0.458267716535433,
+   "p99": 0.6803149606299213,
+   "max": 0.7370078740157481
+  },
+  {
+   "q": 17,
+   "rank": 2,
+   "doc_id": "c54fd10b-6e98-52f0-9f50-2319580e038f",
+   "page": 264,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 41,
+   "w": 30,
+   "squares": 1230,
+   "colored": 609,
+   "p50": 0.1984251968503937,
+   "p90": 0.458267716535433,
+   "p99": 0.6803149606299213,
+   "max": 0.7370078740157481
+  },
+  {
+   "q": 17,
+   "rank": 3,
+   "doc_id": "42af8ed4-0da3-5fa2-8883-5805ad2e45df",
+   "page": 264,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 41,
+   "w": 30,
+   "squares": 1230,
+   "colored": 609,
+   "p50": 0.1984251968503937,
+   "p90": 0.458267716535433,
+   "p99": 0.6803149606299213,
+   "max": 0.7370078740157481
+  },
+  {
+   "q": 18,
+   "rank": 1,
+   "doc_id": "79562d1b-f561-5808-aff4-993dd7d1ade2",
+   "page": 29,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 559,
+   "p50": 0.1937007874015748,
+   "p90": 0.5763779527559054,
+   "p99": 0.6944881889763779,
+   "max": 0.7417322834645669
+  },
+  {
+   "q": 18,
+   "rank": 5,
+   "doc_id": "a3e3ee4c-4e9f-5fe9-abb7-f9aeaafdf46a",
+   "page": 102,
+   "status": 200,
+   "s": 0.35,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 420,
+   "p50": 0.14645669291338584,
+   "p90": 0.4110236220472441,
+   "p99": 0.6377952755905513,
+   "max": 0.7275590551181103
+  },
+  {
+   "q": 19,
+   "rank": 1,
+   "doc_id": "f6560c3d-cae3-5f7a-98fa-d9f0fc6ba78c",
+   "page": 9,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 594,
+   "p50": 0.1700787401574803,
+   "p90": 0.3921259842519685,
+   "p99": 0.784251968503937,
+   "max": 0.8598425196850393
+  },
+  {
+   "q": 19,
+   "rank": 3,
+   "doc_id": "8a96246d-6a8a-5ed7-8c54-a388f15221e2",
+   "page": 34,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 681,
+   "p50": 0.1700787401574803,
+   "p90": 0.458267716535433,
+   "p99": 0.7606299212598425,
+   "max": 0.8220472440944881
+  },
+  {
+   "q": 19,
+   "rank": 5,
+   "doc_id": "9b4fc441-eed0-5289-a7b6-8f8702865963",
+   "page": 24,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 947,
+   "p50": 0.2078740157480315,
+   "p90": 0.5244094488188976,
+   "p99": 0.7086614173228346,
+   "max": 0.8362204724409449
+  },
+  {
+   "q": 20,
+   "rank": 1,
+   "doc_id": "574195af-54fb-5b43-b0f0-b0a9ee96e340",
+   "page": 3,
+   "status": 200,
+   "s": 0.38,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 803,
+   "p50": 0.21259842519685038,
+   "p90": 0.4393700787401575,
+   "p99": 0.689763779527559,
+   "max": 0.8031496062992126
+  },
+  {
+   "q": 20,
+   "rank": 2,
+   "doc_id": "574195af-54fb-5b43-b0f0-b0a9ee96e340",
+   "page": 3,
+   "status": 200,
+   "s": 0.2,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 803,
+   "p50": 0.21259842519685038,
+   "p90": 0.4393700787401575,
+   "p99": 0.689763779527559,
+   "max": 0.8031496062992126
+  },
+  {
+   "q": 20,
+   "rank": 3,
+   "doc_id": "ea2302f5-4a51-506c-9b86-0c87b4fdd461",
+   "page": 135,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 798,
+   "p50": 0.11811023622047244,
+   "p90": 0.3543307086614173,
+   "p99": 0.6661417322834645,
+   "max": 0.7795275590551181
+  },
+  {
+   "q": 21,
+   "rank": 1,
+   "doc_id": "75470bb0-eec6-5773-8914-e3abf94be850",
+   "page": 87,
+   "status": 200,
+   "s": 0.44,
+   "error": null,
+   "h": 42,
+   "w": 30,
+   "squares": 1260,
+   "colored": 703,
+   "p50": 0.24094488188976376,
+   "p90": 0.47716535433070867,
+   "p99": 0.7937007874015748,
+   "max": 0.8645669291338584
+  },
+  {
+   "q": 21,
+   "rank": 3,
+   "doc_id": "4173aedd-0e58-5a19-9946-659b3d02bedd",
+   "page": 17,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 589,
+   "p50": 0.13700787401574804,
+   "p90": 0.4346456692913386,
+   "p99": 0.7559055118110236,
+   "max": 0.8456692913385826
+  },
+  {
+   "q": 22,
+   "rank": 1,
+   "doc_id": "9a01d632-8ba3-5fd1-9328-de64cc1e0e47",
+   "page": 5,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 41,
+   "w": 30,
+   "squares": 1230,
+   "colored": 504,
+   "p50": 0.1889763779527559,
+   "p90": 0.3968503937007874,
+   "p99": 0.6094488188976378,
+   "max": 0.6519685039370079
+  },
+  {
+   "q": 22,
+   "rank": 2,
+   "doc_id": "94dd2941-2f00-5f79-823e-21e3a90ab42d",
+   "page": 121,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 655,
+   "p50": 0.1559055118110236,
+   "p90": 0.36850393700787404,
+   "p99": 0.6047244094488189,
+   "max": 0.6803149606299213
+  },
+  {
+   "q": 22,
+   "rank": 4,
+   "doc_id": "fce9d745-63c2-5637-8c8f-9469934afe02",
+   "page": 9,
+   "status": 200,
+   "s": 0.36,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 752,
+   "p50": 0.16062992125984252,
+   "p90": 0.3448818897637795,
+   "p99": 0.5669291338582677,
+   "max": 0.6803149606299213
+  },
+  {
+   "q": 23,
+   "rank": 1,
+   "doc_id": "480d42c9-703a-588c-a2da-975701304b4d",
+   "page": 111,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 39,
+   "w": 32,
+   "squares": 1248,
+   "colored": 653,
+   "p50": 0.1700787401574803,
+   "p90": 0.4393700787401575,
+   "p99": 0.689763779527559,
+   "max": 0.7370078740157481
+  },
+  {
+   "q": 23,
+   "rank": 2,
+   "doc_id": "b904a819-dafb-5fc0-b596-c1c93bbb69d9",
+   "page": 173,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 1209,
+   "p50": 0.16062992125984252,
+   "p90": 0.47716535433070867,
+   "p99": 0.6992125984251968,
+   "max": 0.7795275590551181
+  },
+  {
+   "q": 24,
+   "rank": 1,
+   "doc_id": "e04b4af6-464d-5ccd-a356-1f2bdef0c2e4",
+   "page": 19,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 506,
+   "p50": 0.2740157480314961,
+   "p90": 0.5007874015748031,
+   "p99": 0.7133858267716536,
+   "max": 0.7700787401574802
+  },
+  {
+   "q": 24,
+   "rank": 5,
+   "doc_id": "3f7c9e58-950b-55e7-ba92-cd36c999dfbb",
+   "page": 32,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 449,
+   "p50": 0.2031496062992126,
+   "p90": 0.49133858267716535,
+   "p99": 0.7228346456692913,
+   "max": 0.788976377952756
+  },
+  {
+   "q": 25,
+   "rank": 1,
+   "doc_id": "fe5b8a9c-8b9d-52e5-ac00-6d836fb14e27",
+   "page": 10,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 1230,
+   "p50": 0.1937007874015748,
+   "p90": 0.458267716535433,
+   "p99": 0.7322834645669292,
+   "max": 0.8976377952755905
+  },
+  {
+   "q": 25,
+   "rank": 3,
+   "doc_id": "025484b4-aa2d-5bd6-ada6-5988e07c66df",
+   "page": 127,
+   "status": 200,
+   "s": 0.35,
+   "error": null,
+   "h": 41,
+   "w": 30,
+   "squares": 1230,
+   "colored": 600,
+   "p50": 0.1748031496062992,
+   "p90": 0.3874015748031496,
+   "p99": 0.7228346456692913,
+   "max": 0.9307086614173228
+  },
+  {
+   "q": 25,
+   "rank": 5,
+   "doc_id": "025484b4-aa2d-5bd6-ada6-5988e07c66df",
+   "page": 119,
+   "status": 200,
+   "s": 0.25,
+   "error": null,
+   "h": 41,
+   "w": 30,
+   "squares": 1230,
+   "colored": 665,
+   "p50": 0.2173228346456693,
+   "p90": 0.4818897637795275,
+   "p99": 0.689763779527559,
+   "max": 0.8834645669291339
+  },
+  {
+   "q": 26,
+   "rank": 1,
+   "doc_id": "6418dbc0-d77a-5c0f-aa17-1c7b87a43d33",
+   "page": 246,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 41,
+   "w": 30,
+   "squares": 1230,
+   "colored": 872,
+   "p50": 0.2173228346456693,
+   "p90": 0.5244094488188976,
+   "p99": 0.7228346456692913,
+   "max": 0.8598425196850393
+  },
+  {
+   "q": 26,
+   "rank": 3,
+   "doc_id": "56920fc5-c596-55a5-991c-f0df51d20ae5",
+   "page": 94,
+   "status": 200,
+   "s": 0.36,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 437,
+   "p50": 0.13700787401574804,
+   "p90": 0.4960629921259842,
+   "p99": 0.7133858267716536,
+   "max": 0.788976377952756
+  },
+  {
+   "q": 27,
+   "rank": 1,
+   "doc_id": "1d23ff26-2fd4-5573-9657-bac8c742eb74",
+   "page": 8,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 513,
+   "p50": 0.22677165354330708,
+   "p90": 0.5858267716535434,
+   "p99": 0.7748031496062991,
+   "max": 0.831496062992126
+  },
+  {
+   "q": 27,
+   "rank": 2,
+   "doc_id": "b54273d2-0d21-5ce6-88cc-8584b90e631d",
+   "page": 116,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 542,
+   "p50": 0.16062992125984252,
+   "p90": 0.47716535433070867,
+   "p99": 0.7417322834645669,
+   "max": 0.8267716535433071
+  },
+  {
+   "q": 27,
+   "rank": 4,
+   "doc_id": "cad23a6c-5cbb-50ea-b80d-98f19990621c",
+   "page": 18,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 361,
+   "p50": 0.16535433070866143,
+   "p90": 0.44881889763779526,
+   "p99": 0.7559055118110236,
+   "max": 0.8267716535433071
+  },
+  {
+   "q": 28,
+   "rank": 1,
+   "doc_id": "2bf30879-f201-513e-8117-72db290244d4",
+   "page": 32,
+   "status": 200,
+   "s": 0.35,
+   "error": null,
+   "h": 41,
+   "w": 31,
+   "squares": 1271,
+   "colored": 508,
+   "p50": 0.14173228346456693,
+   "p90": 0.3496062992125984,
+   "p99": 0.6755905511811023,
+   "max": 0.784251968503937
+  },
+  {
+   "q": 28,
+   "rank": 3,
+   "doc_id": "64114061-fd3f-5d3f-ab4c-79ccc01a8747",
+   "page": 168,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 39,
+   "w": 32,
+   "squares": 1248,
+   "colored": 404,
+   "p50": 0.13228346456692913,
+   "p90": 0.2929133858267717,
+   "p99": 0.6236220472440944,
+   "max": 0.7322834645669292
+  },
+  {
+   "q": 29,
+   "rank": 1,
+   "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+   "page": 3,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 805,
+   "p50": 0.15118110236220472,
+   "p90": 0.42047244094488184,
+   "p99": 0.7181102362204724,
+   "max": 0.831496062992126
+  },
+  {
+   "q": 29,
+   "rank": 2,
+   "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+   "page": 3,
+   "status": 200,
+   "s": 0.18,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 805,
+   "p50": 0.15118110236220472,
+   "p90": 0.42047244094488184,
+   "p99": 0.7181102362204724,
+   "max": 0.831496062992126
+  },
+  {
+   "q": 29,
+   "rank": 3,
+   "doc_id": "9840345a-aa71-569b-a868-a03f748b89e6",
+   "page": 38,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 687,
+   "p50": 0.14173228346456693,
+   "p90": 0.4015748031496063,
+   "p99": 0.6566929133858268,
+   "max": 0.788976377952756
+  },
+  {
+   "q": 30,
+   "rank": 1,
+   "doc_id": "01ed2dce-0e38-5461-97b2-18da1f17a44b",
+   "page": 820,
+   "status": 200,
+   "s": 0.34,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 675,
+   "p50": 0.10393700787401575,
+   "p90": 0.3779527559055118,
+   "p99": 0.7133858267716536,
+   "max": 0.8173228346456692
+  },
+  {
+   "q": 30,
+   "rank": 5,
+   "doc_id": "758b68bb-74f8-5bd0-9428-868557837eba",
+   "page": 61,
+   "status": 200,
+   "s": 0.34,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 481,
+   "p50": 0.13700787401574804,
+   "p90": 0.3354330708661417,
+   "p99": 0.7700787401574802,
+   "max": 0.831496062992126
+  },
+  {
+   "q": 31,
+   "rank": 1,
+   "doc_id": "7d4aff76-be2f-53a9-9663-5c3c51459b4c",
+   "page": 157,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 408,
+   "p50": 0.14173228346456693,
+   "p90": 0.47244094488188976,
+   "p99": 0.7133858267716536,
+   "max": 0.788976377952756
+  },
+  {
+   "q": 31,
+   "rank": 2,
+   "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+   "page": 135,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 42,
+   "w": 30,
+   "squares": 1260,
+   "colored": 559,
+   "p50": 0.12755905511811025,
+   "p90": 0.5149606299212598,
+   "p99": 0.7464566929133858,
+   "max": 0.8125984251968504
+  },
+  {
+   "q": 31,
+   "rank": 3,
+   "doc_id": "86fb1ed2-2c36-595d-8484-9181b1f6240a",
+   "page": 90,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 42,
+   "w": 30,
+   "squares": 1260,
+   "colored": 430,
+   "p50": 0.14645669291338584,
+   "p90": 0.5763779527559054,
+   "p99": 0.7133858267716536,
+   "max": 0.7559055118110236
+  },
+  {
+   "q": 32,
+   "rank": 1,
+   "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+   "page": 20,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 1064,
+   "p50": 0.1984251968503937,
+   "p90": 0.4393700787401575,
+   "p99": 0.7322834645669292,
+   "max": 0.831496062992126
+  },
+  {
+   "q": 32,
+   "rank": 2,
+   "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+   "page": 23,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 1053,
+   "p50": 0.12755905511811025,
+   "p90": 0.4346456692913386,
+   "p99": 0.7653543307086613,
+   "max": 0.831496062992126
+  },
+  {
+   "q": 32,
+   "rank": 3,
+   "doc_id": "56874e74-9b6e-5ace-a6f3-58f9a36411f8",
+   "page": 19,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 1082,
+   "p50": 0.1889763779527559,
+   "p90": 0.415748031496063,
+   "p99": 0.6992125984251968,
+   "max": 0.7984251968503937
+  },
+  {
+   "q": 33,
+   "rank": 2,
+   "doc_id": "f00f0f40-e809-5885-9a61-d7cdafd1c04e",
+   "page": 26,
+   "status": 200,
+   "s": 0.34,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 818,
+   "p50": 0.1984251968503937,
+   "p90": 0.4062992125984252,
+   "p99": 0.6803149606299213,
+   "max": 0.788976377952756
+  },
+  {
+   "q": 33,
+   "rank": 4,
+   "doc_id": "f00f0f40-e809-5885-9a61-d7cdafd1c04e",
+   "page": 23,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 787,
+   "p50": 0.1748031496062992,
+   "p90": 0.3448818897637795,
+   "p99": 0.6614173228346457,
+   "max": 0.788976377952756
+  },
+  {
+   "q": 34,
+   "rank": 1,
+   "doc_id": "1cba77d3-39b4-575b-969c-48126c061814",
+   "page": 800,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 42,
+   "w": 30,
+   "squares": 1260,
+   "colored": 855,
+   "p50": 0.08976377952755905,
+   "p90": 0.4062992125984252,
+   "p99": 0.7653543307086613,
+   "max": 0.8078740157480315
+  },
+  {
+   "q": 34,
+   "rank": 4,
+   "doc_id": "9aa01818-0aec-560d-b1e9-8502d4294220",
+   "page": 568,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 316,
+   "p50": 0.10866141732283464,
+   "p90": 0.2881889763779527,
+   "p99": 0.5385826771653542,
+   "max": 0.7464566929133858
+  },
+  {
+   "q": 35,
+   "rank": 1,
+   "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+   "page": 15,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 443,
+   "p50": 0.10393700787401575,
+   "p90": 0.415748031496063,
+   "p99": 0.7133858267716536,
+   "max": 0.784251968503937
+  },
+  {
+   "q": 35,
+   "rank": 2,
+   "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+   "page": 4,
+   "status": 200,
+   "s": 0.24,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 682,
+   "p50": 0.09921259842519685,
+   "p90": 0.3401574803149606,
+   "p99": 0.6094488188976378,
+   "max": 0.7417322834645669
+  },
+  {
+   "q": 35,
+   "rank": 3,
+   "doc_id": "e8ae5053-2ecc-5dd2-89ad-9bd874286da9",
+   "page": 15,
+   "status": 200,
+   "s": 0.16,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 443,
+   "p50": 0.10393700787401575,
+   "p90": 0.415748031496063,
+   "p99": 0.7133858267716536,
+   "max": 0.784251968503937
+  },
+  {
+   "q": 36,
+   "rank": 1,
+   "doc_id": "e9a1ab70-4be4-5746-9ea0-85a0ffd90139",
+   "page": 21,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 41,
+   "w": 31,
+   "squares": 1271,
+   "colored": 450,
+   "p50": 0.16535433070866143,
+   "p90": 0.5433070866141732,
+   "p99": 0.7275590551181103,
+   "max": 0.7795275590551181
+  },
+  {
+   "q": 36,
+   "rank": 2,
+   "doc_id": "d5b37f34-1d78-59d5-a4c9-e10219a20057",
+   "page": 165,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 39,
+   "w": 32,
+   "squares": 1248,
+   "colored": 432,
+   "p50": 0.18425196850393702,
+   "p90": 0.42519685039370075,
+   "p99": 0.6992125984251968,
+   "max": 0.7322834645669292
+  },
+  {
+   "q": 36,
+   "rank": 3,
+   "doc_id": "f0b19aa4-d4a1-56d9-8faf-793e95b8b20d",
+   "page": 2,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 42,
+   "w": 30,
+   "squares": 1260,
+   "colored": 615,
+   "p50": 0.12755905511811025,
+   "p90": 0.3874015748031496,
+   "p99": 0.6944881889763779,
+   "max": 0.7511811023622047
+  },
+  {
+   "q": 37,
+   "rank": 1,
+   "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+   "page": 6,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 653,
+   "p50": 0.1559055118110236,
+   "p90": 0.458267716535433,
+   "p99": 0.7322834645669292,
+   "max": 0.8267716535433071
+  },
+  {
+   "q": 37,
+   "rank": 2,
+   "doc_id": "9a6b2ce2-51e5-5bea-bbfd-62e439115584",
+   "page": 7,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 535,
+   "p50": 0.11338582677165354,
+   "p90": 0.24094488188976376,
+   "p99": 0.7653543307086613,
+   "max": 0.8645669291338584
+  },
+  {
+   "q": 37,
+   "rank": 3,
+   "doc_id": "3cf80c99-f25c-5cae-9bb5-872af642d56b",
+   "page": 7,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 627,
+   "p50": 0.24566929133858267,
+   "p90": 0.48661417322834644,
+   "p99": 0.7181102362204724,
+   "max": 0.8362204724409449
+  },
+  {
+   "q": 38,
+   "rank": 1,
+   "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+   "page": 15,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 593,
+   "p50": 0.1700787401574803,
+   "p90": 0.458267716535433,
+   "p99": 0.6755905511811023,
+   "max": 0.7606299212598425
+  },
+  {
+   "q": 38,
+   "rank": 2,
+   "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+   "page": 31,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 467,
+   "p50": 0.13228346456692913,
+   "p90": 0.3732283464566929,
+   "p99": 0.6850393700787402,
+   "max": 0.7322834645669292
+  },
+  {
+   "q": 38,
+   "rank": 3,
+   "doc_id": "27fa5f18-4846-56b9-8d29-4de122a85676",
+   "page": 6,
+   "status": 200,
+   "s": 0.23,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 253,
+   "p50": 0.10866141732283464,
+   "p90": 0.3968503937007874,
+   "p99": 0.6614173228346457,
+   "max": 0.689763779527559
+  },
+  {
+   "q": 39,
+   "rank": 1,
+   "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+   "page": 15,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 491,
+   "p50": 0.1700787401574803,
+   "p90": 0.4393700787401575,
+   "p99": 0.6377952755905513,
+   "max": 0.7464566929133858
+  },
+  {
+   "q": 39,
+   "rank": 2,
+   "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+   "page": 15,
+   "status": 200,
+   "s": 0.17,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 491,
+   "p50": 0.1700787401574803,
+   "p90": 0.4393700787401575,
+   "p99": 0.6377952755905513,
+   "max": 0.7464566929133858
+  },
+  {
+   "q": 39,
+   "rank": 3,
+   "doc_id": "c0b82823-19a5-5316-9d53-280e706d1441",
+   "page": 28,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 585,
+   "p50": 0.18425196850393702,
+   "p90": 0.415748031496063,
+   "p99": 0.647244094488189,
+   "max": 0.7464566929133858
+  },
+  {
+   "q": 40,
+   "rank": 1,
+   "doc_id": "cb535667-b226-598e-b06b-d77c57812b4b",
+   "page": 8,
+   "status": 200,
+   "s": 0.34,
+   "error": null,
+   "h": 41,
+   "w": 31,
+   "squares": 1271,
+   "colored": 744,
+   "p50": 0.14173228346456693,
+   "p90": 0.3968503937007874,
+   "p99": 0.6,
+   "max": 0.7086614173228346
+  },
+  {
+   "q": 40,
+   "rank": 2,
+   "doc_id": "fa2f35f8-093b-5010-83c9-28430fff4a8c",
+   "page": 27,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 454,
+   "p50": 0.1559055118110236,
+   "p90": 0.38267716535433066,
+   "p99": 0.5574803149606299,
+   "max": 0.6708661417322834
+  },
+  {
+   "q": 40,
+   "rank": 3,
+   "doc_id": "fa2f35f8-093b-5010-83c9-28430fff4a8c",
+   "page": 29,
+   "status": 200,
+   "s": 0.24,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 483,
+   "p50": 0.13228346456692913,
+   "p90": 0.32598425196850395,
+   "p99": 0.5763779527559054,
+   "max": 0.689763779527559
+  },
+  {
+   "q": 41,
+   "rank": 2,
+   "doc_id": "bb83bf84-cc5b-5e05-9cac-a2c6e436e79a",
+   "page": 24,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 520,
+   "p50": 0.16062992125984252,
+   "p90": 0.3401574803149606,
+   "p99": 0.6803149606299213,
+   "max": 0.8220472440944881
+  },
+  {
+   "q": 41,
+   "rank": 4,
+   "doc_id": "90a3fd05-c577-5416-83be-c6c51990eb98",
+   "page": 8,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 252,
+   "p50": 0.08976377952755905,
+   "p90": 0.2881889763779527,
+   "p99": 0.6236220472440944,
+   "max": 0.7606299212598425
+  },
+  {
+   "q": 42,
+   "rank": 2,
+   "doc_id": "54bc5783-de99-52da-b5ff-967c4e3dfe9f",
+   "page": 166,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 38,
+   "w": 33,
+   "squares": 1254,
+   "colored": 263,
+   "p50": 0.12283464566929134,
+   "p90": 0.36850393700787404,
+   "p99": 0.5905511811023622,
+   "max": 0.8834645669291339
+  },
+  {
+   "q": 42,
+   "rank": 4,
+   "doc_id": "98f74a92-3e0b-5d7b-bba1-8fdf8f79fa0b",
+   "page": 9,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 706,
+   "p50": 0.2031496062992126,
+   "p90": 0.3496062992125984,
+   "p99": 0.6283464566929133,
+   "max": 0.7559055118110236
+  },
+  {
+   "q": 43,
+   "rank": 1,
+   "doc_id": "ea953ec0-5ae7-5488-9029-bcdb15197b95",
+   "page": 10,
+   "status": 200,
+   "s": 0.34,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 503,
+   "p50": 0.14645669291338584,
+   "p90": 0.38267716535433066,
+   "p99": 0.7559055118110236,
+   "max": 0.8267716535433071
+  },
+  {
+   "q": 43,
+   "rank": 2,
+   "doc_id": "2be608e4-a986-5a27-bbee-00d1894ef991",
+   "page": 15,
+   "status": 200,
+   "s": 0.38,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 1186,
+   "p50": 0.13700787401574804,
+   "p90": 0.458267716535433,
+   "p99": 0.7511811023622047,
+   "max": 0.831496062992126
+  },
+  {
+   "q": 43,
+   "rank": 3,
+   "doc_id": "ea953ec0-5ae7-5488-9029-bcdb15197b95",
+   "page": 9,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 658,
+   "p50": 0.16535433070866143,
+   "p90": 0.5338582677165354,
+   "p99": 0.6850393700787402,
+   "max": 0.7322834645669292
+  },
+  {
+   "q": 44,
+   "rank": 1,
+   "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+   "page": 93,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 303,
+   "p50": 0.1795275590551181,
+   "p90": 0.458267716535433,
+   "p99": 0.7181102362204724,
+   "max": 0.8267716535433071
+  },
+  {
+   "q": 44,
+   "rank": 2,
+   "doc_id": "ddfca421-a534-5fcf-8969-e988b239b867",
+   "page": 24,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 508,
+   "p50": 0.2078740157480315,
+   "p90": 0.5291338582677165,
+   "p99": 0.7559055118110236,
+   "max": 0.8078740157480315
+  },
+  {
+   "q": 44,
+   "rank": 3,
+   "doc_id": "f9da2745-f428-501e-8678-20836b798376",
+   "page": 48,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 583,
+   "p50": 0.23622047244094488,
+   "p90": 0.5196850393700787,
+   "p99": 0.7559055118110236,
+   "max": 0.8220472440944881
+  },
+  {
+   "q": 45,
+   "rank": 1,
+   "doc_id": "76828077-eeca-5d03-9545-bea280e0548e",
+   "page": 300,
+   "status": 200,
+   "s": 0.32,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 620,
+   "p50": 0.1937007874015748,
+   "p90": 0.45354330708661417,
+   "p99": 0.6377952755905513,
+   "max": 0.6803149606299213
+  },
+  {
+   "q": 45,
+   "rank": 3,
+   "doc_id": "0197a15d-3c2c-5521-a26d-303e41311410",
+   "page": 289,
+   "status": 200,
+   "s": 0.25,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 582,
+   "p50": 0.12283464566929134,
+   "p90": 0.3968503937007874,
+   "p99": 0.6377952755905513,
+   "max": 0.7039370078740157
+  },
+  {
+   "q": 46,
+   "rank": 1,
+   "doc_id": "b7a7847e-38dd-5d20-9aff-fa446f512243",
+   "page": 57,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 674,
+   "p50": 0.12755905511811025,
+   "p90": 0.3921259842519685,
+   "p99": 0.6755905511811023,
+   "max": 0.7370078740157481
+  },
+  {
+   "q": 46,
+   "rank": 3,
+   "doc_id": "3a713d9a-b839-532d-bdf1-9c0424ea2300",
+   "page": 84,
+   "status": 200,
+   "s": 0.35,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 582,
+   "p50": 0.15118110236220472,
+   "p90": 0.4110236220472441,
+   "p99": 0.5763779527559054,
+   "max": 0.7511811023622047
+  },
+  {
+   "q": 46,
+   "rank": 5,
+   "doc_id": "00c3b830-483b-52d9-9d1c-5d0bd30342a3",
+   "page": 35,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 513,
+   "p50": 0.1984251968503937,
+   "p90": 0.42519685039370075,
+   "p99": 0.689763779527559,
+   "max": 0.7653543307086613
+  },
+  {
+   "q": 47,
+   "rank": 1,
+   "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+   "page": 31,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 850,
+   "p50": 0.10393700787401575,
+   "p90": 0.32125984251968503,
+   "p99": 0.5480314960629922,
+   "max": 0.6425196850393701
+  },
+  {
+   "q": 47,
+   "rank": 2,
+   "doc_id": "83702f8f-70eb-5871-a855-369c8e736bc0",
+   "page": 31,
+   "status": 200,
+   "s": 0.17,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 850,
+   "p50": 0.10393700787401575,
+   "p90": 0.32125984251968503,
+   "p99": 0.5480314960629922,
+   "max": 0.6425196850393701
+  },
+  {
+   "q": 47,
+   "rank": 4,
+   "doc_id": "6157381d-9b39-5b13-9ea2-b60df9c9f8bf",
+   "page": 67,
+   "status": 200,
+   "s": 0.29,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 496,
+   "p50": 0.11338582677165354,
+   "p90": 0.3070866141732283,
+   "p99": 0.5291338582677165,
+   "max": 0.6
+  },
+  {
+   "q": 48,
+   "rank": 1,
+   "doc_id": "1b0b4232-eab6-568a-9591-6fdb9053b6d9",
+   "page": 15,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 682,
+   "p50": 0.16062992125984252,
+   "p90": 0.3968503937007874,
+   "p99": 0.6614173228346457,
+   "max": 0.8267716535433071
+  },
+  {
+   "q": 48,
+   "rank": 3,
+   "doc_id": "1524c2f1-9772-526f-9012-92babbfb517f",
+   "page": 74,
+   "status": 200,
+   "s": 0.27,
+   "error": null,
+   "h": 39,
+   "w": 32,
+   "squares": 1248,
+   "colored": 105,
+   "p50": 0.1984251968503937,
+   "p90": 0.4346456692913386,
+   "p99": 0.6330708661417322,
+   "max": 0.689763779527559
+  },
+  {
+   "q": 49,
+   "rank": 1,
+   "doc_id": "8e8387ab-ca02-55f3-8845-a60385cf128b",
+   "page": 9,
+   "status": 200,
+   "s": 0.28,
+   "error": null,
+   "h": 39,
+   "w": 32,
+   "squares": 1248,
+   "colored": 231,
+   "p50": 0.08503937007874016,
+   "p90": 0.458267716535433,
+   "p99": 0.7228346456692913,
+   "max": 0.7511811023622047
+  },
+  {
+   "q": 49,
+   "rank": 2,
+   "doc_id": "3402809d-b51f-57db-a27c-dc1ffa22e8a0",
+   "page": 120,
+   "status": 200,
+   "s": 0.33,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 576,
+   "p50": 0.13228346456692913,
+   "p90": 0.3590551181102362,
+   "p99": 0.6519685039370079,
+   "max": 0.7228346456692913
+  },
+  {
+   "q": 49,
+   "rank": 3,
+   "doc_id": "8e8387ab-ca02-55f3-8845-a60385cf128b",
+   "page": 10,
+   "status": 200,
+   "s": 0.26,
+   "error": null,
+   "h": 39,
+   "w": 32,
+   "squares": 1248,
+   "colored": 609,
+   "p50": 0.1559055118110236,
+   "p90": 0.4015748031496063,
+   "p99": 0.6944881889763779,
+   "max": 0.7559055118110236
+  },
+  {
+   "q": 50,
+   "rank": 1,
+   "doc_id": "874b4a06-b4e4-5eb0-b198-2e9bf336be85",
+   "page": 11,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 390,
+   "p50": 0.14173228346456693,
+   "p90": 0.4440944881889764,
+   "p99": 0.6992125984251968,
+   "max": 0.7370078740157481
+  },
+  {
+   "q": 50,
+   "rank": 2,
+   "doc_id": "7b5eaab0-202c-516d-837e-f02210b85087",
+   "page": 39,
+   "status": 200,
+   "s": 0.31,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 394,
+   "p50": 0.1700787401574803,
+   "p90": 0.4062992125984252,
+   "p99": 0.7039370078740157,
+   "max": 0.7228346456692913
+  },
+  {
+   "q": 50,
+   "rank": 3,
+   "doc_id": "874b4a06-b4e4-5eb0-b198-2e9bf336be85",
+   "page": 29,
+   "status": 200,
+   "s": 0.3,
+   "error": null,
+   "h": 40,
+   "w": 31,
+   "squares": 1240,
+   "colored": 642,
+   "p50": 0.15118110236220472,
+   "p90": 0.3401574803149606,
+   "p99": 0.6661417322834645,
+   "max": 0.7228346456692913
+  }
+ ],
+ "page": {
+  "status": 200,
+  "s": 0.18,
+  "bytes": 32778,
+  "png_width": 512,
+  "etag_ok": true,
+  "status_304": 304,
+  "body_304": 0
+ },
+ "map": {
+  "synthetic_generation": "t0",
+  "pages_in_lookup": 23,
+  "map_generations": [
+   "t0"
+  ],
+  "hits_on_map": 23,
+  "hits_not_on_map": 2,
+  "mismatches": 0
+ },
+ "health": {
+  "status": 200,
+  "body": {
+   "ready": true,
+   "models": {
+    "visual": {
+     "name": "TomoroAI/tomoro-colqwen3-embed-4b",
+     "revision": "bf790bd8780b098b86453444632a184bb770be1a"
+    },
+    "text": {
+     "name": "bge-small-en-v1.5"
+    }
+   },
+   "generation": "lan-test-2026-12-15",
+   "map_generation": null
+  },
+  "s": 0.02
+ },
+ "changeA": {
+  "status": 404,
+  "body": "{\"error\":{\"code\":\"not_found\",\"message\":\"Not found.\"}}"
+ },
+ "calibration": {
+  "overlays_ok": 127,
+  "overlays_total": 127,
+  "page_p50_median": 0.1700787401574803,
+  "page_p90_median": 0.4346456692913386,
+  "page_max_p05": 0.6803149606299213,
+  "page_max_p50": 0.788976377952756,
+  "page_max_p95": 0.8740157480314961,
+  "page_max_max": 0.9307086614173228,
+  "overlay_s_p50": 0.3,
+  "overlay_s_p95": 0.37
+ },
+ "search_summary": {
+  "n": 50,
+  "ok": 50,
+  "s_p50": 8.67,
+  "s_p95": 14.14,
+  "modes": [
+   "fusion"
+  ],
+  "hits_with_page_image": 149,
+  "hits_total": 250,
+  "hit_page_differs_from_page_start": 17
+ }
+}
