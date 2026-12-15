@@ -597,6 +597,20 @@ flowchart LR
 | P4 | Heat: `server-search` writes a local query log (the public-search §4.6 fields it has), replay job, heat export (§3.5), heat layer in `web/`. The 50 benchmark queries also test the Gaps risk (§3.2). | C240 | Heat for the benchmark queries shows on the map; the lift and absolute toggles work. |
 | P5 | AWS edge (D1), broker, Cognito (§5.2), owner exports | AWS | Defined after D1. |
 
+AWS account (decided 2026-12-15): the shared account `<ACCOUNT_ID>` (also the roman
+project and the Organizations management account), profile `pdf-rag` = Identity Center
+user `claude-agent`. Rules that follow from the shared account:
+
+- Reuse the existing GitHub OIDC provider (owned by stack `roman-sky-cicd`); do not
+  create one. Before the roman stack is deleted or moved, move the provider to a
+  neutral stack.
+- All pdf-rag resources: name prefix `pdf-rag-`, tag `project=pdf-rag`. Never change a
+  resource that a pdf-rag stack did not create.
+- Before P5 carries real traffic: roman's budgets (`roman-sky-breaker` \$80,
+  `roman-sky-monthly` \$60) cover the whole account, and the breaker budget starts
+  roman's `BreakerFunction`. Restrict them to a roman cost tag, or accept that pdf-rag
+  spend counts toward them. pdf-rag gets its own budget, filtered by its tag.
+
 Rules for the worker sessions (the same as for this session): no write to production
 Qdrant; show scripts before they run; commit only when asked; one git worktree and one
 branch per worker (allowed by the user 2026-12-15); GPU work on big-dumb only when the
