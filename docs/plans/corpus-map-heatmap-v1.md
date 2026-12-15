@@ -533,6 +533,7 @@ flowchart LR
 | P4 | Heat: `server-search` writes a local query log (the public-search §4.6 fields it has), replay job, heat export (§3.5), heat layer in `web/`. The 50 benchmark queries also test the Gaps risk (§3.2). | C240 | Heat for the benchmark queries shows on the map; the lift and absolute toggles work. |
 | P5 | AWS edge (D1), broker, Cognito (§5.2), owner exports | AWS | Defined after D1. |
 
-Rules for the worker session (the same as for this session): no write to production
-Qdrant; show scripts before they run; commit only when asked, on plain branches, no
-worktrees; GPU work on big-dumb only when the replicas and the chat LLM are not needed.
+Rules for the worker sessions (the same as for this session): no write to production
+Qdrant; show scripts before they run; commit only when asked; one git worktree and one
+branch per worker (allowed by the user 2026-12-15); GPU work on big-dumb only when the
+replicas and the chat LLM are not needed.
