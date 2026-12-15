@@ -4,18 +4,24 @@ Plan: [docs/plans/corpus-map-heatmap-v1.md](../../plans/corpus-map-heatmap-v1.md
 
 ## What and why
 
-The map build (§4) runs k-means (about √N topics, then 40 regions) and UMAP on one
+The map build (§4) runs k-means (about $\sqrt{N}$ topics, then 40 regions) and UMAP on one
 summary vector per page. Decision B keeps two backends: CPU (FAISS + umap-learn) and
 GPU (cuML). P0 measures both on all available targets before the first real build, and
 answers the open question from §4: the FP32 rate of the CMP 170HX.
 
-```
- C240 (vector-store)                                       big-dumb
- p0_export_sample.py  ── Qdrant READ ONLY ──►  summaries_100k.npy ──(via Mac)──►  same file
- p0_bench.py --backend cpu (systemd, MemoryMax=32G)          p0_bench.py --backend gpu
-   FAISS CPU k-means + umap-learn                              GPU 0 CMP 170HX 065b234b (114 SM)
-                                                               GPU 2 CMP 170HX bde0d3b9 (108 SM)
-                                                               GPU 1 RTX A4500
+```mermaid
+flowchart LR
+  subgraph C240["C240 (vector-store)"]
+    EX["p0_export_sample.py"] -- "Qdrant READ ONLY" --> NPY["summaries_100k.npy"]
+    CPU["p0_bench.py, backend cpu<br/>(systemd, MemoryMax=32G)<br/>FAISS CPU k-means + umap-learn"]
+  end
+  subgraph BD[big-dumb]
+    NPY2["summaries_100k.npy (same file)"]
+    GPU["p0_bench.py, backend gpu<br/>GPU 0 CMP 170HX 065b234b (114 SM)<br/>GPU 2 CMP 170HX bde0d3b9 (108 SM)<br/>GPU 1 RTX A4500"]
+  end
+  NPY -- "via the Mac" --> NPY2
+  NPY --> CPU
+  NPY2 --> GPU
 ```
 
 | Target | Host | Software |
