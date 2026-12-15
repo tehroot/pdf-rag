@@ -29,6 +29,11 @@ the Claude Docs doc "Vector-space map and Xeon Phi search strategies" (Strategie
 | L2 | Coordinates per hit | The public mapper in `server-search` adds `map: {x, y, topic}` per hit, or `null` ("not on map"). | 2026-12-15 |
 | L3 | Map generation | A `map_generation` field, separate from the index `generation`. The broker result cache key includes it. | 2026-12-15 |
 | L4 | Footprint display | Numbered marks from the response (not from the tiles), fit-to-marks view, hit topics outlined, result list and map linked. | 2026-12-15 |
+| O1 | Page patch overlay | Lazy (when the user opens a hit), computed in `server-search` from `original`, max over query tokens per patch, fixed scale. Only a small uint8 grid goes to the browser. See §4.4. | 2026-12-15 |
+| C1 | API contract | Contract-first: `openapi/search-v1.yaml` in the repo is the one source. `web/` generates its TS types from it; a Java contract test checks `server-search` responses against it. `server-search` serves no `/q/openapi`. See §5.1. | 2026-12-15 |
+| A1 | Owner sign-in | Cognito (user choice over a home-only owner app). The broker checks the Cognito JWT on `/api/owner/*` and reads owner exports from a private S3 prefix. Owner routes never reach home. See §5.2. | 2026-12-15 |
+| U1 | `web/` styling and UI state | CSS modules + a small token file (colors, spacing, light and dark). UI state = React state + URL state (React Router search params); TanStack Query holds server data. No extra state library; rework later if a need appears. | 2026-12-15 |
+| P1 | Build phases | P0 checks (benchmark on CMP 170HX, A4500, C240 CPU; overlay check) → P1 map build → P2 `server-search` → P3 `web/` → P4 heat → P5 AWS + owner (after D1). See §6. | 2026-12-15 |
 
 The public threshold k is a setting of the public export (§3.5).
 
@@ -217,7 +222,7 @@ too much detail. A change to the settings needs no change in the map, the replay
                                      │
                  ┌───────────────────┴───────────────────┐
                  ▼                                       ▼
-        CPU backend (C240, 2 × Gold 6252)       GPU backend (sm_80: CMP 170HX 64 GB, or an A100)
+        CPU backend (C240, 2 × Gold 6252)       GPU backend (sm_80: CMP 170HX 80 GB, or sm_86: A4500)
         k-means: FAISS CPU                      k-means: FAISS GPU or cuML
         layout:  umap-learn                     layout:  cuML UMAP
                  └───────────────────┬───────────────────┘
@@ -335,6 +340,69 @@ query log (public-search §4.6) records doc_id + page per hit: no change. The he
 - A text-only hit with no page match uses `page_start`. That page is on the map only
   if it is in the visual index; else the hit shows "not on map".
 
+### 4.4 Page patch overlay (O1 decided)
+
+The similarity of the query to each 32 × 32 px square of one hit page, drawn over the
+page image.
+
+```
+ browser: user opens hit #3 ──GET /api/overlay/{request_id}/{doc_id}/{page}──► broker ──► agent
+                                                                                           │
+ server-search                                                                             ▼
+   ┌─ [O1b] query cache: request_id → query multivector (from the search, 10 min LRU) ────┐
+   │                                                                                      ▼
+   │  Qdrant (READ ONLY): retrieve point UuidV5.forPage(doc, page), vector "original" [O1a]
+   │        f32 on disk, about 1,300 × 320 ≈ 1.6 MB per page (tank, cold read)            │
+   │                                                                                      ▼
+   │  [O1c] keep only the image-token rows (layout below), reshape to h × w              │
+   │                                                                                      ▼
+   │  [O1d] score per square j = maxᵢ ⟨qᵢ, dⱼ⟩                                            │
+   │                                                                                      ▼
+   └─ response: {h, w, uint8 values, scale}  ≈ 1–2 KB ────────────────────────────────────┘
+                                                                                           ▼
+ browser [O1e]: page image (GET /v1/page) + canvas layer, bilinear up-scale, opacity slider;
+                the owner view adds a selector for one query token at a time
+```
+
+| # | Concept | Component | Exists today | New |
+|---|---|---|---|---|
+| O1a | Square vectors of the page | Qdrant `original` (f32 on disk) | yes, read only | a retrieve by point id; no write |
+| O1b | Query vectors | `server-search` | computed in the search; public-search §3.2 already returns them | a short cache keyed by `request_id`, so the overlay does not embed the query again (1.1–1.5 s CPU) |
+| O1c | Vector → square | a small function | the layout is verified (below) | skip the empty rows and the prompt rows; h × w from the page size |
+| O1d | Score per square | `server-search` | MaxSim exists in Qdrant only, not per square | about 1,300 × 64 × 320 ≈ 27 M MACs, under 10 ms |
+| O1e | Display | `web/` overlay | nothing | canvas layer over the page image |
+
+- **Lazy.** The overlay is computed only for a page the user opens. This prevents up to
+  5 × 1.6 MB of cold `tank` reads for each search.
+- **Server side only.** The browser never gets `original` or the query vectors.
+- **Fixed scale.** Two pages are comparable. Per-page normalization is a toggle.
+
+**Layout of a stored `original` (verified 2026-12-15).** Source: the tomoro code at
+revision `bf790bd` (`modeling_colqwen3.py`, `processing_colqwen3.py`, in the big-dumb
+HF cache) and 20 production points read from `dtic_archive_pages`.
+
+```
+[ empty rows (0–41, some pages) ][ 4 prompt rows ][ h × w squares, row-major ][ 7 prompt rows ]
+          skip                        skip                 USED                     skip
+```
+
+- Empty rows: batch padding (`padding_side = "left"`), stored as all-zero vectors.
+  3 of the 20 pages had them (32–41 rows).
+- Prompt rows: `<|im_start|>user\n<|vision_start|>` before, `<|vision_end|>Describe the
+  image.<|im_end|><|endoftext|>` after. `mask_non_image_embeddings = False`, so they are
+  not zero.
+- h × w: Qwen2-VL `smart_resize` on (`page_height`, `page_width`) from the payload,
+  factor 32, max 1,310,720 px (1,280 tokens). Example: 1275 × 1649 → 40 × 31 = 1,240;
+  1,240 + 11 = 1,251 rows stored. ✓
+- Before the build: a visual check of the overlay on 3 pages with obvious matches.
+
+**Separate finding (not part of O1; production data, no change now).** The empty rows
+are also in `pooled_rows`: the first contiguous buckets of those pages are diluted, so
+their prefetch vectors depend on the other pages in the ingest batch. They also add
+rerank work. Proposed later ticket: strip the padding rows in the sidecar at ingest,
+and measure the effect on recall with the 50 benchmark queries. M1 is not affected
+(zero rows do not change the direction of the mean).
+
 ## 5. Front end (F, decided; the stack is a proposal)
 
 A real React application in `web/`, built, typed, linted and tested like the Java
@@ -343,7 +411,7 @@ modules. No hand-assembled HTML and script files.
 ```
  web/
  ├── src/
- │   ├── api/          typed client for server-search (types generated from its OpenAPI)
+ │   ├── api/          typed client for server-search (types generated from openapi/search-v1.yaml)
  │   ├── map/          deck.gl map: TileLayer + OrthographicView, heat layer, query marks
  │   ├── search/       search box, result list, page thumbnails
  │   ├── overlay/      page patch overlay (O1): canvas over the page image
@@ -359,12 +427,94 @@ modules. No hand-assembled HTML and script files.
 | Map renderer | deck.gl, `OrthographicView` + `TileLayer` | WebGL, non-geographic tiles, millions of points |
 | Server state | TanStack Query | caching, retries, request cancel when a new query starts |
 | Routing | React Router | shareable URLs for a query, a cluster, a page |
-| API types | generated from the server-search OpenAPI at build time | the UI and the API cannot drift without a build error |
+| API types | generated from `openapi/search-v1.yaml` at build time (C1, decided) | the UI and the API cannot drift without a build error |
 | Lint, format | oxlint (as roman) + Prettier | |
 | Tests | Vitest + Testing Library; Playwright for e2e | |
-| Auth (owner views) | OIDC (`oidc-client-ts`, as roman) to a Cognito pool | the roman pattern |
+| Auth (owner views) | OIDC (`oidc-client-ts`, as roman) to a Cognito pool (A1, decided; §5.2) | the roman pattern |
 | Deploy | static build to S3 + CloudFront, its own distribution | as agreed for pdf-search |
 | Dev scripts | `scripts/` wrappers (`test.sh --web`, `build-images.sh`) | the repo's existing dev pipeline |
 
-Open in the stack: component library or plain CSS modules; the state library for UI
-state if React state is not enough. Decide when the worker session starts.
+Styling and UI state (U1, decided 2026-12-15): CSS modules + a small token file (colors,
+spacing, light and dark). UI state is React state + URL state (React Router search
+params): the query, the selected hit and the map view are in the URL, so a view can be
+shared. No extra state library; add one (for example Zustand) only if a real need appears.
+
+### 5.1 API contract (C1 decided: contract-first)
+
+```
+ openapi/search-v1.yaml (in the repo, the one source; written by hand)
+      │                            │                                 │
+      ▼                            ▼                                 ▼
+ web/: generated TS types     server-search: a contract test     broker: the same file
+ (build fails on a mismatch)  checks real Java responses          for /api/* (pass-through)
+                              against the file
+```
+
+- The file holds the public routes: search (with L2 `map` and L3 `map_generation`),
+  page image, overlay (O1), heat export (§3.5), health. Owner routes go in a separate
+  file (`openapi/owner-v1.yaml`), so the public contract shows no owner route.
+- `server-search` has no smallrye-openapi dependency and serves no `/q/openapi`
+  (public-search-v1 §3.1). The contract test runs in `mvn test` (JUnit + a JSON Schema
+  validator on the mapper output), with no running server.
+- A change to the API is a change to the YAML first, in the same commit as the code.
+
+| Rejected | Why |
+|---|---|
+| Code-first (smallrye-openapi) | conflicts with public-search-v1 (no OpenAPI surface on `server-search`); the UI build would depend on a Java build |
+| No contract (hand-written TS types) | drift shows only in the browser at run time |
+
+### 5.2 Owner sign-in (A1 decided: Cognito)
+
+The query log is already in AWS (public-search-v1 §4.6: brokers upload JSON lines to
+S3). The owner data therefore stays in AWS; the owner routes do not go home.
+
+```
+ owner browser ── oidc-client-ts (auth code + PKCE) ──► Cognito user pool (1 user, MFA)
+      │  access token (JWT)
+      ▼
+ CloudFront ──► broker  /api/owner/*  ── checks the JWT (issuer, audience, group "owner")
+                   │                                 │
+                   │ public routes: as before        ▼
+                   ▼                        S3 private prefix owner/  (read only)
+                agent ──► home                ▲
+                (no owner frames)             │ upload
+                                     replay job (home): exact heat, gaps, per-query detail
+                                     per map generation, from the query log + the map
+```
+
+- Cognito: self sign-up off, one user in group `owner`, TOTP MFA required, short
+  access token lifetime (proposal: 15 min), refresh in memory only.
+- The broker checks the token on every owner request. No owner route on the agent
+  channel: the home side gets no new surface.
+- The replay job (home) writes the owner exports (exact heat, gaps, per-query detail)
+  to the private S3 prefix. The public export (§3.5) is a separate, lossy file.
+- Owner routes are in a separate contract file (`openapi/owner-v1.yaml`, §5.1).
+- `web/`: one app. The owner routes load only after login (a lazy route chunk), so
+  the public bundle holds no owner code paths beyond the login button.
+- Rejected: a home-only owner app on the LAN or VPN. No identity provider, but it
+  needs the VPN for access from outside the house.
+
+## 6. Build phases (P1 decided)
+
+Phases P0–P4 run on the LAN. P5 needs the hosting decision (D1).
+
+```
+ P0 checks ──► P1 map build ──► P3 web/ (map, search, footprint, overlay) ──► P4 heat ──► P5 AWS + owner
+                    │                ▲                                           ▲            (needs D1)
+                    ▼                │                                           │
+               map files      P2 server-search ───────────────────────────► local query log
+               (tank/map/g1)  (L1 core change, mapper, M5, O1, contract test)
+```
+
+| Phase | Work | Runs on | Test gate (the phase is done when) |
+|---|---|---|---|
+| P0 | Map build benchmark on three targets: CMP 170HX (sm_80), A4500 (sm_86), C240 CPU (2 × Gold 6252). The same job on each: k-means (FAISS) and UMAP on 1 M random 320-dim vectors, then on a 100 k real-summary sample. O1 visual check on 3 pages. | big-dumb (all three GPUs are there: 2 × CMP 170HX as "A100 80GB PCIe", A4500 20 GB at 41:00.0), C240 | A run doc with time, memory and quality per target; the result picks the backend for P1. The overlay squares fall on the matching text. |
+| P1 | Map build CLI: summaries (read-only, rate-limited Qdrant reads), k-means 2 levels, UMAP, labels, tiles, `lookup.bin`. CPU backend first, then GPU. | C240, the GPU picked in P0 | Build report: cluster size spread, neighbourhood preservation; the CPU and GPU builds compare on quality. |
+| P2 | `server-search` module (also public-search phase 1), L1 page field, public mapper with `map`, M5 lookup, overlay route, `search-v1.yaml` + contract test | Mac (tests), C240 (LAN run) | `mvn test` passes; no Qdrant write with a read-only key; a LAN search returns `map` and `map_generation`. |
+| P3 | `web/`: map view on the P1 tiles, search view, footprint, overlay | Mac against the LAN `server-search` | Vitest + Playwright pass against the local stack; the user tries it. |
+| P4 | Heat: `server-search` writes a local query log (the public-search §4.6 fields it has), replay job, heat export (§3.5), heat layer in `web/`. The 50 benchmark queries also test the Gaps risk (§3.2). | C240 | Heat for the benchmark queries shows on the map; the lift and absolute toggles work. |
+| P5 | AWS edge (D1), broker, Cognito (§5.2), owner exports | AWS | Defined after D1. |
+
+Rules for the worker session (the same as for this session): no write to production
+Qdrant; show scripts before they run; commit only when asked, on plain branches, no
+worktrees; GPU work on big-dumb only when the replicas and the chat LLM are not needed.
