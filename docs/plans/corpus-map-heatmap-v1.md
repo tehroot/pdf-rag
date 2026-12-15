@@ -25,6 +25,7 @@ the Claude Docs doc "Vector-space map and Xeon Phi search strategies" (Strategie
 | M3 | Layout | UMAP (cosine) on the pages. A new generation starts from the previous coordinates. At 17 M: fit on 1 M, transform the rest. | 2026-12-15 |
 | M4 | Tile format | A quadtree of small binary tiles + `meta.json`, immutable per generation. Reconsider PMTiles at 17 M. | 2026-12-15 |
 | M5 | Page → map lookup | A file per generation (`lookup.bin`, next to the tiles), loaded into `server-search` RAM. Not in the Qdrant payload. See §4.2. | 2026-12-15 |
+| M6 | Dot → page (map browse) | The page table of a generation (page index → point id, doc_id, page number) is public, published with the tiles. A click on any dot opens its page through `GET /v1/page`; no new `server-search` route. Possible because all documents are public (D10 closed). | 2026-12-15 |
 | L1 | The page of a hit | The best matching page hit from fusion, else `page_start`. `SearchHit` carries the page number (core change). See §4.3. | 2026-12-15 |
 | L2 | Coordinates per hit | The public mapper in `server-search` adds `map: {x, y, topic}` per hit, or `null` ("not on map"). | 2026-12-15 |
 | L3 | Map generation | A `map_generation` field, separate from the index `generation`. The broker result cache key includes it. | 2026-12-15 |
