@@ -109,6 +109,22 @@ class WeightedScoreFusionTest {
         assertThat(fused.get(0).pageScore()).isCloseTo(42.0, org.assertj.core.data.Offset.offset(1e-9));
     }
 
+    @Test
+    void l1_page_isTheHighestScoringPageInRange_elseNull() {
+        List<SearchHit> text = List.of(chunk("doc-1", 0, 2, 0.9), chunk("doc-2", 0, 1, 0.8));
+        List<PageHit> pages = List.of(page("doc-1", 2, 40.0), page("doc-5", 3, 30.0));
+
+        List<SearchHit> fused = fusion.fuse(text, pages,
+                new org.hayden.backend.qdrant.fusion.FusionConfig(10, 60, 0.5, 0.5, 1.0, 50.0));
+
+        assertThat(fused.stream().filter(h -> "doc-1".equals(h.docId())).findFirst().orElseThrow().page())
+                .isEqualTo(2);
+        assertThat(fused.stream().filter(h -> "doc-2".equals(h.docId())).findFirst().orElseThrow().page())
+                .isNull();
+        assertThat(fused.stream().filter(h -> "doc-5".equals(h.docId())).findFirst().orElseThrow().page())
+                .isEqualTo(3);
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     private static SearchHit chunk(String docId, int chunkIndex, int page, double score) {

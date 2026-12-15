@@ -197,7 +197,9 @@ public SearchResponse search(SearchRequest req, String kbBackend) {
         case FUSION:
             int nText = topK * nTextMultiplier;     // default 4×topK = 20 chunks
             int nPages = topK * nPagesMultiplier;   // default 2×topK = 10 pages
-            run both pipelines with deeper limits
+            embed the query for the visual side (sidecar down → FALLBACK)
+            visualQueryCheck(query vectors)          // searchTraced only; can refuse
+            run both pipelines with deeper limits (the visual side reuses the vectors)
             strategy.fuse(chunks, pages, config(topK × dedup headroom))
             deduper.collapse(fused, topK)            // see result-deduper.md
             confidence.annotate(fused, chunks, pages)
@@ -205,6 +207,14 @@ public SearchResponse search(SearchRequest req, String kbBackend) {
     }
 }
 ```
+
+`searchTraced(req, kbBackend, visualQueryCheck)` runs the same dispatch and
+also returns the query vectors (`SearchTrace.QueryVectors`: visual
+multivector, text vector) and the stage timings. `server-search` uses it
+(public-search v1 §11): the broker logs the vectors, and the page patch
+overlay reuses the visual vectors. Every fused hit carries `page` (corpus map
+L1): the page of the best matching page hit, or the page of a visual-only hit;
+null when no page hit matched (then `effectivePage()` = `pageStart`).
 
 The deeper pull from each pipeline (4× and 2× the final topK) is for RRF
 recall: items that rank #(topK+1) in one pipeline but high in the other still

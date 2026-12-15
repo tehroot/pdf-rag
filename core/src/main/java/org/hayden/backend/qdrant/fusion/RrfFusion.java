@@ -70,7 +70,8 @@ public class RrfFusion implements FusionStrategy {
                     chunk.textScore() != null ? chunk.textScore() : chunk.score(),
                     bestPage == null ? null : bestPage.page.score(),
                     null   // confidence filled later by ConfidenceCalculator
-            ).withScore(score);
+            ).withScore(score)
+             .withPage(bestPage == null ? null : bestPage.page.pageNumber());   // L1
             scored.add(new Scored(score, annotated));
         }
 
@@ -138,7 +139,8 @@ public class RrfFusion implements FusionStrategy {
                     null,            // textScore
                     ph.score(),
                     null,
-                    ph.payload());
+                    ph.payload(),
+                    ph.pageNumber());   // L1: the page of a visual-only hit
             scored.add(new Scored(score, orphan));
         }
     }
