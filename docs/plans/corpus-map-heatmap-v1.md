@@ -29,7 +29,7 @@ the Claude Docs doc "Vector-space map and Xeon Phi search strategies" (Strategie
 | L2 | Coordinates per hit | The public mapper in `server-search` adds `map: {x, y, topic}` per hit, or `null` ("not on map"). | 2026-12-15 |
 | L3 | Map generation | A `map_generation` field, separate from the index `generation`. The broker result cache key includes it. | 2026-12-15 |
 | L4 | Footprint display | Numbered marks from the response (not from the tiles), fit-to-marks view, hit topics outlined, result list and map linked. | 2026-12-15 |
-| O1 | Page patch overlay | Lazy (when the user opens a hit), computed in `server-search` from `original`, max over query tokens per patch, fixed scale. Only a small uint8 grid goes to the browser. See §4.4. | 2026-12-15 |
+| O1 | Page patch overlay | Lazy (when the user opens a hit), computed in `server-search` from `original`: max over the query **word tokens** per square (the 10 query augmentation tokens are left out), **ink mask** (blank squares get no color), fixed scale. Only a small uint8 grid goes to the browser. See §4.4. Amended after the P0 visual check. | 2026-12-15 |
 | C1 | API contract | Contract-first: `openapi/search-v1.yaml` in the repo is the one source. `web/` generates its TS types from it; a Java contract test checks `server-search` responses against it. `server-search` serves no `/q/openapi`. See §5.1. | 2026-12-15 |
 | A1 | Owner sign-in | Cognito (user choice over a home-only owner app). The broker checks the Cognito JWT on `/api/owner/*` and reads owner exports from a private S3 prefix. Owner routes never reach home. See §5.2. | 2026-12-15 |
 | U1 | `web/` styling and UI state | CSS modules + a small token file (colors, spacing, light and dark). UI state = React state + URL state (React Router search params); TanStack Query holds server data. No extra state library; rework later if a need appears. | 2026-12-15 |
@@ -356,7 +356,7 @@ page image.
    │                                                                                      ▼
    │  [O1c] keep only the image-token rows (layout below), reshape to h × w              │
    │                                                                                      ▼
-   │  [O1d] score per square j = maxᵢ ⟨qᵢ, dⱼ⟩                                            │
+   │  [O1d] score per square j = maxᵢ ⟨qᵢ, dⱼ⟩, i = word tokens only; ink mask           │
    │                                                                                      ▼
    └─ response: {h, w, uint8 values, scale}  ≈ 1–2 KB ────────────────────────────────────┘
                                                                                            ▼
@@ -369,13 +369,21 @@ page image.
 | O1a | Square vectors of the page | Qdrant `original` (f32 on disk) | yes, read only | a retrieve by point id; no write |
 | O1b | Query vectors | `server-search` | computed in the search; public-search §3.2 already returns them | a short cache keyed by `request_id`, so the overlay does not embed the query again (1.1–1.5 s CPU) |
 | O1c | Vector → square | a small function | the layout is verified (below) | skip the empty rows and the prompt rows; h × w from the page size |
-| O1d | Score per square | `server-search` | MaxSim exists in Qdrant only, not per square | about 1,300 × 64 × 320 ≈ 27 M MACs, under 10 ms |
+| O1d | Score per square | `server-search` | MaxSim exists in Qdrant only, not per square | about 1,300 × 64 × 320 ≈ 27 M MACs, under 10 ms; word tokens only; ink mask from the page image |
 | O1e | Display | `web/` overlay | nothing | canvas layer over the page image |
 
 - **Lazy.** The overlay is computed only for a page the user opens. This prevents up to
   5 × 1.6 MB of cold `tank` reads for each search.
 - **Server side only.** The browser never gets `original` or the query vectors.
 - **Fixed scale.** Two pages are comparable. Per-page normalization is a toggle.
+- **Word tokens only (amendment 2026-12-15).** The processor appends 10 `<|endoftext|>`
+  augmentation tokens to each query (for example 4 words → 14 rows). They match blank
+  paper. The overlay uses the first `rows − 10` query rows; the search score is unchanged.
+- **Ink mask (amendment 2026-12-15).** The model also puts page context into blank squares,
+  so they match query words. A square with mean ink < 0.02 (from the page image, 8 × 8
+  samples per square) gets no color.
+- Evidence: P0 run doc `docs/runs/corpus-map-p0/README.md` ("O1 visual check"), with the
+  three versions (`_all`, `_words`, `_ink`) of 3 pages.
 
 **Layout of a stored `original` (verified 2026-12-15).** Source: the tomoro code at
 revision `bf790bd` (`modeling_colqwen3.py`, `processing_colqwen3.py`, in the big-dumb
@@ -394,7 +402,8 @@ HF cache) and 20 production points read from `dtic_archive_pages`.
 - h × w: Qwen2-VL `smart_resize` on (`page_height`, `page_width`) from the payload,
   factor 32, max 1,310,720 px (1,280 tokens). Example: 1275 × 1649 → 40 × 31 = 1,240;
   1,240 + 11 = 1,251 rows stored. ✓
-- Before the build: a visual check of the overlay on 3 pages with obvious matches.
+- Visual check on 3 pages: done 2026-12-15 (P0). The layout is correct on all 3, also on
+  a page with 8 padding rows; MaxSim recomputed from the layout equals the Qdrant score.
 
 **Separate finding (not part of O1; production data, no change now).** The empty rows
 are also in `pooled_rows`: the first contiguous buckets of those pages are diluted, so
