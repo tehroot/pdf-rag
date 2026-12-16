@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: pdf-rag public search
-  version: 1.0.0-draft.2
+  version: 1.0.0-draft.3
   summary: Public search contract (C1). The one source for server-search, the broker and web/.
   description: |
     DRAFT 2 (2026-12-15, worker B, phase P2). Draft 1 accepted by the coordinator
@@ -9,8 +9,12 @@ info:
 
     Paths in this file are the server-search paths. The broker serves the same
     operations at `/api/<path without /v1>` (see `x-broker-path`) and passes the
-    bodies through, with one change: it removes the `internal` part of the search
-    response (`SearchResponseInternal` minus `SearchResponse`).
+    bodies through, with two changes:
+    - search request: the public body is `PublicSearchRequest` (see
+      `x-broker-request`); the broker adds `request_id` (UUIDv7) and
+      `deadline_ms` and sends `SearchRequest` to server-search;
+    - search response: it removes the `internal` part
+      (`SearchResponseInternal` minus `SearchResponse`).
 
     Owner routes are not in this file (`openapi/owner-v1.yaml`, §5.2).
     The heat export (§3.5) is added in P4.
@@ -29,6 +33,7 @@ paths:
     post:
       operationId: search
       x-broker-path: /api/search
+      x-broker-request: '#/components/schemas/PublicSearchRequest'
       summary: Search the public knowledge base.
       requestBody:
         required: true
@@ -197,7 +202,23 @@ components:
       format: uuid
       pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
+    PublicSearchRequest:
+      description: |
+        The public body of `POST /api/search` (browser, API client → broker). No
+        request_id and no deadline: the broker sets them.
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query: { $ref: '#/components/schemas/SearchRequest/properties/query' }
+        kb: { $ref: '#/components/schemas/SearchRequest/properties/kb' }
+        top_k: { $ref: '#/components/schemas/SearchRequest/properties/top_k' }
+        mode: { $ref: '#/components/schemas/SearchRequest/properties/mode' }
+
     SearchRequest:
+      description: |
+        The agent → server-search body only (the broker builds it from
+        `PublicSearchRequest`). A public client never sends it.
       type: object
       additionalProperties: false
       required: [request_id, query]
