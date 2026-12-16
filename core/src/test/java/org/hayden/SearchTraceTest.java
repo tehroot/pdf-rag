@@ -46,9 +46,9 @@ class SearchTraceTest {
 
     @BeforeEach
     void start() throws Exception {
-        mock = new WireMockServer(options().dynamicPort());
+        mock = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         mock.start();
-        engine = newEngine(mock.baseUrl());
+        engine = newEngine(("http://127.0.0.1:" + mock.port()));
     }
 
     @AfterEach

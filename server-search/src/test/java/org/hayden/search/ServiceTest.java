@@ -42,7 +42,7 @@ class ServiceTest {
 
     @BeforeEach
     void start() throws Exception {
-        mock = new WireMockServer(options().dynamicPort());
+        mock = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         mock.start();
         fx = new Fixture(mock, tmp);
     }
@@ -220,7 +220,7 @@ class ServiceTest {
         var pooledField = org.hayden.backend.qdrant.ColPaliPipeline.class.getDeclaredField("pooled");
         pooledField.setAccessible(true);
         pooledField.set(pages, new org.hayden.backend.qdrant.PooledQdrant(
-                new org.hayden.backend.qdrant.QdrantClient(mock.baseUrl(), "", 5, 10,
+                new org.hayden.backend.qdrant.QdrantClient(("http://127.0.0.1:" + mock.port()), "", 5, 10,
                         new com.fasterxml.jackson.databind.ObjectMapper(), null, "rest"),
                 java.time.Duration.ofSeconds(2)));
         assertThat(fx.health.health().splitQuery()).isEqualTo("on");

@@ -63,14 +63,14 @@ final class Fixture {
     final FilesystemPageImageStore store = new FilesystemPageImageStore();
 
     Fixture(WireMockServer mock, Path root) throws Exception {
-        this(mock, root, mock.baseUrl(), "");
+        this(mock, root, ("http://127.0.0.1:" + mock.port()), "");
     }
 
     /** Qdrant at {@code qdrantUrl} with {@code qdrantKey}; the embedder and the sidecar stay on WireMock. */
     Fixture(WireMockServer mock, Path root, String qdrantUrl, String qdrantKey) throws Exception {
         this.mock = mock;
         this.root = root;
-        String base = mock.baseUrl();
+        String base = ("http://127.0.0.1:" + mock.port());
 
         Embedder embedder = new Embedder();
         set(embedder, "baseUrl", base + "/v1");

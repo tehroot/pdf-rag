@@ -71,13 +71,13 @@ class ColPaliPipelineSplitTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        main = new WireMockServer(options().dynamicPort());
-        pooled = new WireMockServer(options().dynamicPort());
+        main = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
+        pooled = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         main.start();
         pooled.start();
         tmpRoot = Files.createTempDirectory("colpali-split-");
-        pipeline = newPipeline(main.baseUrl(), tmpRoot.toString());
-        QdrantClient pooledClient = new QdrantClient(pooled.baseUrl(), "pooled-key", 5, 10,
+        pipeline = newPipeline(("http://127.0.0.1:" + main.port()), tmpRoot.toString());
+        QdrantClient pooledClient = new QdrantClient(("http://127.0.0.1:" + pooled.port()), "pooled-key", 5, 10,
                 JSON, null, "rest");
         setField(pipeline, "pooled", new PooledQdrant(pooledClient, Duration.ofMillis(300)));
     }
@@ -237,6 +237,39 @@ class ColPaliPipelineSplitTest {
         assertThat(probe.warnings()).isEmpty();
         pipeline.searchPagesDetailed(req(null), QV);                           // closed: split again
         assertThat(pooledCalls()).isEqualTo(4);
+    }
+
+    @Test
+    void breaker_probeThrowingAnError_releasesTheProbeSlot() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 30L);
+        java.util.concurrent.atomic.AtomicLong now = fakeClock();
+        stubMainMultistage();
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"has_id\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "0.9", 3, 3) + "]}}")));
+        stubPooledBatch(503);
+        pipeline.searchPagesDetailed(req(null), QV);                           // opens the breaker
+        Object working = readField(pipeline, "pooled");
+
+        QdrantClient throwing = new QdrantClient(("http://127.0.0.1:" + pooled.port()), "k", 5, 10, JSON, null, "rest") {
+            @Override
+            public List<List<String>> queryBatchIds(String c, List<QdrantClient.PrefetchSpec> s,
+                                                    Map<String, Object> f, Duration t) {
+                throw new OutOfMemoryError("test");
+            }
+        };
+        setField(pipeline, "pooled", new PooledQdrant(throwing, Duration.ofMillis(300)));
+        now.addAndGet(31_000_000_000L);                                        // hold over: probe
+        assertThatThrownBy(() -> pipeline.searchPagesDetailed(req(null), QV))
+                .isInstanceOf(OutOfMemoryError.class);
+
+        // The slot is free again: the next search probes (and closes the breaker on success).
+        setField(pipeline, "pooled", working);
+        stubPooledBatch(200);
+        ColPaliPipeline.PageSearch next = pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(next.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SPLIT);
     }
 
     @Test
@@ -552,6 +585,12 @@ class ColPaliPipelineSplitTest {
             doc.save(out);
             return new FetchedFile("test.pdf", "application/pdf", out.toByteArray());
         }
+    }
+
+    private static Object readField(Object target, String name) throws Exception {
+        Field f = target.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(target);
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

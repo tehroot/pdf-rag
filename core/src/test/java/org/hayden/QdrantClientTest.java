@@ -36,9 +36,9 @@ class QdrantClientTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
-        client = newClient(server.baseUrl(), "Cosine", "");
+        client = newClient(("http://127.0.0.1:" + server.port()), "Cosine", "");
     }
 
     @AfterEach
@@ -651,7 +651,7 @@ class QdrantClientTest {
 
     @Test
     void sendsApiKeyHeader_whenConfigured() throws Exception {
-        QdrantClient withKey = newClient(server.baseUrl(), "Cosine", "secret-key");
+        QdrantClient withKey = newClient(("http://127.0.0.1:" + server.port()), "Cosine", "secret-key");
         server.stubFor(get(urlEqualTo("/collections"))
                 .withHeader("api-key", equalTo("secret-key"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"collections\":[]}}")));
@@ -663,7 +663,7 @@ class QdrantClientTest {
 
     @Test
     void secondInstanceCtor_sendsItsOwnKey() {
-        QdrantClient second = new QdrantClient(server.baseUrl(), "second-key", 5, 10,
+        QdrantClient second = new QdrantClient(("http://127.0.0.1:" + server.port()), "second-key", 5, 10,
                 new ObjectMapper(), null, "rest");
         server.stubFor(get(urlEqualTo("/collections"))
                 .withHeader("api-key", equalTo("second-key"))

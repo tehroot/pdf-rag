@@ -28,9 +28,9 @@ class EmbedderTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
-        embedder = newEmbedder(server.baseUrl() + "/v1", "bge-large", 3, "test-key");
+        embedder = newEmbedder(("http://127.0.0.1:" + server.port()) + "/v1", "bge-large", 3, "test-key");
     }
 
     @AfterEach
@@ -103,7 +103,7 @@ class EmbedderTest {
 
     @Test
     void omitsAuthorizationHeader_whenApiKeyBlank() throws Exception {
-        Embedder anon = newEmbedder(server.baseUrl() + "/v1", "m", 4, "");
+        Embedder anon = newEmbedder(("http://127.0.0.1:" + server.port()) + "/v1", "m", 4, "");
 
         server.stubFor(post(urlEqualTo("/v1/embeddings"))
                 .willReturn(aResponse().withStatus(200)
