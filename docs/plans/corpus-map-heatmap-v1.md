@@ -611,6 +611,13 @@ user `claude-agent`. Rules that follow from the shared account:
   roman's `BreakerFunction`. Restrict them to a roman cost tag, or accept that pdf-rag
   spend counts toward them. pdf-rag gets its own budget, filtered by its tag.
 
+Public names (decided 2026-12-15): the app at `https://dtic.vampirevampirevampire.com/`
+(the query page; also the Cognito callback and logout URL), the Cognito custom domain
+`auth.dtic.vampirevampirevampire.com`. DNS is the Cloudflare zone `vampirevampirevampire.com`,
+as for roman (`roman.…` → CloudFront + an ACM certificate in us-east-1, `auth.roman.…` →
+the Cognito custom domain). The DNS records, the certificate and the Cognito domain come
+with D1 / P5.
+
 Rules for the worker sessions (the same as for this session): no write to production
 Qdrant; show scripts before they run; commit only when asked; one git worktree and one
 branch per worker (allowed by the user 2026-12-15); GPU work on big-dumb only when the
