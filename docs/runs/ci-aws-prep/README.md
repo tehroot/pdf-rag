@@ -109,6 +109,14 @@ The workflow runs on GitHub only after the user pushes and opens a PR.
    does not grant (in an Allow) or deny (in a Deny) the actions that lack the key.
    Fix: explicit action lists in both statements.
 
+6. **(found in the first G3 run)** Every CDK template has the parameter
+   `BootstrapVersion` of type `AWS::SSM::Parameter::Value<String>`. CloudFormation
+   resolves it with the EXECUTION role, so the first deploy failed with
+   `AccessDeniedException` on `ssm:GetParameters`. Fix: statement
+   `ReadPdfRagBootstrapVersion` (`ssm:GetParameter(s)` on
+   `/cdk-bootstrap/pdfrag/version` only). The failed run left no stack and no
+   resource.
+
 ### Validation results
 
 | Check | Result |
@@ -119,7 +127,7 @@ The workflow runs on GitHub only after the user pushes and opens a PR.
 | Access Analyzer `validate-policy`: `pdf-rag-boundary`, `pdf-rag-cfn-exec`, GitHub role policy | 0 findings (after fixes 4 and 5) |
 | `cdk diff --method template` (no change set) | 3 new stacks (GithubDeploy, QueryLog, OwnerAuth); no change to an existing resource |
 
-### Steps that need the user's go
+### Steps that needed the user's go (all done 2026-12-15)
 
 Each step is a write to the shared account. None ran. Set the profile first:
 `export AWS_PROFILE=pdf-rag AWS_REGION=us-east-1`. `<ACCOUNT>` is the account id
@@ -127,13 +135,13 @@ Each step is a write to the shared account. None ran. Set the profile first:
 
 | Step | Effect on AWS | Command | Status |
 |---|---|---|---|
-| G1 stack 0 | creates 2 managed policies (`pdf-rag-cfn-exec`, `pdf-rag-boundary`); termination protection on | `aws cloudformation deploy --stack-name pdf-rag-cdk-exec --template-file infra/bootstrap/exec-policy.yaml --capabilities CAPABILITY_NAMED_IAM --tags project=pdf-rag` then `aws cloudformation update-termination-protection --enable-termination-protection --stack-name pdf-rag-cdk-exec` | waits for go |
-| G2 bootstrap | creates `CDKToolkit-pdfrag`: staging bucket `cdk-pdfrag-assets-<ACCOUNT>-us-east-1`, empty ECR repo, 5 roles, SSM parameter | `cd infra && npx cdk bootstrap aws://<ACCOUNT>/us-east-1 --template bootstrap/bootstrap-template.yaml --qualifier pdfrag --toolkit-stack-name CDKToolkit-pdfrag --cloudformation-execution-policies arn:aws:iam::<ACCOUNT>:policy/pdf-rag-cfn-exec --termination-protection --tags project=pdf-rag` | waits for go |
-| G3 deploy | creates the role, the bucket, the pool + client + group; deploy runs through the scoped roles (a real test of the execution policy) | `npx cdk diff --method template GithubDeploy QueryLog OwnerAuth`, then `npx cdk deploy GithubDeploy QueryLog OwnerAuth`. QueryLog and OwnerAuth can go first; GithubDeploy needs D-a. When the subdomain exists: `npx cdk deploy OwnerAuth -c appUrls=https://<subdomain>/` | waits for go; GithubDeploy also D-a |
-| G7 GitHub settings (before the GithubDeploy part of G3) | repository `tehroot/pdf-rag`: OIDC sub in the immutable form (no workflow uses OIDC yet); new environment `aws-production` (reviewer tehroot, custom deployment policies); tag policies `infra-v*`, `web-v*` | see "G7 commands" below | waits for go in this session |
-| G4 owner user | creates 1 user in group `owner`; Cognito e-mails a temporary password (owner address not given yet; not the budget address) | `aws cognito-idp admin-create-user --user-pool-id <POOL> --username owner --user-attributes Name=email,Value=<EMAIL> Name=email_verified,Value=true --desired-delivery-mediums EMAIL` then `aws cognito-idp admin-add-user-to-group --user-pool-id <POOL> --username owner --group-name owner` | waits for go + e-mail address |
-| G5 cost tag | account-level billing setting: tag key `project` becomes a cost allocation tag (also for roman's `project` values); not retroactive; up to 24 h to show | `aws ce update-cost-allocation-tags-status --cost-allocation-tags-status TagKey=project,Status=Active` | waits for go (D-e) |
-| G6 budget | creates budget `pdf-rag-monthly` (\$10) with 2 e-mail alerts to the roman budgets' address | `npx cdk deploy Budget -c budgetUsd=10 -c budgetEmail=<roman budget address>` | waits for go, G5 |
+| G1 stack 0 | creates 2 managed policies (`pdf-rag-cfn-exec`, `pdf-rag-boundary`); termination protection on | `aws cloudformation deploy --stack-name pdf-rag-cdk-exec --template-file infra/bootstrap/exec-policy.yaml --capabilities CAPABILITY_NAMED_IAM --tags project=pdf-rag` then `aws cloudformation update-termination-protection --enable-termination-protection --stack-name pdf-rag-cdk-exec` | **done 2026-12-15**: CREATE_COMPLETE, protection on. Updated the same day (fix 6): UPDATE_COMPLETE |
+| G2 bootstrap | creates `CDKToolkit-pdfrag`: staging bucket `cdk-pdfrag-assets-<ACCOUNT>-us-east-1`, empty ECR repo, 5 roles, SSM parameter | `cd infra && npx cdk bootstrap aws://<ACCOUNT>/us-east-1 --template bootstrap/bootstrap-template.yaml --qualifier pdfrag --toolkit-stack-name CDKToolkit-pdfrag --cloudformation-execution-policies arn:aws:iam::<ACCOUNT>:policy/pdf-rag-cfn-exec --termination-protection --tags project=pdf-rag` | **done 2026-12-15**: CREATE_COMPLETE, protection on, bootstrap version 34; the execution role has only `pdf-rag-cfn-exec` attached |
+| G3 deploy | creates the role, the bucket, the pool + client + group; deploy runs through the scoped roles (a real test of the execution policy) | `npx cdk diff --method template GithubDeploy QueryLog OwnerAuth`, then `npx cdk deploy GithubDeploy QueryLog OwnerAuth`. QueryLog and OwnerAuth can go first; GithubDeploy needs D-a. Ran with `-c appUrls=https://dtic.vampirevampirevampire.com/` (the subdomain the user chose; no DNS, certificate or Cognito domain yet) | **done 2026-12-15**: first run failed (fix 6), no resource left; second run: QueryLog + OwnerAuth deployed (pool `us-east-1_kbJ0G36Ya`, client `3ahc9m2aku40brfg1m273c2p7r`); GithubDeploy deployed after G7. Live check: bucket public access block 4 × true, versioning Enabled, AES256, tag; pool MFA ON, ESSENTIALS, deletion protection, admin-only sign-up; client callback = logout = localhost + dtic, flow `code`, access token 15 min; role boundary `pdf-rag-boundary`, 1 h sessions |
+| G7 GitHub settings (before the GithubDeploy part of G3) | repository `tehroot/pdf-rag`: OIDC sub in the immutable form (no workflow uses OIDC yet); new environment `aws-production` (reviewer tehroot, custom deployment policies); tag policies `infra-v*`, `web-v*` | see "G7 commands" below | **done 2026-12-15**: `sub_claim_prefix` = `repo:tehroot@1651982/pdf-rag@1245363012` (matches `infra/lib/config.ts`); environment with reviewer tehroot, `prevent_self_review` false, tag policies `infra-v*`, `web-v*` |
+| G4 owner user | creates 1 user in group `owner`; Cognito e-mails a temporary password (the address the user approved; not recorded here) | `aws cognito-idp admin-create-user --user-pool-id <POOL> --username owner --user-attributes Name=email,Value=<EMAIL> Name=email_verified,Value=true --desired-delivery-mediums EMAIL` then `aws cognito-idp admin-add-user-to-group --user-pool-id <POOL> --username owner --group-name owner` | **done 2026-12-15**: user `owner`, FORCE_CHANGE_PASSWORD, enabled, group `owner`. Sign-in and TOTP enrollment need the Cognito domain (D1/P5) |
+| G5 cost tag | account-level billing setting: tag key `project` becomes a cost allocation tag (also for roman's `project` values); not retroactive; up to 24 h to show | `aws ce update-cost-allocation-tags-status --cost-allocation-tags-status TagKey=project,Status=Active` | **done 2026-12-15**: `project` Active |
+| G6 budget | creates budget `pdf-rag-monthly` (\$10) with 2 e-mail alerts to the roman budgets' address | `npx cdk deploy Budget -c budgetUsd=10 -c budgetEmail=<roman budget address>` | **done 2026-12-15**: limit 10.0, filter `user:project$pdf-rag`, ACTUAL 80, FORECASTED 100. Cost \$0 (budgets without actions are free; 0 budget actions in the account). Roman budgets unchanged |
 
 ### G7 commands (GitHub repository settings)
 
