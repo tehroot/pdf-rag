@@ -9,7 +9,7 @@ import type { Tile } from './formats'
 import type { PathPage } from './m7formats'
 import type { Line, RelationView } from './relationsView'
 import styles from './MapView.module.css'
-import { NUMBERED_MARKS, numberedMarks } from './marks'
+import { drawOrder, NUMBERED_MARKS, numberedMarks } from './marks'
 import { WORLD, type Mark } from './view'
 
 export interface MapViewProps {
@@ -189,22 +189,23 @@ export function MapView(p: MapViewProps) {
       line('dup-links', relations?.dupLinks ?? [], [200, 30, 60, 220], () => 1.5),
       new ScatterplotLayer<Mark>({
         id: 'marks',
-        data: marks,
+        data: drawOrder(marks, activeRank),
         getPosition: (m) => [m.x * WORLD, m.y * WORLD],
         radiusUnits: 'pixels',
         // solid marks with a white rim, so they stand out on any dot color; the active one is larger and darker
         getRadius: (m) => (m.rank === activeRank ? 15 : m.rank <= NUMBERED_MARKS ? 12 : 6),
         stroked: true,
         lineWidthUnits: 'pixels',
-        getLineWidth: 2,
+        // plain marks (rank > 10) get a thin rim, so a dense group does not turn white
+        getLineWidth: (m) => (m.rank <= NUMBERED_MARKS || m.rank === activeRank ? 2 : 1),
         getFillColor: (m) => (m.rank === activeRank ? [12, 52, 110, 255] : [29, 95, 184, 255]),
         getLineColor: [255, 255, 255, 255],
         pickable: true,
-        updateTriggers: { getRadius: activeRank, getFillColor: activeRank },
+        updateTriggers: { getRadius: activeRank, getFillColor: activeRank, getLineWidth: activeRank },
       }),
       new TextLayer<Mark>({
         id: 'mark-numbers',
-        data: numberedMarks(marks, activeRank),
+        data: numberedMarks(drawOrder(marks, activeRank), activeRank),
         getPosition: (m) => [m.x * WORLD, m.y * WORLD],
         getText: (m) => String(m.rank),
         getSize: (m) => (m.rank === activeRank ? 14 : 12),
