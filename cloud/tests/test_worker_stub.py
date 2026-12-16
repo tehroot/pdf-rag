@@ -192,7 +192,7 @@ def assert_requeued(aws, it: dict) -> None:
 def test_search_ok_follows_the_contract(aws, w, stub):
     out, it = search(aws, w)
     assert out == "done" and stub.requests == [("POST", "/v1/search")]
-    result = json.loads(aws.get_job(it["id"])["result"])
+    result = json.loads(jobs.result_text(aws.get_job(it["id"])))
     assert "internal" not in result
     contract().validate("SearchResponse", result)          # what the browser gets
     assert stub.violations == []
@@ -208,7 +208,7 @@ def test_overlay_ok_follows_the_contract(aws, w, stub):
     rid = jobs.uuid7()
     out, it = run(aws, w, "overlay", {"request_id": rid, "doc_id": DOC, "page": 3})
     assert out == "done"
-    contract().validate("Overlay", json.loads(aws.get_job(it["id"])["result"]))
+    contract().validate("Overlay", json.loads(jobs.result_text(aws.get_job(it["id"]))))
     assert stub.violations == []
 
 

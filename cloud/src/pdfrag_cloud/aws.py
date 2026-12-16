@@ -220,18 +220,19 @@ class Cloud:
                 return False
             raise
 
-    def finish(self, item: dict, worker: str, attempt: int, status: str, now: float, result: str | None = None,
-               error_code: str | None = None) -> bool:
+    def finish(self, item: dict, worker: str, attempt: int, status: str, now: float,
+               result: str | bytes | None = None, error_code: str | None = None) -> bool:
         """End this run: final status, out of the dispatch index, TTL set, and the job's queue slot
-        released, in one transaction. Fenced: False when the job is no longer this run's."""
+        released, in one transaction. Fenced: False when the job is no longer this run's.
+        result: the JSON text, or already packed (jobs.pack_result); stored packed in result_gz."""
         cond, names, vals = self._fenced(worker, attempt)
         expr = "SET #s = :st, finished = :t, #ttl = :ttl"
         names = {**names, "#ttl": "ttl"}
         vals = {**vals, ":st": status, ":t": _dec(now), ":ttl": int(now + jobs.JOB_TTL_S)}
         if result is not None:
             expr += ", #res = :res"
-            names["#res"] = "result"
-            vals[":res"] = result
+            names["#res"] = "result_gz"
+            vals[":res"] = result if isinstance(result, bytes) else jobs.pack_result(result)
         if error_code is not None:
             expr += ", error_code = :e"
             vals[":e"] = error_code

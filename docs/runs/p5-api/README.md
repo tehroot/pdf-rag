@@ -132,6 +132,23 @@ Findings of the A7 preparation (2026-12-16, code only):
 10. **An answer that stopped in the body ended the job with `internal`.** `http.client.IncompleteRead`
     is not an `OSError`, so the worker treated it as a failed job. Now it is "unavailable": the job
     goes back to the queue with no attempt penalty, as for a 503 or a timeout.
+11. **A 100-hit result (depth 5b) can be about 330 KB of JSON; the DynamoDB item limit is 400 KB.**
+    User decision 2026-12-16 (option A): the worker writes the result gzip-compressed into the Binary
+    attribute `result_gz` (no base64); the Lambda and `jobs.view()` decompress it and still read the
+    old text attribute `result`. The worker writes the JSON as UTF-8 (`ensure_ascii=False`):
+    non-ASCII text costs 2–3 bytes a character before gzip, not 6 (`\uXXXX`). Caps in the worker,
+    over either one the job ends with `internal`:
+
+    | Cap | Value | Reason |
+    |---|---|---|
+    | packed (`result_gz`) | 300,000 bytes | under the DynamoDB item limit of 400 KB, with room for the other attributes |
+    | text | 4,000,000 bytes | under the Lambda response limit of 6 MB, with room for the headers |
+
+    CloudFront already compresses `/api/*` answers to the browser. No IAM or infra change. The
+    compression ratio on real 100-hit answers is measured after 5b (50 benchmark queries, its own go).
+    **Deploy order (hard rule):** a Lambda without `result_text` reads only `result` and cannot read
+    a `result_gz` item. Deploy A7b (the Lambda that reads both) before A7 (the worker that writes
+    `result_gz`).
 
 ## Steps that need the user's go (A7, A8 after 5b)
 
@@ -258,9 +275,16 @@ aws dynamodb get-item --table-name pdf-rag-jobs --key '{"id":{"S":"workers"}}' -
 curl -s https://dtic.vampirevampirevampire.com/api/health    # status "online"
 ```
 
+**Order:** A7b must be live first. The worker writes `result_gz`, which only the A7b Lambda
+reads (finding 11). Before step 4, check that the live Lambda is the A7b version
+(`aws lambda get-function --function-name pdf-rag-api --query Configuration.CodeSha256` equals the
+CodeSha256 of the A7b deploy).
+
 Then A8 (gate). After some searches: `systemctl show pdf-rag-search-worker -p MemoryPeak -p TasksCurrent`.
 
-**Rollback.** `systemctl disable --now pdf-rag-search-worker` (the broker answers 503
+**Rollback.** A Lambda rollback to a version without `result_text` (before A7b) needs the worker
+stopped first: the old Lambda cannot read `result_gz` items. Worker rollback:
+`systemctl disable --now pdf-rag-search-worker` (the broker answers 503
 `home_offline` within 90 s); `aws iam update-access-key --status Inactive` then
 `delete-access-key` for the key; remove `/etc/pdf-rag/search-worker.env`,
 `/opt/pdf-rag-search-worker`, the unit file (`daemon-reload`), and `userdel pdf-rag-worker`.
@@ -284,4 +308,4 @@ request of the worker and each body of the stub against `openapi/search-v1.yaml`
 | `/healthz` no answer, another status (404), nothing on the port | a failed check; ready=false only at the 2nd in a row; one good check resets | pass |
 | Lambda: fresh heartbeat with ready=false | 503 `home_offline`, health "offline"; ready=true → "online" | pass |
 
-`cloud` pytest: 102 passed (77 before).
+`cloud` pytest: 106 passed (77 before). Result storage (finding 11): a result over the 400 KB item limit is stored packed (under a third of its size) and read back whole; over the packed cap or the text cap the job ends with `internal`; a job view from `result_gz` is byte-equal to one from `result`.
