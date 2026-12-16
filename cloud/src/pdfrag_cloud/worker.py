@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import logging
 import random
@@ -42,6 +43,9 @@ MAX_JOB_AGE_S = 120           # a job older than this is not run (the caller has
 SEARCH_DEADLINE_S = 60        # deadline_ms for server-search = created + this
 MAX_RESULT_BYTES = 350_000    # DynamoDB item limit is 400 KB
 REQUEUE_S = 2                 # server-search busy: back to the queue after this
+SEARCH_TIMEOUT_S = SEARCH_DEADLINE_S + 10   # socket timeout of POST /v1/search
+FETCH_TIMEOUT_S = 30          # socket timeout of the page and overlay GETs
+HEALTH_TIMEOUT_S = 3          # socket timeout of GET /healthz (each heartbeat)
 
 
 class Unavailable(Exception):
@@ -81,9 +85,23 @@ class SearchServer:
             with self.opener.open(req, timeout=timeout) as r:
                 return r.status, r.read(), dict(r.headers)
         except urllib.error.HTTPError as e:
-            return e.code, e.read(), dict(e.headers)
-        except (urllib.error.URLError, OSError, TimeoutError) as e:
+            try:
+                return e.code, e.read(), dict(e.headers)
+            except (OSError, http.client.HTTPException) as e2:
+                raise Unavailable(type(e2).__name__) from None
+        # http.client.HTTPException: the connection closed in the body (IncompleteRead), for
+        # example when server-search stops mid-answer. That is "unavailable", not a failed job.
+        except (urllib.error.URLError, OSError, TimeoutError, http.client.HTTPException) as e:
             raise Unavailable(type(e).__name__) from None
+
+    def ready(self) -> bool:
+        """GET /healthz: True only for 200 with `ready: true` (contract Health). No answer, 503 or
+        another body = not ready."""
+        try:
+            status, raw, _ = self._call("GET", "/healthz", None, HEALTH_TIMEOUT_S)
+            return status == 200 and json.loads(raw).get("ready") is True
+        except (Unavailable, ValueError, AttributeError):
+            return False
 
     def call(self, method: str, path: str, body: dict | None = None, timeout: float = 70) -> tuple[bytes, dict]:
         status, raw, headers = self._call(method, path, body, timeout)
@@ -133,8 +151,13 @@ class Worker:
             self.stop.wait(HEARTBEAT_S)
 
     def beat_once(self) -> None:
+        # `ready`: server-search answers /healthz. The broker counts only a ready worker as online,
+        # so a stopped server-search gives 503 home_offline (within HEARTBEAT_S), not jobs that expire.
+        ready = self.server.ready()
+        if not ready:
+            log.warning("server-search is not ready: heartbeat says ready=false")
         try:
-            self.cloud.heartbeat(self.name, {"jobs": len(self.running)}, time.time())
+            self.cloud.heartbeat(self.name, {"jobs": len(self.running), "ready": ready}, time.time())
         except Exception:  # noqa: BLE001
             log.warning("heartbeat failed", exc_info=True)
         try:
@@ -215,7 +238,7 @@ class Worker:
 def run_search(w: Worker, item: dict, spec: dict) -> str:
     body = {k: spec[k] for k in ("query", "kb", "top_k", "mode") if k in spec}
     body.update(request_id=item["id"], deadline_ms=int((float(item["created"]) + SEARCH_DEADLINE_S) * 1000))
-    raw, _ = w.server.call("POST", "/v1/search", body, timeout=SEARCH_DEADLINE_S + 10)
+    raw, _ = w.server.call("POST", "/v1/search", body, timeout=SEARCH_TIMEOUT_S)
     resp = json.loads(raw)
     internal = resp.pop("internal", None)         # query vectors: the log only, never the browser
     text = json.dumps(resp, separators=(",", ":"))
@@ -229,7 +252,7 @@ def run_page(w: Worker, item: dict, spec: dict) -> str:
     doc, page, width = spec["doc_id"], int(spec["page"]), int(spec["w"])
     if not jobs.DOC_ID_RE.match(doc) or width not in jobs.PAGE_WIDTHS:
         raise JobFailed("bad_request")
-    raw, headers = w.server.call("GET", f"/v1/page/{doc}/{page}?w={width}", timeout=30)
+    raw, headers = w.server.call("GET", f"/v1/page/{doc}/{page}?w={width}", timeout=FETCH_TIMEOUT_S)
     etag = (headers.get("ETag") or headers.get("Etag") or "").strip('"')
     if hashlib.sha256(raw).hexdigest() != etag:
         raise JobFailed("internal")               # a damaged transfer never reaches S3
@@ -242,7 +265,7 @@ def run_overlay(w: Worker, item: dict, spec: dict) -> str:
     rid, doc, page = spec["request_id"], spec["doc_id"], int(spec["page"])
     if not jobs.REQUEST_ID_RE.match(rid) or not jobs.DOC_ID_RE.match(doc):
         raise JobFailed("bad_request")
-    raw, _ = w.server.call("GET", f"/v1/overlay/{rid}/{doc}/{page}", timeout=30)
+    raw, _ = w.server.call("GET", f"/v1/overlay/{rid}/{doc}/{page}", timeout=FETCH_TIMEOUT_S)
     json.loads(raw)                               # must be JSON
     return raw.decode()
 

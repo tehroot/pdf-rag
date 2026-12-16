@@ -105,6 +105,16 @@ def test_home_offline_503_and_nothing_written(lam):
     assert lam.counter(jobs.QUEUE_SHARED[0]) == 0
 
 
+def test_fresh_heartbeat_with_server_search_not_ready_is_offline(lam):
+    lam.table.delete_item(Key={"id": "workers"})
+    lam.heartbeat("c240", {"jobs": 0, "ready": False}, time.time())
+    code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 503 and body["error"]["code"] == "home_offline"
+    assert json.loads(api.handler(ev("GET", "/api/health"))["body"])["status"] == "offline"
+    lam.heartbeat("c240", {"jobs": 0, "ready": True}, time.time())
+    assert json.loads(api.handler(ev("GET", "/api/health"))["body"])["status"] == "online"
+
+
 def test_quota_429_with_limit_reset_and_nothing_written(lam, monkeypatch):
     monkeypatch.setenv("LIMIT_ANONYMOUS_SEARCHES", "2")
     for _ in range(2):

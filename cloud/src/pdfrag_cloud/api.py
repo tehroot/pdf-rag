@@ -126,7 +126,9 @@ def caller(event: dict, now: float) -> dict:
 
 
 def online(c, now: float) -> tuple[bool, float | None]:
-    seen = [float(w.get("seen", 0)) for w in c.workers().values()]
+    """A worker is online when its heartbeat is at most OFFLINE_S old and it did not report
+    `ready: false` (its server-search did not answer /healthz). No `ready` field = ready."""
+    seen = [float(w.get("seen", 0)) for w in c.workers().values() if w.get("ready", True) is not False]
     age = now - max(seen) if seen else None
     if age is not None:
         metric("HeartbeatAgeS", round(age, 1), "Seconds")
