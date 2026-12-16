@@ -332,8 +332,9 @@ Resources:
                 acm:DomainNames:
                   - dtic.vampirevampirevampire.com
                   - auth.dtic.vampirevampirevampire.com
-          # No tag-on-create allow: roman's certificate has no tags, so such an
-          # allow could tag it project=pdf-rag and make it manageable. The pdf-rag
+          # No tag-on-create allow: such an allow could tag roman's certificate
+          # project=pdf-rag (it has project=roman-sky; AddTagsToCertificate replaces
+          # the value of an existing key) and make it manageable. The pdf-rag
           # certificate exists and is tagged. A NEW certificate needs a short-lived
           # allow (acm:AddTagsToCertificate with aws:RequestTag/project) for its
           # create, removed again afterwards (infra/README.md, known limits).

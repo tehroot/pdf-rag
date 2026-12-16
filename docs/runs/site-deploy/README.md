@@ -72,7 +72,9 @@ flowchart TD
     permission is required to create a custom domain"); the service authorization
     reference does not list it. **roman's distribution has no tags at all**, so the
     stack-name deny did not protect it, and the tag-on-create allows could have tagged
-    roman's distribution or certificate. Now: UpdateDistribution allowed on `*`;
+    roman's distribution, or replace the `project=roman-sky` tag of roman's certificate
+    (correction from the coordinator, checked: only the distribution has no tags).
+    CloudTrail (24 h, coordinator): no such call on roman's resources. Now: UpdateDistribution allowed on `*`;
     an explicit deny of UpdateDistribution on the ARNs in the stack 0 parameter
     `ProtectedDistributionArns` (roman's, given at deploy time, not committed);
     Delete/Tag/Untag denied on every distribution without `project=pdf-rag`; no
