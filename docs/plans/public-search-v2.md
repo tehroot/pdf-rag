@@ -140,6 +140,12 @@ Global guards (all tiers):
 - **Counters:** DynamoDB items `quota#<tier>#<key>#<window>` with a TTL; the job write and
   the counter increment are one transaction.
 
+**Traffic view (to see how the traffic is, the user's goal at launch):** a CloudWatch
+dashboard in the `pdf-rag-api` stack (free: 3 dashboards): API requests and 4xx/5xx by
+route, jobs per tier and kind (embedded metric format from the Lambda), 429 and 503
+counts, queue depth, claim-to-done time, worker heartbeat age, CloudFront requests and
+bytes. The query log in S3 (`log/`) holds each search; the heat map (P4) is built from it.
+
 Not in v1: CAPTCHA (Turnstile was Cloudflare), WAF (roman has none; add an AWS WAF
 rate-based rule, about $5–7 a month, if anonymous abuse appears), API keys for scripts
 (v1 D4), MCP (v1 D5).
@@ -182,9 +188,9 @@ worker's own window)
 |---|---|---|
 | 5a | D12: Qdrant API key + read-only key on the C240 (Qdrant recreate) | `pdf-rag-http` works with the full key; a write with the read-only key is 403 |
 | 5b | `server-search` as a service on the C240 (127.0.0.1:8085), read-only key | LAN checks of P2 pass against the service |
-| 5c | `pdf-rag-api` stack + Lambda + worker; owner tier only (anonymous off) | the owner searches on dtic.… after login; job, log and page fill work; home offline → 503 |
+| 5c | `pdf-rag-api` stack + Lambda + worker, all three tiers on (Q3: anonymous at launch), plus the traffic view (CloudWatch dashboard) | the owner searches on dtic.… after login and anonymously; job, log and page fill work; quota tests per tier; 429/503 paths; home offline → 503 |
 | 5d | web/ release with login, job polling, tier display | e2e (mocked) + a live owner test |
-| 5e | member tier + anonymous tier on, limits as §3 | quota tests per tier; 429/503 paths; a flood test against the stage throttle |
+| 5e | first week of traffic: read the dashboard and the query log, then adjust the limits | the user decides the new limits |
 | 5f | (separate plan) capacity fix: pooled vectors on NVMe, split query (TurboQuant TF/TF2, bits2 + optg decided 2026-12-08) | p50 under 2 s end to end |
 
 Before anonymous traffic (5e): roman's account-wide budgets (`roman-sky-breaker` \$80,
@@ -209,10 +215,10 @@ The \$10 pdf-rag budget covers it. A WAF, if needed later, adds about \$5–7.
 | # | Decision | Recommendation |
 |---|---|---|
 | Q1 | Tier limits (§3 table) | **floor set by the user (2026-12-16): 250 searches and 10,000 pages per day**; member 2 ×, owner 10 × (proposal); adjust after the first week of data |
-| Q2 | Language: Lambda and worker | Python for both, copied from roman's `cloud/api` and `cloud-worker` (proven, smallest new code); Java only if the repo rule must hold for the worker |
-| Q3 | Anonymous tier at launch (5e) or owner + members only first | owner + members first (5c/5d), anonymous after the capacity fix (5f) |
-| Q4 | Who gets member accounts, and the invite e-mail text | the user decides per person (roman's flow) |
-| Q5 | Query log retention (v1 D7) and a notice on the site that searches are logged | 90 days for anonymous records, keep owner records; a one-line notice under the search box |
+| Q2 | Language: Lambda and worker | **default taken (2026-12-16): Python for both**, copied from roman's `cloud/api` and `cloud-worker` |
+| Q3 | Anonymous tier at launch | **decided (user, 2026-12-16): yes**, "I just want to see how the traffic is"; the capacity fix (5f) follows |
+| Q4 | Who gets member accounts | **default taken: none at launch**; the user invites per person later (roman's flow) |
+| Q5 | Query log retention (v1 D7) and a notice | **default taken: 90 days** for anonymous records (S3 lifecycle), owner records kept; a one-line notice under the search box that searches are logged |
 
 ## 9. Superseded in public-search-v1
 
