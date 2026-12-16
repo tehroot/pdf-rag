@@ -13,6 +13,9 @@ WORKDIR /src
 COPY pom.xml ./
 COPY core/ ./core/
 COPY server-stdio/pom.xml ./server-stdio/
+# Every <module> of the parent POM needs at least its pom.xml here, or Maven stops
+# with "Child module ... does not exist" (server-search, added in P2, broke this build).
+COPY server-search/pom.xml ./server-search/
 COPY server-http/ ./server-http/
 
 # Build only what we need; -am pulls core in as a dependency.
