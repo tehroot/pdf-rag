@@ -1,0 +1,27 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { PageView } from '../overlay/PageView'
+import { SearchPage } from '../search/SearchPage'
+import { Layout } from './Layout'
+
+export function AppRoutes() {
+  return (
+    <Layout>
+      <Routes>
+        <Route path="/" element={<SearchPage />} />
+        <Route path="/page/:docId/:page" element={<PageView />} />
+        <Route path="*" element={<p>Page not found.</p>} />
+      </Routes>
+    </Layout>
+  )
+}
+
+export function App({ client = new QueryClient() }: { client?: QueryClient }) {
+  return (
+    <QueryClientProvider client={client}>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </QueryClientProvider>
+  )
+}

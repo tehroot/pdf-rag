@@ -1,0 +1,289 @@
+# infra/: AWS for pdf-rag (CDK, TypeScript)
+
+This folder holds the AWS resources of pdf-rag: the public site (S3 + CloudFront at
+`dtic.vampirevampirevampire.com`), the owner sign-in (Cognito, login domain
+`auth.dtic.vampirevampirevampire.com`), the query log bucket, the budget, and the
+GitHub Actions access. DNS is at Cloudflare (DNS only, grey cloud); CloudFront is the
+CDN (decision D1, 2026-12-15). The broker (`/api/*`) and page images come in P5.
+
+Execution logs (what ran, when, and the results):
+[docs/runs/ci-aws-prep/README.md](../docs/runs/ci-aws-prep/README.md) (baseline),
+[docs/runs/site-deploy/README.md](../docs/runs/site-deploy/README.md) (site).
+
+## Rules (shared account)
+
+The account is SHARED with the roman project. It is also the Organizations
+management account.
+
+- Every resource has the name prefix `pdf-rag-` and the tag `project=pdf-rag`.
+  Exception: the CDK bootstrap fixes its own names (`cdk-pdfrag-*`,
+  `CDKToolkit-pdfrag`). They carry the tag.
+- Never change or delete a resource that a pdf-rag stack did not create. The roman
+  stacks (`roman-*`), their roles, Lambdas, budgets, SNS topics, distribution and the
+  GitHub OIDC provider are read only.
+- The repository is PUBLIC. Do not commit the account id, an e-mail address or an
+  ARN that contains the account id. The CLI profile gives the account at deploy
+  time. Public names (domains) are in `cdk.json` context (`pdf-rag:*`).
+- No bootstrap, deploy, DNS, GitHub setting or account setting change without the
+  user's go. Show `cdk diff` (or the exact command) first.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[browser] -- "https dtic.…" --> CF["CloudFront pdf-rag-site<br/>cert pdf-rag-cert · PriceClass_100<br/>headers policy pdf-rag-site-headers"]
+  CF -- "default: viewer-request pdf-rag-site-spa<br/>(no extension → /index.html)" --> S["S3 pdf-rag-site-…: site/"]
+  CF -- "/map/*: no fallback" --> M["S3 pdf-rag-site-…: map/&lt;gen&gt;/, map/current.json"]
+  U -- "https auth.dtic.… (hosted login, TOTP)" --> CG["Cognito pdf-rag-owner<br/>custom domain"]
+  DNS["Cloudflare zone (DNS only)"] -. "CNAME dtic, auth.dtic,<br/>2 × ACM validation" .-> CF
+  WR["web-release.yml<br/>tag web-v*"] -- "pdf-rag-site-deploy:<br/>site/ only, invalidate" --> S
+  IR["infra-release.yml<br/>tag infra-v*"] -- "pdf-rag-github-deploy:<br/>change sets only" --> CFN[CloudFormation]
+  OP["operator (SSO)"] -- "execute change sets" --> CFN
+  OP -- "map publish (SSO)" --> M
+```
+
+## Permission chain
+
+```mermaid
+flowchart LR
+  GH["GitHub Actions job<br/>environment aws-production<br/>(reviewer tehroot; tags infra-v*, web-v*)"]
+  OIDC["OIDC provider<br/>(roman-sky-cicd owns it: import only)"]
+  CSR["pdf-rag-github-deploy<br/>change sets only · boundary"]
+  SDR["pdf-rag-site-deploy<br/>site/ only · boundary"]
+  FPR["cdk-pdfrag-file-publishing-role<br/>staging bucket only"]
+  CFN[CloudFormation]
+  EXR["cdk-pdfrag-cfn-exec-role<br/>pdf-rag-cfn-exec + pdf-rag-cfn-exec-edge"]
+  OP["operator SSO"]
+  R["pdf-rag resources"]
+  ROMAN["roman resources"]
+
+  GH -- "id token (aud, immutable sub)" --> OIDC
+  OIDC --> CSR
+  OIDC --> SDR
+  CSR -- "assume" --> FPR
+  CSR -- "CreateChangeSet (PassRole exec role)" --> CFN
+  OP -- "ExecuteChangeSet" --> CFN
+  CFN --> EXR --> R
+  EXR -. "denied: name, tag, or stack-name tag of another stack" .-> ROMAN
+  CSR -. "denied: ExecuteChangeSet, Create/Update/DeleteStack" .-> CFN
+```
+
+Tap points (where each control attaches):
+
+| Control | Attaches to | Defined in |
+|---|---|---|
+| `sub` = `repo:tehroot@1651982/pdf-rag@1245363012:environment:aws-production` | trust of both GitHub roles | `lib/github-deploy-stack.ts`, `lib/config.ts` |
+| required reviewer `tehroot`; only tags `infra-v*`, `web-v*` | GitHub environment `aws-production` | repository settings |
+| plan only: explicit deny of `ExecuteChangeSet`, `Create/Update/DeleteStack`; no `deploy` or `lookup` bootstrap role | `pdf-rag-github-deploy` | `lib/github-deploy-stack.ts` |
+| write `site/*` only; explicit deny on `map/*`; invalidate one distribution | `pdf-rag-site-deploy` | `lib/github-deploy-stack.ts` |
+| the most any pdf-rag role can do | `pdf-rag-boundary` | `bootstrap/exec-policy.yaml` |
+| CloudFormation writes only on `stack/pdf-rag-*`; deny on `stack/pdf-rag-cdk-exec` | `cdk-pdfrag-deploy-role` (used by the operator's `cdk deploy`) | `bootstrap/bootstrap-template.yaml` |
+| resource scope: S3 names, Cognito/ACM/CloudFront tags, function and budget names, IAM roles + boundary | `cdk-pdfrag-cfn-exec-role` | `bootstrap/exec-policy.yaml` |
+| resources of other stacks (`roman-sky-users`, roman's distribution, certificates) | explicit deny on the `aws:cloudformation:stack-name` tag | `bootstrap/exec-policy.yaml` |
+| CloudFront reads `site/*` and `map/*` of this distribution only | bucket policy | `lib/site-stack.ts` |
+
+Known limits (2026-12-15):
+
+- CloudFront origin access controls and response headers policies have no tags and
+  no name in their ARN. The execution policy cannot limit those actions to pdf-rag.
+  Only a change set that the user reviews and executes runs them.
+- A Cognito custom domain needs `cloudfront:UpdateDistribution` on a distribution ARN
+  of the account, so that action is allowed on `*`. roman's distribution has NO tags,
+  so it is protected by ARN: stack 0 takes the parameter `ProtectedDistributionArns`
+  (comma list, given at every stack 0 deploy, never committed):
+  `aws cloudformation deploy ... --parameter-overrides ProtectedDistributionArns=<arn>[,<arn>]`.
+  Add the ARN of every new distribution of another project. Delete, Tag and Untag are
+  denied on every distribution without `project=pdf-rag`.
+- No tag-on-create allow for ACM or CloudFront: such an allow could set
+  `project=pdf-rag` on roman's distribution (no tags) or certificate (`project=roman-sky`;
+  an add-tags call replaces the value of an existing key). A NEW pdf-rag
+  certificate or distribution needs a short-lived allow
+  (`acm:AddTagsToCertificate` / `cloudfront:TagResource` with
+  `aws:RequestTag/project`) for its create, removed again afterwards.
+- An IAM managed policy `Description` is immutable (a change forces a replacement,
+  which fails on the fixed name). Do not edit the three descriptions.
+- A failed create of a stack with a `RETAIN` bucket leaves the bucket behind
+  (DELETE_SKIPPED). Check that it is empty, delete it, then deploy again.
+
+## Stacks
+
+| Order | Stack (construct id) | Tool | Resources |
+|---|---|---|---|
+| 0 | `pdf-rag-cdk-exec` | `aws cloudformation deploy` | managed policies `pdf-rag-cfn-exec`, `pdf-rag-cfn-exec-edge`, `pdf-rag-boundary` |
+| 1 | `CDKToolkit-pdfrag` | `cdk bootstrap --template bootstrap/bootstrap-template.yaml` | staging bucket, ECR repo (empty), 5 roles, SSM version parameter |
+| 2 | `pdf-rag-query-log` (`QueryLog`) | `cdk deploy` | bucket `pdf-rag-query-log-<account>-us-east-1` |
+| 3 | `pdf-rag-cert` (`Cert`) | `cdk deploy` | ACM certificate `dtic.…` + `auth.dtic.…` |
+| 4 | `pdf-rag-site` (`Site`) | `cdk deploy` | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution, headers policy, SPA function |
+| 5 | `pdf-rag-owner-auth` (`OwnerAuth`) | `cdk deploy` | user pool `pdf-rag-owner`, client `pdf-rag-web`, group `owner`, custom domain `auth.dtic.…` (when `pdf-rag:enableAuthDomain` is true) |
+| 6 | `pdf-rag-github` (`GithubDeploy`) | `cdk deploy` | roles `pdf-rag-github-deploy`, `pdf-rag-site-deploy` |
+| 7 | `pdf-rag-budget` (`Budget`) | `cdk deploy -c budgetUsd=N -c budgetEmail=ADDRESS` | budget `pdf-rag-monthly` |
+
+Cross-stack values (certificate ARN, bucket name, distribution id) use
+`Fn::GetStackOutput`: a weak reference that CloudFormation reads at deploy time. If
+a producer output changes (for example a new certificate), deploy its consumers again.
+
+### Resource settings
+
+| Resource | Settings | Reason |
+|---|---|---|
+| site bucket | block public access, BucketOwnerEnforced, SSE-S3, TLS ≥ 1.2 only, versioning, old versions expire after 30 days, RETAIN | rollback of a bad deploy |
+| distribution | alias `dtic.…`, TLSv1.2_2021, http2and3, IPv6, redirect to https, compression on, CachingOptimized, PriceClass_100 (decision Q2), no WAF, no logging, no custom error pages | custom error pages would also hide missing map files |
+| `pdf-rag-site-headers` | HSTS 1 year + includeSubDomains, nosniff, frame DENY, referrer strict-origin-when-cross-origin, CSP (`lib/config.ts siteCsp`), X-Robots-Tag noindex (until launch, Q4) | roman's set; a policy, not a function (Q1, no invocation cost) |
+| `pdf-rag-site-spa` | viewer-request on the default behavior only: a path whose last segment has no `.` → `/index.html` | client routes; never on `/map/*` |
+| `pdf-rag-owner` pool | Essentials, no self sign-up, TOTP MFA required (no SMS), password ≥ 14, deletion protection, RETAIN; login domain `auth.dtic.…` only (no prefix domain, Q3) | corpus-map-heatmap-v1 §5.2 (A1) |
+| `pdf-rag-web` client | public, code grant + PKCE, access + ID token 15 min, refresh 12 h; callback = logout = `https://dtic.…/` and `http://localhost:5175/` (web/ dev server) | sign-in lands on the query page |
+| query log bucket | as the site bucket, no expiry | public-search-v1 §4.6; D7 |
+| `pdf-rag-monthly` | \$10, filter `user:project$pdf-rag`, e-mail at 80 % actual and 100 % forecast | |
+
+## Site deploy (GitHub Actions)
+
+`.github/workflows/web-release.yml` (from roman's `skymap-release.yml`), on a tag
+`web-v<semver>`: lint, format check, unit tests, build, dist scan
+(`.github/scripts/web-scan-dist.sh`: no map data, no private address, no internal
+host name), archives + GitHub Release; then, when the repository variable
+`WEB_DEPLOY` is `true`, a deploy job in the environment `aws-production`:
+
+```bash
+aws s3 sync site/assets s3://<bucket>/site/assets --cache-control "public,max-age=31536000,immutable"
+aws s3 sync site s3://<bucket>/site --delete --exclude "assets/*" --cache-control no-cache
+aws cloudfront create-invalidation --distribution-id <id> --paths "/*"
+```
+
+The `--delete` works inside `site/` only. The role cannot write `map/`.
+
+`.github/workflows/infra-release.yml`, on a tag `infra-v<semver>`: tsc, jest, synth,
+cfn-lint; then, when the repository variable `INFRA_PLAN` is `true`, CDK change sets
+named `infra-<version>` for every `pdf-rag-*` stack. It never executes them. Review
+and execute each one with SSO:
+
+```bash
+aws cloudformation describe-change-set --stack-name <stack> --change-set-name infra-<version> --profile pdf-rag
+aws cloudformation execute-change-set  --stack-name <stack> --change-set-name infra-<version> --profile pdf-rag
+```
+
+GitHub settings for these jobs (environment `aws-production`):
+
+| Name | Kind | Value |
+|---|---|---|
+| `AWS_SITE_DEPLOY_ROLE_ARN` | environment secret | output `SiteDeployRoleArn` of `pdf-rag-github` |
+| `AWS_SITE_BUCKET` | environment secret | output `SiteBucketName` of `pdf-rag-site` |
+| `AWS_DISTRIBUTION_ID` | environment secret | output `DistributionId` of `pdf-rag-site` |
+| `AWS_STACK_CHANGESET_ROLE_ARN` | environment secret | output `ChangeSetRoleArn` of `pdf-rag-github` |
+| `WEB_DEPLOY`, `INFRA_PLAN` | repository variables | `true` to turn on the deploy / plan jobs |
+| `VITE_AUTH_ISSUER`, `VITE_AUTH_CLIENT_ID`, `VITE_AUTH_LOGIN_URL` | repository variables | outputs `Issuer`, `WebClientId`, `LoginUrl` of `pdf-rag-owner-auth` (public in the built app) |
+
+The ARNs, the bucket name and the distribution id are secrets, not variables: they
+hold the account id, and secrets are masked in the public logs.
+
+## Map publish (operator, SSO; each publish needs the user's go)
+
+The map build (P1) writes a generation to `/tank/map/<gen>/` on the C240. Only its
+publish set goes to S3: `meta.json`, `tiles/`, `pages/`, `docs.bin`. Never
+`lookup.bin` (server side only) or `build_report*`. No GitHub role can write `map/`.
+
+Rules:
+
+- Everything under `map/<gen>/` is immutable: `Cache-Control: public, max-age=31536000, immutable`.
+  A changed map is a new generation, never an overwrite.
+- `map/current.json` (for example `{"generation":"g1"}`) goes LAST, with
+  `Cache-Control: no-cache`. The browser reads it before the first search. Server
+  side, the matching pointer is `/tank/map/current` (plan §4.2).
+- CloudFront does not compress `application/octet-stream`. The `.bin` files are
+  therefore gzipped before the upload and stored with `Content-Encoding: gzip`.
+  **Caution:** a client that reads a `.bin` file with HTTP Range requests gets
+  ranges of the compressed bytes. If any reader uses Range requests on a file,
+  upload that file raw (no gzip) instead.
+- JSON files go up raw with `Content-Type: application/json`; CloudFront compresses them.
+- Never `s3 sync --delete` under `map/`.
+
+```bash
+export AWS_PROFILE=pdf-rag AWS_REGION=us-east-1
+GEN=g1
+SRC=/tank/map/$GEN/publish_set          # path from worker A's build (P1 §4.1)
+BUCKET=$(aws cloudformation describe-stacks --stack-name pdf-rag-site \
+  --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
+DIST=$(aws cloudformation describe-stacks --stack-name pdf-rag-site \
+  --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" --output text)
+
+# 1. Stage a copy: the publish set only, .bin files gzipped (gzip -n: no name or time in the header).
+STAGE=$(mktemp -d)
+rsync -a --exclude 'lookup.bin' --exclude 'build_report*' "$SRC/" "$STAGE/$GEN/"
+find "$STAGE/$GEN" -name '*.bin' -print0 | while IFS= read -r -d '' f; do
+  gzip -9 -n -c "$f" > "$f.gz" && mv "$f.gz" "$f"
+done
+test -z "$(find "$STAGE" -name 'lookup.bin' -o -name 'build_report*')"   # must print nothing and pass
+
+# 2. Upload: .bin (gzip) and the rest (JSON), both immutable. No --delete.
+aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*' --include '*.bin' \
+  --content-type application/octet-stream --content-encoding gzip \
+  --cache-control 'public, max-age=31536000, immutable' --no-progress
+aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*.bin' \
+  --cache-control 'public, max-age=31536000, immutable' --no-progress
+
+# 3. Check: object count and size; no lookup.bin.
+aws s3 ls "s3://$BUCKET/map/$GEN/" --recursive --summarize | tail -2
+aws s3 ls "s3://$BUCKET/map/$GEN/" --recursive | grep -c 'lookup.bin\|build_report' || true   # expect 0
+
+# 4. Go live LAST: the pointer, no-cache, then invalidate only it.
+printf '{"generation":"%s"}\n' "$GEN" > "$STAGE/current.json"
+aws s3 cp "$STAGE/current.json" "s3://$BUCKET/map/current.json" \
+  --content-type application/json --cache-control no-cache
+aws cloudfront create-invalidation --distribution-id "$DIST" --paths /map/current.json
+```
+
+Roll back: upload `current.json` again with the previous generation. The old
+generation stays in `map/<old>/`; remove it only after no client uses it.
+
+## DNS at Cloudflare (`cf` CLI, zone `vampirevampirevampire.com`)
+
+All records are CNAMEs with `proxied: false` (grey cloud). The zone apex has no CAA
+record (checked 2026-12-15), so any CA may issue, ACM included. A CAA record added
+later must allow `amazon.com`.
+
+| Record | Target | When |
+|---|---|---|
+| 2 × `_<hash>.dtic…`, `_<hash>.auth.dtic…` | ACM validation values (`aws acm describe-certificate`) | after `pdf-rag-cert` starts; the stack completes when ACM reports ISSUED |
+| `dtic` | output `CloudFrontDomain` of `pdf-rag-site` | after `pdf-rag-site` |
+| `auth.dtic` | output `AuthCnameTarget` of `pdf-rag-owner-auth` | after `dtic` resolves and `pdf-rag:enableAuthDomain` is true (Cognito checks the parent) |
+
+```bash
+Z=vampirevampirevampire.com
+BODY='{"type":"CNAME","name":"<name>","content":"<target>","proxied":false,"ttl":1,"comment":"pdf-rag"}'
+cf dns records create -z $Z --body "$BODY" --dry-run     # show first
+cf dns records create -z $Z --body "$BODY"               # with the go
+cf dns records list -z $Z --name <full name>             # check
+```
+
+## Commands
+
+```bash
+cd infra
+npm ci
+npx tsc && npx jest                     # no AWS
+CDK_DEFAULT_ACCOUNT=111111111111 npx cdk synth --quiet   # no AWS
+
+# Read-only against the account (profile pdf-rag). --method template: no change set.
+AWS_PROFILE=pdf-rag npx cdk diff --method template
+```
+
+## Update the bootstrap template after a CDK upgrade
+
+```bash
+npx cdk bootstrap --show-template > /tmp/bootstrap-new.yaml
+diff /tmp/bootstrap-new.yaml bootstrap/bootstrap-template.yaml
+```
+
+Apply the 3 changes listed at the top of `bootstrap/bootstrap-template.yaml` to the
+new template. Then show the diff to the user before `cdk bootstrap`.
+
+## Extend the execution policy
+
+`bootstrap/exec-policy.yaml` permits only the resource types of the stacks above, in
+two managed policies (one managed policy holds at most 6,144 characters):
+`pdf-rag-cfn-exec` (CloudFormation reads, SSM, S3, Cognito, budgets, IAM) and
+`pdf-rag-cfn-exec-edge` (ACM, CloudFront). When a new resource type joins a pdf-rag
+stack (P5: EC2, SSM, CloudWatch Logs), add its actions with a name or tag scope, run
+IAM Access Analyzer `validate-policy`, check the size, and update stack 0 (with a
+go). A new policy ARN also needs `cdk bootstrap` again with the full
+`--cloudformation-execution-policies` list. Extend `pdf-rag-boundary` if a new
+pdf-rag role needs the permission.

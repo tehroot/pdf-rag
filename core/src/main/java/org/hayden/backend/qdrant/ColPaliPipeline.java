@@ -241,22 +241,36 @@ public class ColPaliPipeline {
      * {@link PageHit} records.
      */
     public List<PageHit> searchPages(SearchRequest req) {
-        if (req.kbName() == null || req.kbName().isBlank()) {
-            throw new IngestException("kb_name is required for visual search");
-        }
-        if (req.query() == null || req.query().isBlank()) {
+        validateSearch(req);
+        long t0 = System.nanoTime();
+        float[][] queryVectors = embedQuery(req.query());
+        long tEmbed = System.nanoTime();
+        List<PageHit> out = searchPages(req, queryVectors);
+        LOG.debugf("search visual kb=%s embed=%dms multistage=%dms hits=%d",
+                req.kbName(), ms(t0, tEmbed), ms(tEmbed, System.nanoTime()), out.size());
+        return out;
+    }
+
+    /** Embed a query string through the sidecar (the visual side's query multivector). */
+    public float[][] embedQuery(String query) {
+        if (query == null || query.isBlank()) {
             throw new IngestException("query is required for visual search");
         }
+        return sidecar.embedQuery(query);
+    }
+
+    /**
+     * Run the multistage prefetch + rerank query with a query multivector that
+     * the caller already computed ({@link #embedQuery}). Read only.
+     */
+    public List<PageHit> searchPages(SearchRequest req, float[][] queryVectors) {
+        validateSearch(req);
         int topK = req.topK() <= 0 ? DEFAULT_SEARCH_TOP_K : req.topK();
         if (prefetchMultiplier <= 0) {
             throw new IngestException("ingest.colpali.prefetch-multiplier must be > 0 (got "
                     + prefetchMultiplier + ")");
         }
         int prefetchLimit = topK * prefetchMultiplier;
-
-        long t0 = System.nanoTime();
-        float[][] queryVectors = sidecar.embedQuery(req.query());
-        long tEmbed = System.nanoTime();
 
         Integer hnswEf = prefetchHnswEf > 0 ? prefetchHnswEf : null;
         Double oversampling = prefetchOversampling > 0 ? prefetchOversampling : null;
@@ -267,9 +281,8 @@ public class ColPaliPipeline {
         String pagesCollection = pagesCollectionName(req.kbName());
         List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(
                 pagesCollection, prefetches, "original", queryVectors, topK, req.filter(), rerankRescore);
-        LOG.debugf("search visual kb=%s topK=%d prefetchLimit=%d embed=%dms multistage=%dms hits=%d",
-                req.kbName(), topK, prefetchLimit, ms(t0, tEmbed),
-                ms(tEmbed, System.nanoTime()), raw.size());
+        LOG.debugf("search visual kb=%s topK=%d prefetchLimit=%d hits=%d",
+                req.kbName(), topK, prefetchLimit, raw.size());
 
         List<PageHit> out = new ArrayList<>(raw.size());
         for (QdrantClient.SearchHitRaw r : raw) {
@@ -285,6 +298,15 @@ public class ColPaliPipeline {
                     p));
         }
         return out;
+    }
+
+    private static void validateSearch(SearchRequest req) {
+        if (req.kbName() == null || req.kbName().isBlank()) {
+            throw new IngestException("kb_name is required for visual search");
+        }
+        if (req.query() == null || req.query().isBlank()) {
+            throw new IngestException("query is required for visual search");
+        }
     }
 
     /**

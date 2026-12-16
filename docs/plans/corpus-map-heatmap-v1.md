@@ -672,6 +672,13 @@ flowchart TD
 
 Phases P0–P4 run on the LAN. P5 needs the hosting decision (D1).
 
+D1 (closed 2026-12-15, user): AWS, no Cloudflare edge. The UI is S3 + CloudFront at
+`dtic.vampirevampirevampire.com`, deployed by a `web-v*` tag workflow lifted from roman's
+`skymap-release.yml` (GitHub environment `aws-production`). Cloudflare holds DNS only
+(grey-cloud CNAMEs and the ACM validation records, `cf` CLI), as in roman
+`infra/README.md` §4a. The map publish set is uploaded separately, like roman's footprint
+data, and the web deploy never deletes it.
+
 ```mermaid
 flowchart LR
   P0[P0 checks] --> P1[P1 map build] --> P3["P3 web/ (map, search, footprint, overlay)"] --> P4[P4 heat] --> P5["P5 AWS + owner (needs D1)"]
@@ -689,8 +696,8 @@ flowchart LR
 | P4 | Heat: `server-search` writes a local query log (the public-search §4.6 fields it has), replay job, heat export (§3.5), heat layer in `web/`. The 50 benchmark queries also test the Gaps risk (§3.2). | C240 | Heat for the benchmark queries shows on the map; the lift and absolute toggles work. |
 | P5 | AWS edge (D1), broker, Cognito (§5.2), owner exports | AWS | Defined after D1. |
 
-AWS account (decided 2026-12-15): the shared account `373569318586` (also the roman
-project and the Organizations management account), profile `pdf-rag` = Identity Center
+AWS account (decided 2026-12-15): the shared account of the roman project (also the
+Organizations management account; the account ID is not written in this public repo), profile `pdf-rag` = Identity Center
 user `claude-agent`. Rules that follow from the shared account:
 
 - Reuse the existing GitHub OIDC provider (owned by stack `roman-sky-cicd`); do not
@@ -702,6 +709,13 @@ user `claude-agent`. Rules that follow from the shared account:
   `roman-sky-monthly` \$60) cover the whole account, and the breaker budget starts
   roman's `BreakerFunction`. Restrict them to a roman cost tag, or accept that pdf-rag
   spend counts toward them. pdf-rag gets its own budget, filtered by its tag.
+
+Public names (decided 2026-12-15): the app at `https://dtic.vampirevampirevampire.com/`
+(the query page; also the Cognito callback and logout URL), the Cognito custom domain
+`auth.dtic.vampirevampirevampire.com`. DNS is the Cloudflare zone `vampirevampirevampire.com`,
+as for roman (`roman.…` → CloudFront + an ACM certificate in us-east-1, `auth.roman.…` →
+the Cognito custom domain). The DNS records, the certificate and the Cognito domain come
+with D1 / P5.
 
 Rules for the worker sessions (the same as for this session): no write to production
 Qdrant; show scripts before they run; commit only when asked; one git worktree and one

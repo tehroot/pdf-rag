@@ -1,0 +1,363 @@
+import { App, Stack } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import { BudgetStack } from '../lib/budget-stack';
+import { CertStack } from '../lib/cert-stack';
+import { BOUNDARY_POLICY_NAME, siteCsp } from '../lib/config';
+import { GithubDeployStack } from '../lib/github-deploy-stack';
+import { OwnerAuthStack } from '../lib/owner-auth-stack';
+import { QueryLogStack } from '../lib/query-log-stack';
+import { SiteStack } from '../lib/site-stack';
+
+const env = { account: '111111111111', region: 'us-east-1' };
+
+function withBoundary<T extends Stack>(stack: T): T {
+  iam.PermissionsBoundary.of(stack).apply(
+    iam.ManagedPolicy.fromManagedPolicyName(stack, 'Boundary', BOUNDARY_POLICY_NAME),
+  );
+  return stack;
+}
+
+describe('GithubDeployStack', () => {
+  test('default: trusts the imported OIDC provider, aud + immutable environment sub', () => {
+    const t = Template.fromStack(withBoundary(new GithubDeployStack(new App(), 'G', { env })));
+    t.resourceCountIs('AWS::IAM::OIDCProvider', 0); // never create a provider
+    t.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    t.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'pdf-rag-github-deploy',
+      MaxSessionDuration: 3600,
+      AssumeRolePolicyDocument: {
+        Statement: [
+          {
+            Action: 'sts:AssumeRoleWithWebIdentity',
+            Effect: 'Allow',
+            Principal: { Federated: Match.anyValue() },
+            Condition: {
+              StringEquals: {
+                'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+                'token.actions.githubusercontent.com:sub':
+                  'repo:tehroot@1651982/pdf-rag@1245363012:environment:aws-production',
+              },
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  test('boundary and provider ARN (partition token, so compared as JSON)', () => {
+    const t = Template.fromStack(withBoundary(new GithubDeployStack(new App(), 'G', { env })));
+    const role = Object.values(t.findResources('AWS::IAM::Role'))[0] as any;
+    expect(JSON.stringify(role.Properties.PermissionsBoundary)).toMatch(/:iam::111111111111:policy\/pdf-rag-boundary"/);
+    expect(JSON.stringify(role.Properties.AssumeRolePolicyDocument.Statement[0].Principal.Federated)).toMatch(
+      /:iam::111111111111:oidc-provider\/token\.actions\.githubusercontent\.com"/,
+    );
+  });
+
+  test('another environment name changes only the last sub segment', () => {
+    const t = Template.fromStack(new GithubDeployStack(new App(), 'G', { env, githubEnvironment: 'aws' }));
+    t.hasResourceProperties('AWS::IAM::Role', {
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Condition: {
+              StringEquals: Match.objectLike({
+                'token.actions.githubusercontent.com:sub': 'repo:tehroot@1651982/pdf-rag@1245363012:environment:aws',
+              }),
+            },
+          }),
+        ],
+      },
+    });
+  });
+
+  function statementsOf(t: Template, roleName: string): any[] {
+    const roles = t.findResources('AWS::IAM::Role', { Properties: { RoleName: roleName } });
+    const roleId = Object.keys(roles)[0];
+    const policies = Object.values(t.findResources('AWS::IAM::Policy')).filter((p: any) =>
+      JSON.stringify(p.Properties.Roles).includes(roleId),
+    );
+    return policies.flatMap((p: any) => p.Properties.PolicyDocument.Statement);
+  }
+
+  test('change-set role: plans pdf-rag-* stacks, never executes, no deploy/lookup role', () => {
+    const t = Template.fromStack(new GithubDeployStack(new App(), 'G', { env }));
+    const st = statementsOf(t, 'pdf-rag-github-deploy');
+    const bySid = Object.fromEntries(st.map((s) => [s.Sid, s]));
+    expect(bySid.PlanPdfRagStacks.Action).toContain('cloudformation:CreateChangeSet');
+    expect(bySid.PlanPdfRagStacks.Action).not.toContain('cloudformation:ExecuteChangeSet');
+    expect(JSON.stringify(bySid.PlanPdfRagStacks.Resource)).toContain(':stack/pdf-rag-*/*');
+    expect(bySid.NeverExecute.Effect).toBe('Deny');
+    expect(bySid.NeverExecute.Action).toEqual(
+      expect.arrayContaining([
+        'cloudformation:ExecuteChangeSet',
+        'cloudformation:CreateStack',
+        'cloudformation:UpdateStack',
+        'cloudformation:DeleteStack',
+      ]),
+    );
+    expect(bySid.PassExecRoleToCloudFormation.Condition).toEqual({
+      StringEquals: { 'iam:PassedToService': 'cloudformation.amazonaws.com' },
+    });
+    const all = JSON.stringify(st);
+    expect(all).toContain('cdk-pdfrag-file-publishing-role-');
+    expect(all).not.toContain('cdk-pdfrag-deploy-role-'); // it can execute change sets
+    expect(all).not.toContain('lookup-role'); // ReadOnlyAccess on the shared account
+    t.resourceCountIs('AWS::IAM::Role', 1); // no site: no site deploy role
+  });
+
+  test('site deploy role: site/ only, map/ denied, this distribution only', () => {
+    const t = Template.fromStack(
+      withBoundary(
+        new GithubDeployStack(new App(), 'G', {
+          env,
+          site: { bucketName: 'pdf-rag-site-111111111111-us-east-1', distributionId: 'E2EXAMPLE' },
+        }),
+      ),
+    );
+    t.resourceCountIs('AWS::IAM::Role', 2);
+    const st = statementsOf(t, 'pdf-rag-site-deploy');
+    const bySid = Object.fromEntries(st.map((s) => [s.Sid, s]));
+    expect(JSON.stringify(bySid.WriteSite.Resource)).toContain('pdf-rag-site-111111111111-us-east-1/site/*');
+    expect(bySid.NeverWriteMap.Effect).toBe('Deny');
+    expect(JSON.stringify(bySid.NeverWriteMap.Resource)).toContain('/map/*');
+    expect(bySid.ListSiteOnly.Condition).toEqual({ StringLike: { 's3:prefix': ['site/*', 'site'] } });
+    expect(JSON.stringify(bySid.InvalidateThisDistribution.Resource)).toContain('distribution/E2EXAMPLE');
+    expect(JSON.stringify(st)).not.toMatch(/"s3:\*"|cloudfront:\*/);
+    for (const role of Object.values(t.findResources('AWS::IAM::Role')) as any[]) {
+      expect(JSON.stringify(role.Properties.PermissionsBoundary)).toContain('policy/pdf-rag-boundary');
+    }
+  });
+});
+
+describe('CertStack + SiteStack', () => {
+  const app = new App();
+  const cert = new CertStack(app, 'C', {
+    env,
+    siteDomain: 'dtic.example.com',
+    authDomain: 'auth.dtic.example.com',
+  });
+  const site = new SiteStack(app, 'S', {
+    env,
+    siteDomain: 'dtic.example.com',
+    certificate: cert.certificate,
+    contentSecurityPolicy: siteCsp('us-east-1', 'auth.dtic.example.com'),
+    noindex: true,
+  });
+  const tc = Template.fromStack(cert);
+  const ts = Template.fromStack(site);
+
+  test('certificate: site + login names, DNS validation', () => {
+    tc.hasResourceProperties('AWS::CertificateManager::Certificate', {
+      DomainName: 'dtic.example.com',
+      SubjectAlternativeNames: ['auth.dtic.example.com'],
+      ValidationMethod: 'DNS',
+    });
+  });
+
+  test('bucket: private, TLS only, versioned with 30-day noncurrent expiry, retained', () => {
+    ts.hasResource('AWS::S3::Bucket', {
+      DeletionPolicy: 'Retain',
+      Properties: Match.objectLike({
+        BucketName: 'pdf-rag-site-111111111111-us-east-1',
+        PublicAccessBlockConfiguration: {
+          BlockPublicAcls: true,
+          BlockPublicPolicy: true,
+          IgnorePublicAcls: true,
+          RestrictPublicBuckets: true,
+        },
+        VersioningConfiguration: { Status: 'Enabled' },
+      }),
+    });
+  });
+
+  test('bucket policy: CloudFront reads site/* and map/* of this distribution only', () => {
+    const pol = Object.values(ts.findResources('AWS::S3::BucketPolicy'))[0] as any;
+    const st = pol.Properties.PolicyDocument.Statement;
+    const read = st.find((s: any) => s.Sid === 'CloudFrontReadsSiteAndMapOnly');
+    expect(read.Action).toBe('s3:GetObject');
+    expect(read.Principal).toEqual({ Service: 'cloudfront.amazonaws.com' });
+    const res = JSON.stringify(read.Resource);
+    expect(res).toContain('/site/*');
+    expect(res).toContain('/map/*');
+    expect(res).not.toMatch(/"\/\*"/); // never the whole bucket
+    expect(read.Condition.StringEquals['AWS:SourceArn']).toBeDefined();
+    // no other Allow (CDK's own OAC grant is suppressed by the imported view)
+    expect(st.filter((s: any) => s.Effect === 'Allow')).toHaveLength(1);
+  });
+
+  test('distribution: alias, TLS 1.2_2021, PriceClass_100, site + map origins, SPA fallback on default only', () => {
+    const d = (Object.values(ts.findResources('AWS::CloudFront::Distribution'))[0] as any).Properties
+      .DistributionConfig;
+    expect(d.Aliases).toEqual(['dtic.example.com']);
+    expect(d.ViewerCertificate.MinimumProtocolVersion).toBe('TLSv1.2_2021');
+    expect(d.PriceClass).toBe('PriceClass_100');
+    expect(d.HttpVersion).toBe('http2and3');
+    expect(d.CustomErrorResponses).toBeUndefined(); // would hide missing map files
+    const originPaths = d.Origins.map((o: any) => o.OriginPath ?? '');
+    expect(originPaths.sort()).toEqual(['', '/site']);
+    expect(d.DefaultCacheBehavior.FunctionAssociations).toHaveLength(1);
+    expect(d.DefaultCacheBehavior.ViewerProtocolPolicy).toBe('redirect-to-https');
+    expect(d.CacheBehaviors).toHaveLength(1);
+    expect(d.CacheBehaviors[0].PathPattern).toBe('/map/*');
+    expect(d.CacheBehaviors[0].FunctionAssociations).toBeUndefined();
+    expect(d.CacheBehaviors[0].ResponseHeadersPolicyId).toEqual(d.DefaultCacheBehavior.ResponseHeadersPolicyId);
+  });
+
+  test('headers: HSTS, nosniff, DENY, referrer policy, CSP with Cognito, noindex', () => {
+    const p = (Object.values(ts.findResources('AWS::CloudFront::ResponseHeadersPolicy'))[0] as any).Properties
+      .ResponseHeadersPolicyConfig;
+    const sh = p.SecurityHeadersConfig;
+    expect(sh.StrictTransportSecurity).toMatchObject({ AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true });
+    expect(sh.FrameOptions.FrameOption).toBe('DENY');
+    expect(sh.ContentTypeOptions.Override).toBe(true);
+    expect(sh.ReferrerPolicy.ReferrerPolicy).toBe('strict-origin-when-cross-origin');
+    const csp = sh.ContentSecurityPolicy.ContentSecurityPolicy;
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain('https://cognito-idp.us-east-1.amazonaws.com');
+    expect(csp).toContain('https://auth.dtic.example.com');
+    expect(p.CustomHeadersConfig.Items).toEqual([
+      { Header: 'X-Robots-Tag', Value: 'noindex, nofollow', Override: true },
+    ]);
+  });
+
+  test('SPA function: extensionless paths -> /index.html', () => {
+    const f = (Object.values(ts.findResources('AWS::CloudFront::Function'))[0] as any).Properties;
+    expect(f.Name).toBe('pdf-rag-site-spa');
+    // run the function code on sample requests
+    const handler = new Function(`${f.FunctionCode}; return handler;`)();
+    const run = (uri: string) => handler({ request: { uri } }).uri;
+    expect(run('/')).toBe('/index.html');
+    expect(run('/search')).toBe('/index.html');
+    expect(run('/page/abc/12')).toBe('/index.html');
+    expect(run('/assets/index-abc123.js')).toBe('/assets/index-abc123.js');
+    expect(run('/favicon.svg')).toBe('/favicon.svg');
+  });
+});
+
+describe('OwnerAuthStack custom domain', () => {
+  test('auth domain uses the cert; CNAME target from the CFN attribute, no custom resource', () => {
+    const app = new App();
+    const cert = new CertStack(app, 'C', { env, siteDomain: 'dtic.example.com', authDomain: 'auth.dtic.example.com' });
+    const auth = new OwnerAuthStack(app, 'O', {
+      env,
+      callbackUrls: ['http://localhost:5175/'],
+      logoutUrls: ['http://localhost:5175/'],
+      authDomain: { domainName: 'auth.dtic.example.com', certificate: cert.certificate },
+    });
+    const t = Template.fromStack(auth);
+    t.hasResourceProperties('AWS::Cognito::UserPoolDomain', {
+      Domain: 'auth.dtic.example.com',
+      CustomDomainConfig: { CertificateArn: Match.anyValue() },
+    });
+    t.resourceCountIs('AWS::Lambda::Function', 0);
+    t.resourceCountIs('Custom::AWS', 0);
+    expect(JSON.stringify(t.toJSON().Outputs.AuthCnameTarget.Value)).toContain('CloudFrontDistribution');
+  });
+});
+
+describe('QueryLogStack', () => {
+  const t = Template.fromStack(new QueryLogStack(new App(), 'Q', { env }));
+
+  test('private, encrypted, versioned, no expiry, retained', () => {
+    t.hasResource('AWS::S3::Bucket', {
+      DeletionPolicy: 'Retain',
+      UpdateReplacePolicy: 'Retain',
+      Properties: {
+        BucketName: 'pdf-rag-query-log-111111111111-us-east-1',
+        PublicAccessBlockConfiguration: {
+          BlockPublicAcls: true,
+          BlockPublicPolicy: true,
+          IgnorePublicAcls: true,
+          RestrictPublicBuckets: true,
+        },
+        OwnershipControls: { Rules: [{ ObjectOwnership: 'BucketOwnerEnforced' }] },
+        BucketEncryption: {
+          ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: 'AES256' } }],
+        },
+        VersioningConfiguration: { Status: 'Enabled' },
+      },
+    });
+    const rules = (Object.values(t.findResources('AWS::S3::Bucket'))[0] as any).Properties
+      .LifecycleConfiguration.Rules;
+    expect(rules).toHaveLength(1);
+    expect(rules[0].ExpirationInDays).toBeUndefined();
+    expect(rules[0].NoncurrentVersionExpiration).toBeUndefined();
+    expect(rules[0].AbortIncompleteMultipartUpload).toEqual({ DaysAfterInitiation: 7 });
+  });
+
+  test('TLS only (deny without SecureTransport, deny below TLS 1.2)', () => {
+    t.hasResourceProperties('AWS::S3::BucketPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Effect: 'Deny', Condition: { Bool: { 'aws:SecureTransport': 'false' } } }),
+          Match.objectLike({ Effect: 'Deny', Condition: { NumericLessThan: { 's3:TlsVersion': 1.2 } } }),
+        ]),
+      },
+    });
+  });
+});
+
+describe('OwnerAuthStack', () => {
+  const t = Template.fromStack(
+    new OwnerAuthStack(new App(), 'O', {
+      env,
+      callbackUrls: ['https://search.example.invalid/', 'http://localhost:5175/'],
+      logoutUrls: ['https://search.example.invalid/', 'http://localhost:5175/'],
+    }),
+  );
+
+  test('pool: admin-only sign-up, TOTP required, no SMS, protected', () => {
+    t.hasResource('AWS::Cognito::UserPool', {
+      DeletionPolicy: 'Retain',
+      Properties: {
+        UserPoolName: 'pdf-rag-owner',
+        AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
+        MfaConfiguration: 'ON',
+        EnabledMfas: ['SOFTWARE_TOKEN_MFA'],
+        DeletionProtection: 'ACTIVE',
+      },
+    });
+    t.resourceCountIs('AWS::Cognito::UserPoolDomain', 0); // no domain until D1
+    t.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'owner' });
+  });
+
+  test('client: public, code grant only, 15 min tokens, revocation on', () => {
+    t.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      ClientName: 'pdf-rag-web',
+      GenerateSecret: false,
+      AllowedOAuthFlows: ['code'],
+      AllowedOAuthFlowsUserPoolClient: true,
+      ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
+      AccessTokenValidity: 15,
+      IdTokenValidity: 15,
+      TokenValidityUnits: Match.objectLike({ AccessToken: 'minutes', IdToken: 'minutes' }),
+      EnableTokenRevocation: true,
+      PreventUserExistenceErrors: 'ENABLED',
+      CallbackURLs: ['https://search.example.invalid/', 'http://localhost:5175/'],
+      LogoutURLs: ['https://search.example.invalid/', 'http://localhost:5175/'],
+    });
+  });
+});
+
+describe('BudgetStack', () => {
+  test('filtered by the project tag, two e-mail alerts', () => {
+    const t = Template.fromStack(
+      new BudgetStack(new App(), 'B', { env, monthlyUsd: 10, email: 'alerts@example.com' }),
+    );
+    t.hasResourceProperties('AWS::Budgets::Budget', {
+      Budget: {
+        BudgetName: 'pdf-rag-monthly',
+        BudgetType: 'COST',
+        TimeUnit: 'MONTHLY',
+        BudgetLimit: { Amount: 10, Unit: 'USD' },
+        CostFilters: { TagKeyValue: ['user:project$pdf-rag'] },
+      },
+      NotificationsWithSubscribers: Match.arrayWith([
+        Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'ACTUAL', Threshold: 80 }) }),
+        Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'FORECASTED', Threshold: 100 }) }),
+      ]),
+      ResourceTags: [{ Key: 'project', Value: 'pdf-rag' }],
+    });
+  });
+});

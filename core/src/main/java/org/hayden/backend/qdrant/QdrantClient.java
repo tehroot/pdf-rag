@@ -2,6 +2,7 @@ package org.hayden.backend.qdrant;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -604,6 +605,69 @@ public class QdrantClient {
             out.add(new SearchHitRaw(String.valueOf(h.id), h.score, h.payload));
         }
         return out;
+    }
+
+    /** One point read by id: its named multivector and the requested payload keys. */
+    public record RetrievedPoint(String id, float[][] vector, Map<String, Object> payload) {
+    }
+
+    /**
+     * Read one point by id with one named multivector and some payload keys.
+     * READ ONLY: {@code POST /collections/{name}/points} is the Qdrant
+     * "retrieve points" call (no write). Returns null when the point or the
+     * named vector does not exist.
+     *
+     * <p>Used by the page patch overlay (corpus map O1): an {@code original}
+     * vector is about 1,300 × 320 floats (about 1.6 MB of f32 on disk).
+     */
+    public RetrievedPoint retrieveMultivector(String collection, String pointId,
+                                              String vectorName, List<String> payloadKeys) {
+        if (vectorName == null || vectorName.isBlank()) {
+            throw new IngestException("vectorName is required for retrieve");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ids", List.of(pointId));
+        body.put("with_vector", List.of(vectorName));
+        body.put("with_payload", payloadKeys == null || payloadKeys.isEmpty()
+                ? Boolean.FALSE : Map.of("include", payloadKeys));
+        HttpRequest req = builder("/collections/" + encode(collection) + "/points")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        HttpResponse<byte[]> resp = sendRaw(req);
+        if (resp.statusCode() == 404) {
+            return null;   // no such collection
+        }
+        if (resp.statusCode() / 100 != 2) {
+            throw new IngestException("Qdrant " + req.method() + " " + req.uri()
+                    + " returned HTTP " + resp.statusCode() + ": "
+                    + new String(resp.body(), StandardCharsets.UTF_8));
+        }
+        JsonNode root = readJson(resp.body(), new TypeReference<JsonNode>() {
+        });
+        JsonNode result = root == null ? null : root.get("result");
+        if (result == null || !result.isArray() || result.isEmpty()) {
+            return null;
+        }
+        JsonNode point = result.get(0);
+        JsonNode vec = point.path("vector").get(vectorName);
+        if (vec == null || !vec.isArray() || vec.isEmpty()) {
+            return null;
+        }
+        float[][] rows = new float[vec.size()][];
+        for (int i = 0; i < rows.length; i++) {
+            JsonNode row = vec.get(i);
+            float[] r = new float[row.size()];
+            for (int j = 0; j < r.length; j++) {
+                r[j] = (float) row.get(j).asDouble();
+            }
+            rows[i] = r;
+        }
+        Map<String, Object> payload = point.hasNonNull("payload")
+                ? objectMapper.convertValue(point.get("payload"), new TypeReference<Map<String, Object>>() {
+                })
+                : Map.of();
+        return new RetrievedPoint(String.valueOf(point.path("id").asText()), rows, payload);
     }
 
     /** Convert a flat {key: value} map into Qdrant's {must: [{key, match: {value}}]} shape. */
