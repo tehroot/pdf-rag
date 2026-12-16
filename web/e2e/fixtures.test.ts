@@ -48,4 +48,19 @@ describe('e2e fixtures match openapi/search-v1.yaml', () => {
       check('PublicSearchRequest', { query: 'q', request_id: '0193f6a2-7b5c-7d3e-9f10-123456789abc' }).ok,
     ).toBe(false)
   })
+
+  it('depth-preview/search-100.json is a valid SearchResponse once the v1 depth limits are lifted', () => {
+    // NOT a v1 body (v1: hits ≤ 10, rank ≤ 10); see depth-preview/README.md. Switch to v2 when it lands.
+    const lifted = JSON.parse(JSON.stringify(contract.components))
+    lifted.schemas.SearchResponse.properties.hits.maxItems = 100
+    lifted.schemas.Hit.properties.rank.maximum = 100
+    const id = 'https://contract.local/search-v1-depth-preview'
+    const a = new Ajv2020({ strict: false, validateFormats: false, allErrors: true })
+    a.addSchema({ $id: id, components: lifted })
+    const validate = a.getSchema(`${id}#/components/schemas/SearchResponse`)!
+    const body = fixture('depth-preview/search-100.json')
+    expect(validate(body), JSON.stringify(validate.errors)).toBe(true)
+    // and it really breaks v1, so it cannot pass as a v1 fixture by mistake
+    expect(check('SearchResponse', body).ok).toBe(false)
+  })
 })

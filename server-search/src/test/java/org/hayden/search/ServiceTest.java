@@ -57,7 +57,7 @@ class ServiceTest {
     /** Every request is a read: GETs, query embeds, and the Qdrant read calls. Never PUT/DELETE/PATCH. */
     static void assertReadOnly(WireMockServer mock) {
         Pattern allowedPost = Pattern.compile(
-                "^/v1/embeddings$|^/embed_query$|^/collections/[^/]+/points/(search|query)$|^/collections/[^/]+/points$");
+                "^/v1/embeddings$|^/embed_query$|^/collections/[^/]+/points/(search|query|query/batch)$|^/collections/[^/]+/points$");
         for (ServeEvent e : mock.getAllServeEvents()) {
             String method = e.getRequest().getMethod().getName();
             String url = e.getRequest().getUrl().replaceAll("\\?.*$", "");
@@ -206,6 +206,34 @@ class ServiceTest {
     }
 
     @Test
+    void search_splitPrefetchDown_fallsBack_withFixedWarningCode_andHealthSaysFallback() throws Exception {
+        fx.stubAll(11);
+        // The pooled instance (here the same WireMock) fails; the main instance answers.
+        mock.stubFor(post(urlEqualTo("/collections/dtic_archive_pages_pooled/points/query/batch"))
+                .willReturn(aResponse().withStatus(500).withBody("pooled down")));
+        var pagesField = HealthService.class.getDeclaredField("pages");
+        pagesField.setAccessible(true);
+        var pages = (org.hayden.backend.qdrant.ColPaliPipeline) pagesField.get(fx.health);
+        var split = org.hayden.backend.qdrant.ColPaliPipeline.class.getDeclaredField("splitQuery");
+        split.setAccessible(true);
+        split.set(pages, true);
+        var pooledField = org.hayden.backend.qdrant.ColPaliPipeline.class.getDeclaredField("pooled");
+        pooledField.setAccessible(true);
+        pooledField.set(pages, new org.hayden.backend.qdrant.PooledQdrant(
+                new org.hayden.backend.qdrant.QdrantClient(mock.baseUrl(), "", 5, 10,
+                        new com.fasterxml.jackson.databind.ObjectMapper(), null, "rest"),
+                java.time.Duration.ofSeconds(2)));
+        assertThat(fx.health.health().splitQuery()).isEqualTo("on");
+
+        SearchResponseBody r = fx.search.search(Fixture.searchBody(""));
+
+        assertThat(r.mode()).isEqualTo("fusion");
+        assertThat(r.warnings()).containsExactly("visual_split_fallback");
+        assertThat(r.hits()).isNotEmpty();
+        assertThat(fx.health.health().splitQuery()).isEqualTo("fallback");
+    }
+
+    @Test
     void search_qdrantDown_isBackendUnavailable() {
         fx.stubAll(11);
         mock.stubFor(post(urlPathEqualTo("/collections/dtic_archive/points/search"))
@@ -247,6 +275,51 @@ class ServiceTest {
         fx.storePage(Fixture.DOC, 6, 200, 100);
         assertThat(ImageIO.read(new ByteArrayInputStream(fx.page.page(Fixture.DOC, 6, 1024).bytes())).getWidth())
                 .isEqualTo(200);
+    }
+
+    @Test
+    void page_waitsForAFreeSlot_andServesIt() throws Exception {
+        fx.stubAll(11);
+        fx.storePage(Fixture.DOC, 4, 400, 300);
+        Fixture.set(fx.page, "slotWaitMs", 2_000L);
+        fx.state.pageSlots().acquireUninterruptibly(2);           // both page slots busy
+        var releaser = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+        try {
+            releaser.schedule(() -> fx.state.pageSlots().release(), 300, java.util.concurrent.TimeUnit.MILLISECONDS);
+            long t0 = System.nanoTime();
+            PageService.PageResult r = fx.page.page(Fixture.DOC, 4, 256);
+            long waitedMs = (System.nanoTime() - t0) / 1_000_000;
+            assertThat(r.bytes()).isNotEmpty();
+            assertThat(waitedMs).isBetween(250L, 1_900L);         // it waited for the slot, then served
+        } finally {
+            releaser.shutdownNow();
+            fx.state.pageSlots().release();                      // the second held slot
+        }
+        assertThat(fx.state.pageSlots().availablePermits()).isEqualTo(2);
+    }
+
+    @Test
+    void page_noSlotWithinTheWait_isBusy_andTheDeadlineShortensTheWait() throws Exception {
+        fx.stubAll(11);
+        fx.storePage(Fixture.DOC, 4, 400, 300);
+        fx.state.pageSlots().acquireUninterruptibly(2);
+        try {
+            Fixture.set(fx.page, "slotWaitMs", 300L);
+            long t0 = System.nanoTime();
+            assertCode(() -> fx.page.page(Fixture.DOC, 4, 256), ErrorCode.BUSY);
+            assertThat((System.nanoTime() - t0) / 1_000_000).isBetween(250L, 1_500L);
+
+            // a deadline 150 ms away cuts a 5 s slot wait to about 150 ms
+            Fixture.set(fx.page, "slotWaitMs", 5_000L);
+            long t1 = System.nanoTime();
+            assertCode(() -> fx.page.page(Fixture.DOC, 4, 256, System.currentTimeMillis() + 150), ErrorCode.BUSY);
+            assertThat((System.nanoTime() - t1) / 1_000_000).isLessThan(1_000L);
+
+            // a passed deadline does not wait at all
+            assertCode(() -> fx.page.page(Fixture.DOC, 4, 256, System.currentTimeMillis() - 1), ErrorCode.DEADLINE_EXPIRED);
+        } finally {
+            fx.state.pageSlots().release(2);
+        }
     }
 
     @Test

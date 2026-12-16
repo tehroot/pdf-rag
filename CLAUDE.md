@@ -354,6 +354,12 @@ sequence-bucket pooling (dynamic resolution, no square grid) and the
   can't swap its bytes; and `QdrantBackend.doIngest` holds a per-doc-id lock
   across deleteDoc + write — don't "simplify" any of these away.
 
+- **A Qdrant key fault never falls back to REST.** The gRPC page upsert falls
+  back to REST on a transport fault (WARN line), but gRPC `UNAUTHENTICATED` /
+  `PERMISSION_DENIED` throws `QdrantAuthException` and fails the batch: a wrong
+  or read-only key must not hide behind the fallback. Keys come from the
+  `docker-compose.auth.yml` overlay (D12); see docs/deployment.md "Qdrant API keys".
+
 - **Multivector upserts MUST stay batched small.** A ColQwen2-class page point
   is ~1.5–2 MB as JSON (original + pooled multivectors) and Qdrant rejects
   request bodies over its ~32 MB cap — an unbatched multi-page upsert fails
@@ -435,7 +441,8 @@ Env vars (consumed via `@ConfigProperty`, see
 | `RETRIEVAL_MODE` | search default | `auto` |
 | `FUSION_STRATEGY` | `rrf` / `weighted` | `rrf` |
 | `QDRANT_URL` | Qdrant REST root | `http://localhost:6333` |
-| `QDRANT_API_KEY` | `api-key` header (Qdrant Cloud) | *(empty)* |
+| `QDRANT_API_KEY` | `api-key` header on REST and gRPC; with `docker-compose.auth.yml` also Qdrant's full key | *(empty)* |
+| `QDRANT_READ_ONLY_API_KEY` | Qdrant's read-only key (`docker-compose.auth.yml`); for server-search and read-only tools | *(none)* |
 | `EMBED_BASE_URL` | OpenAI-compatible embeddings root | `http://localhost:8081/v1` |
 | `EMBED_API_KEY` | `Authorization: Bearer …` | *(empty)* |
 | `EMBED_MODEL` | model name | `bge-large-en-v1.5` |
@@ -463,6 +470,10 @@ Env vars (consumed via `@ConfigProperty`, see
 | `UPLOAD_TMP_DIR` | multipart temp dir — must share the store's dataset | `<root>/.tmp`; compose: `/documents/.tmp` |
 | `COLPALI_PREFETCH_MULTIPLIER` | multistage prefetch = N × top_k | `10` |
 | `COLPALI_RERANK_RESCORE` | rescoring on the `original` rerank, always sent; Qdrant's default flips to true at 1.16.1 | `false` |
+| `QDRANT_POOLED_URL` | split query (P5 5f): the pooled-vector Qdrant (`qdrant-pooled`, compose profile `pooled`); `off` = no dual write, no split | `off` |
+| `QDRANT_POOLED_QUERY_TIMEOUT_MS` | split prefetch timeout; past it the query falls back to one instance | `3000` |
+| `INGEST_COLPALI_POOLED_WRITE` | dual write of new pages to `<kb>_pages_pooled` | `false` |
+| `INGEST_COLPALI_SPLIT_QUERY` | split read: prefetch on the pooled instance, rerank on the main one | `false` |
 | `INGEST_SEARCH_DEBUG_CANDIDATES` | log candidate lists + scores at INFO | `false` |
 | `INGEST_SEARCH_DEDUP` | collapse overlapping chunks in results | `true` |
 | `COLPALI_SIDECAR_URL` | sidecar root | `http://localhost:8090` |

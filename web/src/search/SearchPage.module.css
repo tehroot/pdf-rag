@@ -1,8 +1,33 @@
 .page {
   display: grid;
-  grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
-  gap: var(--space-6);
+  /* --list / --map: the ratio from the drag handle (split.ts) */
+  grid-template-columns: minmax(260px, var(--list, 1fr)) var(--space-4) minmax(260px, var(--map, 1fr));
+  gap: var(--space-2);
   align-items: start;
+}
+
+.full {
+  grid-template-columns: 1fr;
+}
+
+.listColumn[hidden] {
+  display: none;
+}
+
+.splitter {
+  position: sticky;
+  top: var(--space-4);
+  height: calc(100vh - 110px);
+  min-height: 400px;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--rule), var(--rule)) center / 2px 48px no-repeat;
+}
+
+.splitter:hover,
+.splitter:focus-visible {
+  background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat;
 }
 
 .listColumn {
@@ -19,6 +44,10 @@
 @media (max-width: 900px) {
   .page {
     grid-template-columns: 1fr;
+  }
+
+  .splitter {
+    display: none;
   }
 
   .mapColumn {

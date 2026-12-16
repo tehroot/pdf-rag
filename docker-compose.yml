@@ -59,6 +59,34 @@ services:
       retries: 5
       start_period: 20s
 
+  # Second Qdrant for the split query (P5 step 5f): only the pooled vectors
+  # (<kb>_pages_pooled), on NVMe. Not started by default: enable the profile on
+  # a host with the NVMe tier (COMPOSE_PROFILES=pooled), point
+  # QDRANT_POOLED_DATA_DIR at its storage, and give pdf-rag-http
+  # QDRANT_POOLED_URL=http://qdrant-pooled:6333. The main qdrant keeps every
+  # vector, so a fault here only falls back to today's query.
+  # docs/plans/pooled-nvme-split-code-v1.md, docs/runs/split-query/README.md.
+  qdrant-pooled:
+    profiles: ["pooled"]
+    image: qdrant/qdrant:${QDRANT_VERSION:-v1.13.4}
+    container_name: pdf-rag-qdrant-pooled
+    ports:
+      - "${QDRANT_POOLED_PORT:-127.0.0.1:6335}:6333"       # REST, loopback only
+      - "${QDRANT_POOLED_GRPC_PORT:-127.0.0.1:6336}:6334"  # gRPC, loopback only
+    volumes:
+      - ${QDRANT_POOLED_DATA_DIR:-qdrant-pooled-data}:/qdrant/storage
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
   llama-server:
     # llama.cpp server. Mount a host directory of GGUF models and set
     # LLAMA_MODEL_FILE to the model file name (e.g., bge-small-en-v1.5-f16.gguf).
@@ -225,6 +253,12 @@ services:
       # Rescoring on the `original` rerank, pinned because Qdrant's default for
       # a binary multivector flips to true at 1.16.1. false = 1.13.4 behavior.
       COLPALI_RERANK_RESCORE: ${COLPALI_RERANK_RESCORE:-false}
+      # Split query (P5 5f). off = no pooled instance: no dual write, no split.
+      # No depends_on: the pooled instance is optional, and a fault falls back.
+      QDRANT_POOLED_URL: ${QDRANT_POOLED_URL:-off}
+      QDRANT_POOLED_QUERY_TIMEOUT_MS: ${QDRANT_POOLED_QUERY_TIMEOUT_MS:-3000}
+      INGEST_COLPALI_POOLED_WRITE: ${INGEST_COLPALI_POOLED_WRITE:-false}
+      INGEST_COLPALI_SPLIT_QUERY: ${INGEST_COLPALI_SPLIT_QUERY:-false}
 
       # Page-image storage (rendered PNGs for inspect_page)
       INGEST_PAGE_STORE_ROOT: /var/lib/pdf-rag-ingest/page-images
@@ -289,6 +323,7 @@ services:
 
 volumes:
   qdrant-data:
+  qdrant-pooled-data:
   hf-cache:
   page-images:
   ingest-queue:

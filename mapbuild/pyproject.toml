@@ -1,0 +1,29 @@
+[project]
+name = "mapbuild"
+version = "0.1.0"
+description = "Corpus map build (plan docs/plans/corpus-map-heatmap-v1.md §4): summaries, k-means, UMAP, labels, tiles, lookup.bin"
+requires-python = ">=3.10"
+license = "MIT"
+# Core: formats, tiles, lookup, export. The steps that need more import it lazily.
+dependencies = ["numpy>=1.26,<3.0"]
+
+[project.optional-dependencies]
+# Labels (CountVectorizer) and the report (ARI) use scikit-learn; umap-learn pulls it too.
+cpu = ["faiss-cpu>=1.8", "umap-learn>=0.5.6", "scikit-learn>=1.3"]
+# GPU (big-dumb): cuML + CuPy come from the RAPIDS index; install them into the venv
+# first (see README). faiss-gpu is optional (else cuML k-means with a size floor).
+gpu = ["scikit-learn>=1.3"]
+dev = ["pytest>=8", "scikit-learn>=1.3"]
+
+[project.scripts]
+mapbuild = "mapbuild.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

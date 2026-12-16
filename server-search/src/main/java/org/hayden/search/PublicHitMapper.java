@@ -101,7 +101,10 @@ public final class PublicHitMapper {
         if (warnings == null) return out;
         for (String w : warnings) {
             String l = w == null ? "" : w.toLowerCase(Locale.ROOT);
-            String code = l.contains("sidecar") ? "visual_unavailable"
+            // The split fallback first: its fixed text (ColPaliPipeline.SPLIT_FALLBACK_WARNING)
+            // has no "sidecar", but keep the order explicit.
+            String code = l.contains("split query fell back") ? "visual_split_fallback"
+                    : l.contains("sidecar") ? "visual_unavailable"
                     : l.contains("no visual index") ? "no_visual_index" : null;
             if (code == null) {
                 LOG.warnf("search warning not mapped to a public code: %s", w);

@@ -78,4 +78,20 @@ class QdrantGrpcUpserterTest {
         assertThat(ps.getPayloadMap().get("doc_id").getStringValue()).isEqualTo("d-1");
         assertThat(ps.getPayloadMap().get("crawl_date").getStringValue()).isEqualTo("2026-09-16");
     }
+
+    @Test
+    void isAuthFailure_onlyForUnauthenticatedAndPermissionDenied() {
+        assertThat(QdrantGrpcUpserter.isAuthFailure(
+                io.grpc.Status.UNAUTHENTICATED.asRuntimeException())).isTrue();
+        assertThat(QdrantGrpcUpserter.isAuthFailure(
+                io.grpc.Status.PERMISSION_DENIED.asRuntimeException())).isTrue();
+        // Wrapped (as the client's future delivers it): the cause chain is walked.
+        assertThat(QdrantGrpcUpserter.isAuthFailure(new java.util.concurrent.ExecutionException(
+                io.grpc.Status.UNAUTHENTICATED.asRuntimeException()))).isTrue();
+        // Transport faults keep the REST fallback.
+        assertThat(QdrantGrpcUpserter.isAuthFailure(
+                io.grpc.Status.UNAVAILABLE.asRuntimeException())).isFalse();
+        assertThat(QdrantGrpcUpserter.isAuthFailure(new RuntimeException("boom"))).isFalse();
+        assertThat(QdrantGrpcUpserter.isAuthFailure(null)).isFalse();
+    }
 }

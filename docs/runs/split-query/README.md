@@ -1,0 +1,186 @@
+# Run doc: P5 steps 5a (Qdrant API keys, D12) and 5f (the split query)
+
+Plans: [public-search-v2.md](../../plans/public-search-v2.md) §6 (order 5a → 5f → 5b → 5c → 5d),
+[public-search-v1.md](../../plans/public-search-v1.md) D12,
+[pooled-nvme-split-code-v1.md](../../plans/pooled-nvme-split-code-v1.md) (5f code + host steps),
+[pooled-nvme-split-v1.md](../../plans/pooled-nvme-split-v1.md) (5f architecture and evidence).
+
+Host: the C240 `vector-store` (10.40.0.167), production Qdrant 1.19.2 in `pdf-rag-qdrant`,
+data on `tank/qdrant`. Every host write in this doc ran only after the user's go.
+
+## Part 5a: the Qdrant API key and the read-only key
+
+### What and why
+
+Production Qdrant has no key today. Any process on the host, any container on the compose
+network, the WORK VLAN (port 6333 through OPNsense) and big-dumb on the direct cable
+(6333 and 6334) can read and write every collection. The public search (P5) puts
+server-search and a search worker in front of this Qdrant. D12 gives Qdrant two keys:
+
+- the **full key** for `pdf-rag-http` (ingest writes) and operator scripts;
+- the **read-only key** for server-search and every read-only tool, so that a fault or a
+  compromise of the public path cannot write.
+
+### Effect on data and on Qdrant
+
+- No data changes. The collections, the points and the segments stay as they are.
+- The switch recreates the `pdf-rag-qdrant` container. Qdrant loads its collections again:
+  2–10 min (seen 2026-12-15). During the load, search and ingest fail or are slow.
+- `pdf-rag-http` is recreated to get the key.
+- After the switch, every client without the right key gets 401 (no key or a wrong key) or
+  403 (a write with the read-only key).
+
+### Inventory of Qdrant clients (read 2026-12-15)
+
+Sources: the Qdrant access log since the container was created (2026-10-15; gRPC calls are
+not in it), the units, timers and crontabs on the host, and a search of the scripts on the
+host and in the repo worktrees.
+
+```mermaid
+flowchart LR
+  subgraph C240["C240 host"]
+    subgraph DN["compose network pdf-rag_default"]
+      HTTP["pdf-rag-http<br/>REST :6333 + gRPC :6334"]
+      Q[("pdf-rag-qdrant 1.19.2")]
+    end
+    P3["p3-search-dev unit<br/>server-search (worker B's web/ dev)"]
+    MAP["worker A map export scripts"]
+    BEN["gate, benchmark, ops scripts"]
+  end
+  MAC["Mac (WORK VLAN)"]
+  BD["big-dumb (direct cable)"]
+  HTTP -- "full key" --> Q
+  P3 -- "read-only key" --> Q
+  MAP -- "read-only key" --> Q
+  BEN -- "read-only key (ops: full)" --> Q
+  MAC -- "6333 only; read-only key" --> Q
+  BD -. "6333 + 6334 open; no client seen" .-> Q
+```
+
+Access log, REST sources:
+
+| Source | User agent | First → last (UTC) | Client |
+|---|---|---|---|
+| 172.18.0.5 | Java-http-client/21.0.12.1 | 10-19 → 12-15 | `pdf-rag-http` |
+| 172.18.0.1 | Java-http-client/21.0.13.1 | 12-15 23:34 → 12-16 02:25 | `p3-search-dev` |
+| 172.18.0.1 | Python-urllib/3.13 | 10-15 → 12-16 01:17 | host scripts (last 72 h: worker A's export scrolls) |
+| 172.18.0.1 | curl/8.14.1 | 10-15 → 12-15 | ad hoc checks on the host |
+| 10.30.0.155 | curl/8.7.1 | 10-23 → 10-25 | the Mac |
+| 192.168.1.152 | Python-urllib/3.9, curl | 10-20 | stale (the old flat LAN) |
+
+Not Qdrant clients: `pdf-rag-colpali`, `pdf-rag-llama`, the `roman-*` timers. No crontab.
+
+| Client | Key support before 5a | Key after 5a | Change |
+|---|---|---|---|
+| `pdf-rag-http` | yes (`QDRANT_API_KEY`, REST header + gRPC `withApiKey`) | full | value in `.env`, recreate |
+| `p3-search-dev` (`~/p3-dev/dev-server.sh`) | yes (`QDRANT_API_KEY`; server-search also reads `SEARCH_QDRANT_API_KEY`) | read-only | read the key from `.env` in the script, restart the unit |
+| worker A: `~/map-work/mapbuild/src/mapbuild/export_pages.py`, `export_chunks.py`, `~/map-work/export_pages.py` | no | read-only | patch in worker A's branch (env key + header) before the next export |
+| 5f gate tools: `/srv/pdf-corpus/ingest/recall/recall_check.py`, `concurrency.py`, `rescore_check.py`, `ground_truth.py` | no | read-only | patched in 5a step S6 |
+| server-search service, search worker (5c) | yes | read-only | from the start |
+
+### Scripts that return 401 after the switch (not patched in 5a)
+
+Each one needs the same fix. In Python with `urllib`: add the header
+`"api-key": os.environ["QDRANT_API_KEY"]` to each `urllib.request.Request`. In
+`qdrant-client`: `QdrantClient(..., api_key=os.environ["QDRANT_API_KEY"])`. In shell:
+`curl -H @<(printf 'api-key: %s\n' "$QDRANT_API_KEY")`. Run the tool with the right key in
+`QDRANT_API_KEY` (read-only, except where the table says full).
+
+| Script (on the C240) | Key | Fix |
+|---|---|---|
+| `/srv/pdf-corpus/gpu-prefetch/gpu_prefetch_bench.py`, `e2e_check.py`, `depth_check.py` | read-only | urllib header |
+| `/srv/pdf-corpus/gpu-prefetch/run_bench.sh` (`qdrant:6333`) | read-only | curl header |
+| `/srv/pdf-corpus/gpu-prefetch/export_pooled.py` (gRPC 6334) | read-only | `api_key=` |
+| `/srv/pdf-corpus/qlat.py`, `qlat2.py`, `qlat3.py`, `qerr.py`, `hnsw_bench.py` | read-only | urllib header |
+| `/srv/pdf-corpus/ingest/curve_sampler.py`, `dup_audit.py` | read-only | urllib header |
+| `~/query-latency/cold_profile.py`, `~/p0-bench/o1_overlay_check.py`, `p0_export_sample.py` | read-only | urllib header |
+| `~/tq-t2/t2_common.py` (used by `t2_copy.py`, `t2_finish.py`) | read-only | urllib header |
+| `/srv/pdf-corpus/ingest/upgrade/step0.sh`, `stepcheck.sh` (upgrade checks: collection info, exact counts) | read-only | curl header |
+| `/srv/pdf-corpus/ingest/int8_monitor.sh`, `swap_back.sh` (collection info, counts) | read-only | curl header |
+| `/srv/pdf-corpus/ingest/space_brake.sh` (sends `PATCH` to `dtic_archive_pages`) | full | curl header |
+| `/srv/pdf-corpus/ingest_runner2.py` (bulk runner; Qdrant scrolls and counts, ingest through `:8080`) | read-only | urllib header |
+| ad hoc `curl http://10.40.0.167:6333/...` from the Mac | read-only | curl header; `/healthz`, `/livez`, `/readyz` need no key |
+
+### Code and repo change (PR for 5a)
+
+| File | Change |
+|---|---|
+| `docker-compose.auth.yml` (new) | passes `QDRANT_API_KEY` and `QDRANT_READ_ONLY_API_KEY` to the `qdrant` service as `QDRANT__SERVICE__API_KEY` / `QDRANT__SERVICE__READ_ONLY_API_KEY`; `docker compose` refuses to start when one is missing |
+| `QdrantGrpcUpserter`, `QdrantClient`, `QdrantAuthException` (new) | a gRPC `UNAUTHENTICATED` / `PERMISSION_DENIED` on the page upsert fails the batch at ERROR level; no REST fallback. Other gRPC faults keep the REST fallback |
+| tests | `QdrantGrpcUpserterTest.isAuthFailure_*`, `QdrantClientTest.upsertMultivectorPoints_grpcAuthFault_*` and `_grpcTransportFault_*` |
+| `.env.example`, `docs/deployment.md`, `CLAUDE.md` | the two variables, the "Qdrant API keys" section, the header forms, two failure-mode rows |
+
+The `qdrant-pooled` keys (5f) go into the same overlay with the 5f PR, when that service
+exists in `docker-compose.yml`.
+
+### Switch procedure
+
+```mermaid
+stateDiagram-v2
+  [*] --> S0
+  S0: S0 pre-checks (read only)
+  S1: S1 chmod 600 .env
+  S2: S2 generate the keys into .env (never printed)
+  S3: S3 update the host repo to main, add the overlay to COMPOSE_FILE (+ optional gRPC on 127.0.0.1)
+  S4: S4 recreate qdrant + pdf-rag-http
+  S5: S5 p3-search-dev to the read-only key, restart
+  S6: S6 patch the 5f gate tools
+  G: Gate
+  RB: Rollback: remove the overlay from COMPOSE_FILE, recreate
+  S0 --> S1: no Qdrant job, ingest queue empty, counts recorded
+  S1 --> S2
+  S2 --> S3
+  S3 --> S4: user and worker B told (S5 restarts their dev view)
+  S4 --> S5: /readyz 200, both collections green
+  S5 --> S6
+  S6 --> G
+  G --> [*]: all pass
+  G --> RB: a gate fails
+  S4 --> RB: Qdrant does not come up
+```
+
+- **S0:** no Qdrant job (no `map-*` unit, no benchmark); `GET /ingest/jobs` has no QUEUED or
+  IN_PROGRESS job; exact counts: `dtic_archive` 2,012,201, `dtic_archive_pages` 934,834.
+  No ZFS snapshot: no data changes (coordinator, 2026-12-15).
+- **S2:** two keys from `openssl rand -hex 32`, written by a script straight into `.env`
+  (mode 600, owner `markcardish`). No key on a command line, in a log, in the repo or in a
+  message.
+- **S3:** the host repo moves from `ed6b314` to the new main (git bundle; the host key has no
+  GitHub access). `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml`.
+- **S4:** `docker compose up -d qdrant pdf-rag-http`.
+
+### Gate
+
+| Check | Method | Pass |
+|---|---|---|
+| no key | `GET /collections` without a header | 401 |
+| health without a key | `GET /readyz` | 200 |
+| full key, search | one `search_documents` through `pdf-rag-http` on `dtic_archive` | hits, no warning |
+| full key, ingest | one small PDF with `enable_visual_index=true` into the test KB `d12_probe`, then `DELETE /kb/d12_probe?confirm=true` | ingest OK; no "gRPC upsert ... failed" and no "was refused by Qdrant" line in the `pdf-rag-http` log |
+| read-only key, read | `POST /collections/dtic_archive_pages/points/count` | 200 |
+| read-only key, write | `PUT /collections/d12_ro_probe` | 403 |
+| counts | exact counts | unchanged |
+| server-search | one search through `p3-search-dev` | hits |
+
+### Results
+
+Not run yet.
+
+## Part 5f: the split query
+
+### Code (branch `corpus-map/p5-split`, both flags off by default)
+
+Design accepted by the coordinator 2026-12-15: a `PooledQdrant` holder bean (not a
+qualified producer) and `searchPagesDetailed` returning `PageSearch(hits, warnings, path)`.
+
+| Part | Where | Test |
+|---|---|---|
+| second instance | `PooledQdrant` (config `ingest.qdrant-pooled.*`, `Optional` values), non-CDI constructors of `QdrantClient` and `QdrantGrpcUpserter` | `QdrantClientTest.secondInstanceCtor_sendsItsOwnKey` |
+| batch prefetch, rerank by ids | `QdrantClient.queryBatchIds`, `queryByIds` | `QdrantClientTest.queryBatchIds_*`, `queryByIds_*`; body shapes in `ColPaliPipelineSplitTest.split_*` |
+| pooled collection layout | `MultiVectorConfig.pooledOnDiskInt8` (int8 `quantile` 0.99 `always_ram`, f32 on disk, m 16), optimizer 18 segments, cap 100 GB: the values read from `dtic_archive_pages` on 2026-12-15 | `ColPaliPipelineSplitTest.pooledWrite_createsPooledCollection_*` |
+| dual write, delete, drop | `ColPaliPipeline.ingestPages`, `deleteDoc`, `dropVisualIndex` | `pooledWrite_*`, `pooledWriteOff_*`, `deleteDoc_and_dropVisualIndex_*` |
+| split read + fallback | `ColPaliPipeline.searchPagesDetailed`, `splitStatus`; `FusionEngine.runVisual` adds the warnings | `split_*` (500, timeout, 404, filter outside the pooled payload, empty union, rerank failure) |
+| public surface | `PublicHitMapper` → `visual_split_fallback`; `/healthz` `split_query`; `openapi/search-v1.yaml` | `PublicHitMapperTest`, `ServiceTest.search_splitPrefetchDown_*`, `ContractTest` |
+| compose | service `qdrant-pooled` (profile `pooled`, ports 127.0.0.1:6335/6336), its keys in `docker-compose.auth.yml`, `pdf-rag-http` env | `docker compose config` with and without the profile |
+
+Host steps H1–H7: not started.

@@ -2,7 +2,9 @@ package org.hayden;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import org.hayden.backend.qdrant.QdrantAuthException;
 import org.hayden.backend.qdrant.QdrantClient;
+import org.hayden.backend.qdrant.QdrantGrpcUpserter;
 import org.hayden.ingest.IngestException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -466,6 +468,51 @@ class QdrantClientTest {
         assertThat(captured.getUrl()).contains("wait=true");
     }
 
+    /** A gRPC upserter that always fails with the given exception. */
+    private static QdrantGrpcUpserter failingUpserter(IngestException e) {
+        return new QdrantGrpcUpserter() {
+            @Override
+            public void upsert(String collection, List<QdrantClient.MultiVectorPoint> points) {
+                throw e;
+            }
+        };
+    }
+
+    private static QdrantClient.MultiVectorPoint onePagePoint() {
+        return new QdrantClient.MultiVectorPoint(
+                "11111111-1111-1111-1111-111111111111",
+                Map.of("pooled_rows", new float[][]{{0.5f, 0.6f}}),
+                Map.of("doc_id", "d-1", "page_number", 7));
+    }
+
+    @Test
+    void upsertMultivectorPoints_grpcTransportFault_fallsBackToRest() throws Exception {
+        server.stubFor(put(urlPathEqualTo("/collections/pages/points"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        setField(client, "upsertTransport", "grpc");
+        setField(client, "grpcUpserter", failingUpserter(new IngestException("UNAVAILABLE")));
+
+        client.upsertMultivectorPoints("pages", List.of(onePagePoint()));
+
+        server.verify(1, putRequestedFor(urlPathEqualTo("/collections/pages/points")));
+    }
+
+    @Test
+    void upsertMultivectorPoints_grpcAuthFault_failsWithoutRestFallback() throws Exception {
+        server.stubFor(put(urlPathEqualTo("/collections/pages/points"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        setField(client, "upsertTransport", "grpc");
+        QdrantAuthException auth = new QdrantAuthException("PERMISSION_DENIED",
+                io.grpc.Status.PERMISSION_DENIED.asRuntimeException());
+        setField(client, "grpcUpserter", failingUpserter(auth));
+
+        assertThatThrownBy(() -> client.upsertMultivectorPoints("pages", List.of(onePagePoint())))
+                .isSameAs(auth);
+
+        // The key fault must not hide behind a REST write.
+        server.verify(0, putRequestedFor(urlPathEqualTo("/collections/pages/points")));
+    }
+
     @Test
     void queryMultistage_sendsExpectedShape_andParsesHits() throws Exception {
         server.stubFor(post(urlEqualTo("/collections/pages/points/query"))
@@ -610,6 +657,52 @@ class QdrantClientTest {
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"collections\":[]}}")));
 
         withKey.listCollections();
+    }
+
+    // ---- split query (P5 5f) ------------------------------------------------
+
+    @Test
+    void secondInstanceCtor_sendsItsOwnKey() {
+        QdrantClient second = new QdrantClient(server.baseUrl(), "second-key", 5, 10,
+                new ObjectMapper(), null, "rest");
+        server.stubFor(get(urlEqualTo("/collections"))
+                .withHeader("api-key", equalTo("second-key"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"collections\":[]}}")));
+
+        second.listCollections();
+    }
+
+    @Test
+    void queryBatchIds_parsesIdsPerSearch_andRejectsAShortResult() {
+        server.stubFor(post(urlEqualTo("/collections/p/points/query/batch"))
+                .willReturn(aResponse().withStatus(200).withBody("""
+                        {"result":[{"points":[{"id":"a","score":1.0},{"id":7,"score":0.5}]},{"points":[]}]}""")));
+        var specs = List.of(
+                new QdrantClient.PrefetchSpec("pooled_rows", new float[][]{{1f}}, 4),
+                new QdrantClient.PrefetchSpec("pooled_cols", new float[][]{{1f}}, 4));
+
+        assertThat(client.queryBatchIds("p", specs, null, null))
+                .containsExactly(List.of("a", "7"), List.of());
+
+        server.stubFor(post(urlEqualTo("/collections/q/points/query/batch"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":[{\"points\":[]}]}")));
+        assertThatThrownBy(() -> client.queryBatchIds("q", specs, null, null))
+                .isInstanceOf(IngestException.class)
+                .hasMessageContaining("1 results for 2 searches");
+    }
+
+    @Test
+    void queryByIds_noIds_makesNoCall() {
+        assertThat(client.queryByIds("pages", "original", new float[][]{{1f}}, List.of(), null, 5, false))
+                .isEmpty();
+        assertThat(server.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void multiVectorConfig_binaryAndInt8_areExclusive() {
+        assertThatThrownBy(() -> new QdrantClient.MultiVectorConfig(4, "Cosine", "max_sim",
+                true, true, true, true, 16))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     static QdrantClient newClient(String baseUrl, String distance, String apiKey) throws Exception {

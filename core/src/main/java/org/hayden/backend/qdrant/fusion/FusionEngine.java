@@ -217,12 +217,14 @@ public class FusionEngine {
         return qv;
     }
 
-    /** Visual side, step 2: the multistage query. Throws IngestException on failure. */
-    private List<PageHit> runVisual(SearchRequest req, float[][] qv, Trace t) {
+    /** Visual side, step 2: the visual query (single-instance or split). Its warnings
+     *  (a split fallback) go into {@code warnings}. Throws IngestException on failure. */
+    private List<PageHit> runVisual(SearchRequest req, float[][] qv, Trace t, List<String> warnings) {
         long a = System.nanoTime();
-        List<PageHit> hits = pages.searchPages(req, qv);
+        ColPaliPipeline.PageSearch r = pages.searchPagesDetailed(req, qv);
         t.visualMs += ms(a, System.nanoTime());
-        return hits;
+        warnings.addAll(r.warnings());
+        return r.hits();
     }
 
     // ---- mode handlers ------------------------------------------------------
@@ -254,7 +256,7 @@ public class FusionEngine {
         t.check(qv);   // outside the try: a refusal is not a sidecar failure
         List<PageHit> pageHits;
         try {
-            pageHits = runVisual(req, qv, t);
+            pageHits = runVisual(req, qv, t, warnings);
         } catch (IngestException e) {
             warnings.add("ColPali sidecar unreachable; degraded to text_only. " + e.getMessage());
             return textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend, t);
@@ -310,7 +312,7 @@ public class FusionEngine {
 
         List<PageHit> pageHits;
         try {
-            pageHits = runVisual(pageReq, qv, t);
+            pageHits = runVisual(pageReq, qv, t, warnings);
         } catch (IngestException e) {
             warnings.add("ColPali sidecar unreachable mid-search; degraded to text_only. "
                     + e.getMessage());

@@ -57,6 +57,7 @@ flowchart TD
 | `SEARCH_PORT` | `quarkus.http.port` | `8085` |
 | `SEARCH_PUBLIC_KBS` | `search.public.kbs` | `dtic_archive` (the first is the page-route KB) |
 | `SEARCH_SLOTS` / `SEARCH_PAGE_SLOTS` | `search.limits.*-slots` | `2` / `2` |
+| `SEARCH_PAGE_SLOT_WAIT_MS` | `search.page.slot-wait-ms` | `2500`: a page request waits this long for a free page slot, then 503 busy + `Retry-After` (a deadline, if given, shortens the wait) |
 | `SEARCH_INDEX_GENERATION` | `search.index.generation` | `dev` (Q1) |
 | `SEARCH_COLPALI_REVISION` | `search.models.visual.revision` | `bf790bd…` (the sidecar `/info` has no revision) |
 | `SEARCH_MAP_ROOT` | `search.map.root` | `/tank/map` |
@@ -85,6 +86,11 @@ A host permission change needs the user's go.
 
 - `/healthz` takes about 2 s when the sidecar is down: core `ColPaliClient`
   retries `/healthz` once after 2 s.
+- `/healthz` field `split_query` (P5 5f): `off`, `on`, or `fallback` (a split
+  query fell back in the last 60 s). A fallback search carries the warning
+  code `visual_split_fallback`; results stay correct, latency is higher.
+  Config: `QDRANT_POOLED_URL`, `INGEST_COLPALI_SPLIT_QUERY` (the pooled
+  instance gets the read-only key, as the main one).
 - `lookup.bin` is read fully into the heap: 21 MB at 935 k pages, about 370 MB
   at 17 M pages (S3). Memory-map it before 17 M.
 - The overlay scale is calibrated on 50 queries and 127 pages; the P3 visual

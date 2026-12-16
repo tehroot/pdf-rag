@@ -76,6 +76,19 @@ public class QdrantGrpcUpserter {
 
     private volatile io.qdrant.client.QdrantClient client;
 
+    /** CDI constructor: the fields come from {@code ingest.qdrant.*}. */
+    public QdrantGrpcUpserter() {
+    }
+
+    /** A second, non-CDI instance (the pooled-vector Qdrant, see {@link PooledQdrant}). */
+    public QdrantGrpcUpserter(String host, int port, String apiKey, long requestTimeoutSeconds) {
+        this.restUrl = "http://" + host;
+        this.grpcHost = host;
+        this.grpcPort = port;
+        this.apiKey = apiKey;
+        this.requestTimeoutSeconds = requestTimeoutSeconds;
+    }
+
     /** Lazily built: nothing connects until the first upsert. */
     private io.qdrant.client.QdrantClient client() {
         io.qdrant.client.QdrantClient c = client;
@@ -124,8 +137,12 @@ public class QdrantGrpcUpserter {
             client().upsertAsync(req).get(requestTimeoutSeconds, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
-            throw new IngestException("Qdrant gRPC upsert into '" + collection + "' failed: "
-                    + cause.getClass().getSimpleName() + ": " + cause.getMessage(), cause);
+            String msg = "Qdrant gRPC upsert into '" + collection + "' failed: "
+                    + cause.getClass().getSimpleName() + ": " + cause.getMessage();
+            if (isAuthFailure(cause)) {
+                throw new QdrantAuthException(msg, cause);
+            }
+            throw new IngestException(msg, cause);
         } catch (TimeoutException e) {
             throw new IngestException("Qdrant gRPC upsert into '" + collection + "' timed out after "
                     + requestTimeoutSeconds + " s", e);
@@ -133,6 +150,20 @@ public class QdrantGrpcUpserter {
             Thread.currentThread().interrupt();
             throw new IngestException("Interrupted during Qdrant gRPC upsert into '" + collection + "'", e);
         }
+    }
+
+    /**
+     * True when Qdrant refused the credentials: gRPC status {@code UNAUTHENTICATED}
+     * (no key or a wrong key) or {@code PERMISSION_DENIED} (a read-only key on a
+     * write). {@link io.grpc.Status#fromThrowable} walks the cause chain.
+     */
+    public static boolean isAuthFailure(Throwable t) {
+        if (t == null) {
+            return false;
+        }
+        io.grpc.Status.Code code = io.grpc.Status.fromThrowable(t).getCode();
+        return code == io.grpc.Status.Code.UNAUTHENTICATED
+                || code == io.grpc.Status.Code.PERMISSION_DENIED;
     }
 
     // ---- conversion (package-private for tests) ------------------------------

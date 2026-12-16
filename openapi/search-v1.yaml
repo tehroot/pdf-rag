@@ -288,7 +288,7 @@ components:
           maxItems: 4
           items:
             type: string
-            enum: [visual_unavailable, no_visual_index]
+            enum: [visual_unavailable, no_visual_index, visual_split_fallback]
         hits:
           type: array
           maxItems: 10
@@ -477,12 +477,20 @@ components:
     Health:
       type: object
       additionalProperties: false
-      required: [ready, models, generation, map_generation]
+      required: [ready, models, generation, map_generation, split_query]
       properties:
         ready: { type: boolean }
         models: { $ref: '#/components/schemas/Models' }
         generation: { $ref: '#/components/schemas/SearchResponse/properties/generation' }
         map_generation: { $ref: '#/components/schemas/SearchResponse/properties/map_generation' }
+        split_query:
+          description: |
+            The visual query path (P5 step 5f). `off`: one Qdrant instance. `on`: prefetch
+            on the pooled NVMe instance, rerank on the main one. `fallback`: a split query
+            fell back to the single-instance path in the last 60 s (the pooled instance
+            failed or timed out); results stay correct, latency is higher.
+          type: string
+          enum: ['off', 'on', 'fallback']
 
     Error:
       type: object

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiFailure, pageUrl } from '../api/client'
 import { useOverlay } from '../api/queries'
+import { RetryImage } from '../app/RetryImage'
 import { failureText } from '../search/messages'
 import { decodeValues } from './decode'
 import { OverlayCanvas } from './OverlayCanvas'
@@ -20,7 +21,7 @@ export function PageView() {
   const page = Number.parseInt(pageParam, 10)
   const rid = params.get('rid')
   const query = params.get('q')
-  const [opacity, setOpacity] = useState(0.7)
+  const [opacity, setOpacity] = useState(0.85)
   const [imageFailed, setImageFailed] = useState(false)
   const overlay = useOverlay(rid, docId, page)
 
@@ -57,7 +58,7 @@ export function PageView() {
                   onChange={(e) => setOpacity(Number(e.target.value) / 100)}
                 />
               </label>
-              <span className={styles.muted}>Yellow: strong match. Red: weak match.</span>
+              <span className={styles.muted}>Dark red: strong match. Orange: weak match.</span>
             </>
           )}
         </div>
@@ -67,11 +68,11 @@ export function PageView() {
         <p>This page has no image.</p>
       ) : (
         <div className={styles.sheet}>
-          <img
+          <RetryImage
             className={styles.image}
             src={pageUrl(docId, page, 1024)}
             alt={`Page ${page}`}
-            onError={() => setImageFailed(true)}
+            onGiveUp={() => setImageFailed(true)}
           />
           {values && overlay.data && (
             <OverlayCanvas values={values} h={overlay.data.h} w={overlay.data.w} opacity={opacity} />
