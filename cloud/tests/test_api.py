@@ -343,3 +343,30 @@ def test_worker_error_code_passes_through(lam):
 def test_unknown_routes_404(lam):
     assert call(ev("GET", "/api/nothing"))[0] == 404
     assert call(ev("DELETE", "/api/search"))[0] == 404
+
+
+def test_one_log_line_per_request_with_the_route_template_only(lam, capsys):
+    """Finding 16 follow-up: route, status, ms and the Lambda request id; no path ids, address or caller."""
+    class Ctx:
+        aws_request_id = "11111111-2222-3333-4444-555555555555"
+
+        def get_remaining_time_in_millis(self):
+            return 10_000
+
+    doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    lam.put_page(f"pages/{doc}/3/512.png", b"png")
+    e = ev("GET", f"/api/page/{doc}/3", query={"w": "512"}, ip="198.51.100.77:4000")
+    e["routeKey"] = "GET /api/page/{doc_id}/{page}"
+    capsys.readouterr()
+    assert api.handler(e, Ctx())["statusCode"] == 302
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith('{"req"')]
+    assert len(lines) == 1
+    assert lines[0]["route"] == "GET /api/page/{doc_id}/{page}" and lines[0]["status"] == 302
+    assert lines[0]["rid"] == Ctx.aws_request_id and 0 <= lines[0]["ms"] < 5000
+    assert set(lines[0]) == {"req", "route", "status", "ms", "rid"}
+    assert doc not in json.dumps(lines[0]) and "198.51.100" not in json.dumps(lines[0])
+    # refused requests are logged too (403 without the origin header), without a route key
+    capsys.readouterr()
+    api.handler(ev("GET", "/api/health", origin=None))
+    line = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith('{"req"')][0]
+    assert line["status"] == 403 and line["route"] == "-" and line["rid"] is None
