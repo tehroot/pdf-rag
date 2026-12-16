@@ -62,7 +62,14 @@ export class OwnerAuthStack extends Stack {
     new cognito.CfnUserPoolGroup(this, 'OwnerGroup', {
       userPoolId: this.userPool.userPoolId,
       groupName: 'owner',
-      description: 'The project owner: owner routes (/api/owner/*) on the broker.',
+      description: 'The project owner: tier owner on /api/* (public-search-v2 §3), owner routes later.',
+    });
+
+    // Invited members (public-search-v2 §3, tier member); the owner adds people by hand (roman's flow).
+    new cognito.CfnUserPoolGroup(this, 'MembersGroup', {
+      userPoolId: this.userPool.userPoolId,
+      groupName: 'members',
+      description: 'Invited members: tier member on /api/* (public-search-v2 §3).',
     });
 
     this.client = this.userPool.addClient('WebClient', {

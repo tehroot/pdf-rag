@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: pdf-rag public search
-  version: 1.0.0-draft.3
+  version: 1.0.0-draft.4
   summary: Public search contract (C1). The one source for server-search, the broker and web/.
   description: |
     DRAFT 2 (2026-12-15, worker B, phase P2). Draft 1 accepted by the coordinator
@@ -15,6 +15,19 @@ info:
       `deadline_ms` and sends `SearchRequest` to server-search;
     - search response: it removes the `internal` part
       (`SearchResponseInternal` minus `SearchResponse`).
+
+    Broker statuses (public-search-v2 §2–§3, worker C, 2026-12-16; the broker is the
+    `pdf-rag-api` Lambda, a job queue to the home search-worker):
+    - `POST /api/search`: 200 with the response when the job ends within 12 s,
+      else 202 `{"job_id", "status"}`; the client polls `GET /api/jobs/{job_id}`.
+    - `GET /api/page/{doc_id}/{page}?w=`: 302 to `/pages/{doc_id}/{page}/{w}.png`
+      (an immutable copy in S3); 503 + Retry-After 2 while the copy is made.
+    - `GET /api/overlay/{request_id}/...`: `request_id` = the job id of the
+      caller's own search.
+    - 401 `unauthorized`: a bearer token was sent and is not valid (never a
+      fall-back to anonymous). 429 `quota_exceeded`: the caller's daily quota
+      (`limit`, `reset_at`) is used. 503 `home_offline`: the home search worker
+      sent no heartbeat for 90 s. 503 `busy`: the job queue is full.
 
     Owner routes are not in this file (`openapi/owner-v1.yaml`, §5.2).
     The heat export (§3.5) is added in P4.
@@ -483,6 +496,8 @@ components:
           properties:
             code:
               type: string
+              # Codes that only the broker (pdf-rag-api Lambda) sends; server-search never does.
+              x-broker-only: [unauthorized, quota_exceeded, home_offline]
               enum:
                 - bad_request
                 - query_empty
@@ -498,7 +513,18 @@ components:
                 - backend_unavailable
                 - deadline_expired
                 - internal
+                - unauthorized
+                - quota_exceeded
+                - home_offline
             message:
               description: A fixed text per code. Never an exception message, a host name or a path.
               type: string
               maxLength: 200
+            limit:
+              description: "`quota_exceeded` only: the daily limit of the caller's tier."
+              type: integer
+              minimum: 0
+            reset_at:
+              description: "`quota_exceeded` only: when the quota resets (Unix epoch seconds, next 00:00 UTC)."
+              type: integer
+              minimum: 0
