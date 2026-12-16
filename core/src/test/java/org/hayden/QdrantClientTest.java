@@ -659,6 +659,52 @@ class QdrantClientTest {
         withKey.listCollections();
     }
 
+    // ---- split query (P5 5f) ------------------------------------------------
+
+    @Test
+    void secondInstanceCtor_sendsItsOwnKey() {
+        QdrantClient second = new QdrantClient(server.baseUrl(), "second-key", 5, 10,
+                new ObjectMapper(), null, "rest");
+        server.stubFor(get(urlEqualTo("/collections"))
+                .withHeader("api-key", equalTo("second-key"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"collections\":[]}}")));
+
+        second.listCollections();
+    }
+
+    @Test
+    void queryBatchIds_parsesIdsPerSearch_andRejectsAShortResult() {
+        server.stubFor(post(urlEqualTo("/collections/p/points/query/batch"))
+                .willReturn(aResponse().withStatus(200).withBody("""
+                        {"result":[{"points":[{"id":"a","score":1.0},{"id":7,"score":0.5}]},{"points":[]}]}""")));
+        var specs = List.of(
+                new QdrantClient.PrefetchSpec("pooled_rows", new float[][]{{1f}}, 4),
+                new QdrantClient.PrefetchSpec("pooled_cols", new float[][]{{1f}}, 4));
+
+        assertThat(client.queryBatchIds("p", specs, null, null))
+                .containsExactly(List.of("a", "7"), List.of());
+
+        server.stubFor(post(urlEqualTo("/collections/q/points/query/batch"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":[{\"points\":[]}]}")));
+        assertThatThrownBy(() -> client.queryBatchIds("q", specs, null, null))
+                .isInstanceOf(IngestException.class)
+                .hasMessageContaining("1 results for 2 searches");
+    }
+
+    @Test
+    void queryByIds_noIds_makesNoCall() {
+        assertThat(client.queryByIds("pages", "original", new float[][]{{1f}}, List.of(), null, 5, false))
+                .isEmpty();
+        assertThat(server.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void multiVectorConfig_binaryAndInt8_areExclusive() {
+        assertThatThrownBy(() -> new QdrantClient.MultiVectorConfig(4, "Cosine", "max_sim",
+                true, true, true, true, 16))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     static QdrantClient newClient(String baseUrl, String distance, String apiKey) throws Exception {
         QdrantClient c = new QdrantClient();
         setField(c, "baseUrl", baseUrl);
