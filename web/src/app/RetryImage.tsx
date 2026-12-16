@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes, type ReactNode } from 'react'
 import { ApiFailure, pageFetch } from '../api/client'
 import { pageSlots } from '../api/pageSlots'
-import { failureText } from '../search/messages'
+import { busy, failureText } from '../search/messages'
 import styles from './RetryImage.module.css'
 
 /** Retry delays: a busy page route, or a page copy in progress (503 + Retry-After). */
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000]
+
+/**
+ * A busy answer (503 busy while the page copy is made, or API Gateway's 429 at the site-wide
+ * page limit of about 1 request/s) is retried until this time from the first try, at the last
+ * step (8 s) when the steps run out: a deep grid waits for its turn instead of failing.
+ */
+const BUSY_BUDGET_MS = 60_000
 
 /** Codes that a retry cannot change: stop and show the reason. */
 const FINAL = new Set(['quota_exceeded', 'not_found', 'bad_request', 'unauthorized'])
@@ -36,8 +43,9 @@ type Try = { src: string; attempt: number; failed: ApiFailure | null | false }
  * broker works on the request until it answers. The <img> then shows the final /pages/... URL
  * from the browser cache. A failed load gives the reason at once (no second request): a busy
  * route, a page copy in progress (503 + Retry-After) or API Gateway's throttle (429, no code)
- * is tried again after a delay; a code that a retry cannot change, or the last retry, shows a
- * placeholder with the reason and a Retry button. A new src starts again.
+ * is tried again after a delay (busy answers for up to BUSY_BUDGET_MS, others 4 times); a code
+ * that a retry cannot change, or the last retry, shows a placeholder with the reason and a Retry
+ * button. A new src starts again.
  */
 export function RetryImage({ src, wrap, className, width, priority = 0, ...rest }: Props) {
   const [state, setState] = useState<Try>({ src, attempt: 0, failed: false })
@@ -48,11 +56,14 @@ export function RetryImage({ src, wrap, className, width, priority = 0, ...rest 
   // the try whose image is loaded, and its final URL
   const [shown, setShown] = useState<{ key: string; url: string } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // when the first try of this src started (the busy budget counts from it)
+  const firstTry = useRef(0)
 
   useEffect(() => {
     if (failed) return
     let mounted = true
     let started = false
+    if (attempt === 0) firstTry.current = Date.now()
     const release = pageSlots.request(() => {
       started = true
       void pageFetch(src).then((r) => {
@@ -60,10 +71,11 @@ export function RetryImage({ src, wrap, className, width, priority = 0, ...rest 
         if (!mounted) return
         if (!(r instanceof ApiFailure)) return setShown({ key, url: r.url })
         if (FINAL.has(r.code)) return setState({ src, attempt, failed: r })
-        const delay = RETRY_DELAYS_MS[attempt]
+        const inBudget = busy(r) && Date.now() - firstTry.current < BUSY_BUDGET_MS
+        const delay = RETRY_DELAYS_MS[attempt] ?? (inBudget ? RETRY_DELAYS_MS.at(-1) : undefined)
         if (delay == null) return setState({ src, attempt, failed: r })
-        // API Gateway's throttle: jitter, so many images do not retry at the same moment
-        const jitter = r.code === 'throttled' ? Math.floor(Math.random() * 1000) : 0
+        // busy: jitter, so many images do not retry at the same moment
+        const jitter = busy(r) ? Math.floor(Math.random() * 1000) : 0
         const wait = Math.max(delay, (r.retryAfter ?? 0) * 1000) + jitter
         timer.current = setTimeout(() => setState({ src, attempt: attempt + 1, failed: false }), wait)
       })

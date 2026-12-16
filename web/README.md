@@ -163,8 +163,13 @@ flowchart LR
   sends no token (as the `<img>` before), so a signed-in person's page views still count on
   the anonymous key (10,000 a day).
 - **API Gateway's 429** (`{"message":"Too Many Requests"}`, no `error.code`) is the client
-  code `throttled`: retried after 1–2 s with jitter (a search at most twice; it used no
-  quota), never shown as "daily limit used". The broker's `429 quota_exceeded` is unchanged.
+  code `throttled`. The route limits are site-wide (search 1 per 10 s, page and job polls
+  about 1/s, health 1 per 5 s), so the client waits instead of failing: a search retries
+  after about 4 s and 8 s (past the 10 s window; it used no quota), then shows "The search
+  service is busy. Try again in a few seconds." in the status style; a job poll waits 1–2 s
+  until the 120 s job cap; a page image retries a busy answer (429, or 503 while the copy is
+  made) for up to 60 s; the status line keeps its last value. Never shown as "daily limit
+  used": the broker's `429 quota_exceeded` is unchanged.
 - The broker schemas (`JobAccepted`, `JobView`, `PageCopy`, `BrokerHealth`, the broker
   error codes) are `x-broker-only` in `openapi/search-v1.yaml` (draft 5).
 

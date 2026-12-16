@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router'
 import { searchStatusKey, useSearch } from '../api/queries'
 import { useJobStatus } from '../api/jobs'
 import { hasSelection, parseSelection, withSelection } from '../map/selection'
-import { failureText } from './messages'
+import { busy, failureText } from './messages'
 import { Results } from './Results'
 import { hitLink } from './links'
 import { SearchBox } from './SearchBox'
@@ -79,7 +79,10 @@ export function SearchPage() {
           {query && result.isPending && (
             <p className={styles.status}>{jobStatus === 'queued' ? 'Waiting in the queue…' : 'Searching…'}</p>
           )}
-          {result.isError && <p className={styles.error}>{failureText(result.error)}</p>}
+          {result.isError && (
+            // a busy service is a state, not a fault: the status style, not the error style
+            <p className={busy(result.error) ? styles.status : styles.error}>{failureText(result.error)}</p>
+          )}
           {data && (
             <>
               {data.warnings.includes('visual_unavailable') && (
