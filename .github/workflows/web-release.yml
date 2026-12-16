@@ -1,0 +1,187 @@
+# web/ release and deploy (from tehroot/roman_imagery_pipeline skymap-release.yml).
+#
+# Push a tag web-v<major>.<minor>.<patch> (for example web-v0.1.0, or web-v0.2.0-rc.1 for a pre-release).
+#   build   - lint, format check, unit tests, type check + build, dist scan, archives (.tar.gz, .zip,
+#             SHA256SUMS) as a workflow artifact
+#   release - GitHub Release with the archives
+#   deploy  - the build to s3://<site bucket>/site/ and a CloudFront invalidation (only when the
+#             repository variable WEB_DEPLOY is "true"; GitHub environment aws-production)
+# A manual run (Actions > web-release > Run workflow) runs the build job only.
+#
+# The archives hold the app only. The map publish set is uploaded to map/<generation>/ by the operator
+# (infra/README.md "Map publish"); the deploy role cannot write map/, and the deploy never touches it.
+name: web-release
+
+on:
+  push:
+    tags: ['web-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      name: ${{ steps.v.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          # No dependency cache in a release workflow (cache poisoning; zizmor).
+          package-manager-cache: false
+
+      - name: Version
+        id: v
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+            if ! [[ "$tag" =~ ^web-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+              echo "::error::Tag $tag is not web-v<major>.<minor>.<patch>[-<pre>]"
+              exit 1
+            fi
+            version="${tag#web-v}"
+          else
+            version="0.0.0-dev.${GITHUB_RUN_NUMBER}+${GITHUB_SHA::7}"
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          {
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+            echo "name=pdf-rag-web-${version//+/_}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        working-directory: web
+        run: npm ci
+      - name: Lint
+        working-directory: web
+        run: npm run lint
+      - name: Format check
+        working-directory: web
+        run: npm run format:check
+      - name: Unit tests
+        working-directory: web
+        run: npm test
+      - name: Type check and build
+        working-directory: web
+        # Owner login config: repository variables, not secrets (the values are public in the
+        # built app). An empty value builds an app with no sign-in.
+        env:
+          VITE_AUTH_CLIENT_ID: ${{ vars.VITE_AUTH_CLIENT_ID }}
+          VITE_AUTH_ISSUER: ${{ vars.VITE_AUTH_ISSUER }}
+          VITE_AUTH_LOGIN_URL: ${{ vars.VITE_AUTH_LOGIN_URL }}
+        run: npm run build
+      - name: No map data and no private network details in the build
+        run: .github/scripts/web-scan-dist.sh web/dist
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          NAME: ${{ steps.v.outputs.name }}
+        run: |
+          cd web
+          printf '{"version":"%s","commit":"%s","built":"%s"}\n' "$VERSION" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/version.json
+          mkdir -p "$RUNNER_TEMP/out"
+          rm -rf "${RUNNER_TEMP:?}/$NAME" && cp -R dist "$RUNNER_TEMP/$NAME"
+          cd "$RUNNER_TEMP"
+          tar -czf "out/$NAME.tar.gz" "$NAME"
+          zip -qr "out/$NAME.zip" "$NAME"
+          cd out && sha256sum "$NAME.tar.gz" "$NAME.zip" > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.v.outputs.name }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.name }}
+          path: out
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          cat > notes.md <<EOF
+          pdf-rag web app $VERSION: static build of web/ at ${GITHUB_SHA::7}.
+
+          - The archives hold the app only. The corpus map files (map/<generation>/ and map/current.json) are published separately.
+          - Search needs the API at \`/api/\` on the same host.
+          - Check the files: \`sha256sum -c SHA256SUMS\`.
+          EOF
+          pre=""
+          if [ "$PRERELEASE" = true ]; then pre="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Web $VERSION" \
+            --notes-file notes.md \
+            --generate-notes \
+            --verify-tag \
+            $pre
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && vars.WEB_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The AWS role trusts only this environment (immutable sub repo:<owner>@<id>/<repo>@<id>:environment:aws-production).
+    # Its tag rules (web-v*, infra-v*) and the required reviewer are set in the repository settings.
+    environment: aws-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.name }}
+          path: out
+      - name: Unpack and check
+        env:
+          NAME: ${{ needs.build.outputs.name }}
+        run: |
+          cd out && sha256sum -c SHA256SUMS && tar -xzf "$NAME.tar.gz" && mv "$NAME" ../site
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_SITE_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Upload to S3
+        env:
+          BUCKET: ${{ secrets.AWS_SITE_BUCKET }}
+        run: |
+          # 1. Hashed files: cache for a year. Old ones stay, so open pages can still load their chunks.
+          aws s3 sync site/assets "s3://$BUCKET/site/assets" --cache-control "public,max-age=31536000,immutable" --no-progress
+          # 2. All else: the browser checks each time. --delete removes files gone from the build, except the
+          #    hashed files. It works inside site/ only; map/ is outside it (and the role cannot write map/).
+          aws s3 sync site "s3://$BUCKET/site" --delete --exclude "assets/*" --cache-control "no-cache" --no-progress
+      - name: CloudFront invalidation
+        env:
+          DISTRIBUTION: ${{ secrets.AWS_DISTRIBUTION_ID }}
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*" --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$id"
+          echo "Invalidation $id complete."

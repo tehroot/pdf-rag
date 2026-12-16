@@ -29,3 +29,28 @@ export const GITHUB_SUB_PREFIX = 'repo:tehroot@1651982/pdf-rag@1245363012';
 
 /** The GitHub environment that gates every AWS deploy (decision D-a, 2026-12-15). */
 export const GITHUB_DEPLOY_ENVIRONMENT = 'aws-production';
+
+/**
+ * Content-Security-Policy of the public site. The exact string of web/csp.txt
+ * (worker B, 2026-12-15): the BUILT app, map included, runs under it with 0
+ * violations in the mocked e2e, and a test proves an inline script is blocked.
+ * Stricter than roman: no 'wasm-unsafe-eval', no blob:, no 'unsafe-inline'.
+ * connect-src: the Cognito issuer and the login domain. Map files are
+ * same-origin (/map/*). Recheck connect-src when the owner pages arrive (P5).
+ * Change it in web/csp.txt and here together, then redeploy pdf-rag-site.
+ */
+export function siteCsp(region: string, authDomain: string): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self'",
+    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com https://${authDomain}`,
+    "worker-src 'self'",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}

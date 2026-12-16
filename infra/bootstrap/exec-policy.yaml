@@ -11,30 +11,99 @@ Description: >-
 #   - S3 buckets named pdf-rag-* (configuration only, no object data),
 #   - Cognito user pools tagged project=pdf-rag,
 #   - budgets named pdf-rag-*,
+#   - ACM certificates and CloudFront distributions tagged project=pdf-rag,
+#     CloudFront functions named pdf-rag-*, and OAC + response headers
+#     policies (no tag, no name: not limitable),
 #   - IAM roles named pdf-rag-*, and only with the pdf-rag-boundary boundary.
 # Extend it when a new resource type joins a pdf-rag stack (P5: EC2, etc.).
+# Since 2026-12-15 GitHub cannot execute a change set (pdf-rag-github-deploy
+# plans only); the user executes each one with SSO.
+
+Parameters:
+  ProtectedDistributionArns:
+    Type: CommaDelimitedList
+    Default: ""
+    Description: >-
+      ARNs of CloudFront distributions of OTHER projects (roman's distribution has
+      no tags at all). Given at deploy time, never committed: the repository is
+      public. Read them with `aws cloudfront list-distributions`.
+
+Conditions:
+  HasProtectedDistributions: !Not [!Equals [!Join ["", !Ref ProtectedDistributionArns], ""]]
 
 Resources:
   Boundary:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: pdf-rag-boundary
+      # Description is IMMUTABLE on AWS::IAM::ManagedPolicy: a change forces a
+      # replacement, which fails on the fixed name (S1, 2026-12-15). Keep the text.
+      # Current content: the GitHub change-set role and the GitHub site deploy role.
       Description: >-
         Permissions boundary: the most that any role created by a pdf-rag stack
         can do. Today: assume the pdf-rag CDK bootstrap roles (GitHub deploy role).
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          - Sid: AssumePdfRagBootstrapRoles
+          # pdf-rag-github-deploy: CDK change sets for pdf-rag-* stacks.
+          - Sid: PlanPdfRagStacks
+            Effect: Allow
+            Action:
+              - cloudformation:CreateChangeSet
+              - cloudformation:DescribeChangeSet
+              - cloudformation:DeleteChangeSet
+              - cloudformation:ListChangeSets
+              - cloudformation:DescribeStacks
+              - cloudformation:DescribeStackEvents
+              - cloudformation:DescribeEvents
+              - cloudformation:GetTemplate
+              - cloudformation:GetTemplateSummary
+            Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/pdf-rag-*/*
+          # Only the file-publishing role: not deploy (it can execute), not lookup
+          # (ReadOnlyAccess on the whole account), not image-publishing.
+          - Sid: AssumeFilePublishingRole
             Effect: Allow
             Action:
               - sts:AssumeRole
               - sts:TagSession
-            # Not the lookup role (ReadOnlyAccess on the whole account) and
-            # not the image-publishing role (no Docker assets).
-            Resource:
-              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-pdfrag-deploy-role-*
-              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-pdfrag-file-publishing-role-*
+            Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-pdfrag-file-publishing-role-*
+          - Sid: ReadStagedTemplates
+            Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub arn:${AWS::Partition}:s3:::cdk-pdfrag-assets-${AWS::AccountId}-${AWS::Region}/*
+          - Sid: ReadBootstrapVersion
+            Effect: Allow
+            Action:
+              - ssm:GetParameter
+              - ssm:GetParameters
+            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cdk-bootstrap/pdfrag/version
+          - Sid: PassExecRoleToCloudFormation
+            Effect: Allow
+            Action: iam:PassRole
+            Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-pdfrag-cfn-exec-role-*
+            Condition:
+              StringEquals:
+                iam:PassedToService: cloudformation.amazonaws.com
+          # pdf-rag-site-deploy: the web/ build under site/ of pdf-rag-site-* buckets.
+          - Sid: ListSiteBucket
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !Sub arn:${AWS::Partition}:s3:::pdf-rag-site-*
+          - Sid: WriteSitePrefix
+            Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:DeleteObject
+            Resource: !Sub arn:${AWS::Partition}:s3:::pdf-rag-site-*/site/*
+          - Sid: InvalidatePdfRagDistribution
+            Effect: Allow
+            Action:
+              - cloudfront:CreateInvalidation
+              - cloudfront:GetInvalidation
+            Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*
+            Condition:
+              StringEquals:
+                aws:ResourceTag/project: pdf-rag
 
   CfnExec:
     Type: AWS::IAM::ManagedPolicy
@@ -54,6 +123,12 @@ Resources:
               - ssm:GetParameter
               - ssm:GetParameters
             Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cdk-bootstrap/pdfrag/version
+          # Cross-stack values: CDK emits Fn::GetStackOutput, which CloudFormation
+          # resolves with THIS role (cloudformation:DescribeStacks on the producer).
+          - Sid: ReadPdfRagStackOutputs
+            Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/pdf-rag-*/*
 
           # ---- S3: bucket configuration of pdf-rag-* buckets ----
           - Sid: S3BucketConfig
@@ -120,13 +195,18 @@ Resources:
               - cognito-idp:UpdateGroup
               - cognito-idp:DeleteGroup
               - cognito-idp:ListGroups
+              - cognito-idp:CreateUserPoolDomain
+              - cognito-idp:UpdateUserPoolDomain
+              - cognito-idp:DeleteUserPoolDomain
             Resource: !Sub arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
             Condition:
               StringEquals:
                 aws:ResourceTag/project: pdf-rag
           - Sid: CognitoList
             Effect: Allow
-            Action: cognito-idp:ListUserPools
+            Action:
+              - cognito-idp:ListUserPools
+              - cognito-idp:DescribeUserPoolDomain
             Resource: "*"
           # A pool that another CloudFormation stack owns (for example
           # roman-sky-users, stack roman-sky) is never touched, even if a
@@ -155,6 +235,9 @@ Resources:
               - cognito-idp:UpdateGroup
               - cognito-idp:DeleteGroup
               - cognito-idp:ListGroups
+              - cognito-idp:CreateUserPoolDomain
+              - cognito-idp:UpdateUserPoolDomain
+              - cognito-idp:DeleteUserPoolDomain
             Resource: "*"
             Condition:
               "Null":
@@ -224,10 +307,169 @@ Resources:
             Resource:
               - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/pdf-rag-boundary
               - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/pdf-rag-cfn-exec
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/pdf-rag-cfn-exec-edge
+
+  CfnExecEdge:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: pdf-rag-cfn-exec-edge
+      Description: >-
+        CloudFormation execution policy, part 2 (ACM + CloudFront of the site).
+        Split from pdf-rag-cfn-exec: one managed policy holds at most 6,144 characters.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # ---- ACM: certificates tagged project=pdf-rag (site + login domain) ----
+          # CloudFormation requests the certificate WITHOUT tags, then tags it in
+          # a second call (S3, 2026-12-15). So the request is limited by its names,
+          # and the tag call by the tag it adds.
+          - Sid: AcmRequestSiteNames
+            Effect: Allow
+            Action: acm:RequestCertificate
+            Resource: "*"
+            Condition:
+              ForAllValues:StringEquals:
+                acm:DomainNames:
+                  - dtic.vampirevampirevampire.com
+                  - auth.dtic.vampirevampirevampire.com
+          # No tag-on-create allow: such an allow could tag roman's certificate
+          # project=pdf-rag (it has project=roman-sky; AddTagsToCertificate replaces
+          # the value of an existing key) and make it manageable. The pdf-rag
+          # certificate exists and is tagged. A NEW certificate needs a short-lived
+          # allow (acm:AddTagsToCertificate with aws:RequestTag/project) for its
+          # create, removed again afterwards (infra/README.md, known limits).
+          # Read without a tag condition: CloudFormation describes the new
+          # certificate before it adds the tags (S3, 2026-12-15).
+          - Sid: AcmRead
+            Effect: Allow
+            Action:
+              - acm:DescribeCertificate
+              - acm:ListTagsForCertificate
+            Resource: !Sub arn:${AWS::Partition}:acm:${AWS::Region}:${AWS::AccountId}:certificate/*
+          - Sid: AcmManageTagged
+            Effect: Allow
+            Action:
+              - acm:DeleteCertificate
+              - acm:AddTagsToCertificate
+              - acm:RemoveTagsFromCertificate
+            Resource: !Sub arn:${AWS::Partition}:acm:${AWS::Region}:${AWS::AccountId}:certificate/*
+            Condition:
+              StringEquals:
+                aws:ResourceTag/project: pdf-rag
+          # A certificate that another stack owns is never touched.
+          - Sid: AcmNotOtherStacksCertificates
+            Effect: Deny
+            Action:
+              - acm:DeleteCertificate
+              - acm:AddTagsToCertificate
+              - acm:RemoveTagsFromCertificate
+            Resource: "*"
+            Condition:
+              "Null":
+                aws:ResourceTag/aws:cloudformation:stack-name: "false"
+              StringNotLike:
+                aws:ResourceTag/aws:cloudformation:stack-name: pdf-rag-*
+
+          # ---- CloudFront: the site distribution (tag) and its parts ----
+          # No TagResource here (see the ACM note): a NEW distribution needs a
+          # short-lived cloudfront:TagResource allow with aws:RequestTag/project.
+          - Sid: CloudFrontCreateTaggedDistribution
+            Effect: Allow
+            Action: cloudfront:CreateDistribution
+            Resource: "*"
+            Condition:
+              StringEquals:
+                aws:RequestTag/project: pdf-rag
+          - Sid: CloudFrontManageTaggedDistribution
+            Effect: Allow
+            Action:
+              - cloudfront:GetDistribution
+              - cloudfront:GetDistributionConfig
+              - cloudfront:UpdateDistribution
+              - cloudfront:DeleteDistribution
+              - cloudfront:TagResource
+              - cloudfront:UntagResource
+              - cloudfront:ListTagsForResource
+            Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*
+            Condition:
+              StringEquals:
+                aws:ResourceTag/project: pdf-rag
+          # A Cognito custom domain needs the caller to hold UpdateDistribution
+          # with no resource scope (CloudTrail, S5 2026-12-15: "CloudFront
+          # UpdateDistribution permission is required to create a custom domain").
+          # The deny below still protects every distribution of another stack.
+          - Sid: CloudFrontUpdateForCognitoDomain
+            Effect: Allow
+            Action: cloudfront:UpdateDistribution
+            Resource: "*"
+          # Every distribution WITHOUT project=pdf-rag cannot be deleted or tagged.
+          # roman's distribution has no tags at all (checked 2026-12-15), so a
+          # stack-name condition would not protect it. A missing key makes
+          # StringNotEquals true. UpdateDistribution is NOT in this list: Cognito
+          # checks it on a distribution ARN of this account (S5), and this deny
+          # blocked the custom domain. See ProtectOtherDistributions.
+          - Sid: CloudFrontOnlyPdfRagDistributions
+            Effect: Deny
+            Action:
+              - cloudfront:DeleteDistribution
+              - cloudfront:TagResource
+              - cloudfront:UntagResource
+            Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*
+            Condition:
+              StringNotEquals:
+                aws:ResourceTag/project: pdf-rag
+          # UpdateDistribution on the distributions of other projects, by ARN.
+          - !If
+            - HasProtectedDistributions
+            - Sid: ProtectOtherDistributions
+              Effect: Deny
+              Action: cloudfront:UpdateDistribution
+              Resource: !Ref ProtectedDistributionArns
+            - !Ref AWS::NoValue
+          # Functions: the ARN holds the name (pdf-rag-*). CreateFunction has no
+          # resource type, so it needs "*".
+          - Sid: CloudFrontCreateFunction
+            Effect: Allow
+            Action: cloudfront:CreateFunction
+            Resource: "*"
+          - Sid: CloudFrontManagePdfRagFunctions
+            Effect: Allow
+            Action:
+              - cloudfront:DescribeFunction
+              - cloudfront:GetFunction
+              - cloudfront:UpdateFunction
+              - cloudfront:PublishFunction
+              - cloudfront:DeleteFunction
+              # CloudFormation reads the function's tags for its FunctionARN (S4, 2026-12-15).
+              - cloudfront:ListTagsForResource
+              - cloudfront:TagResource
+              - cloudfront:UntagResource
+            Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:function/pdf-rag-*
+          # OAC and response headers policies have no tags and no name in the ARN,
+          # so these actions cannot be limited to pdf-rag. Accepted (2026-12-15
+          # design): only a change set that the user reviews and executes runs them.
+          - Sid: CloudFrontUntaggableParts
+            Effect: Allow
+            Action:
+              - cloudfront:CreateOriginAccessControl
+              - cloudfront:GetOriginAccessControl
+              - cloudfront:GetOriginAccessControlConfig
+              - cloudfront:UpdateOriginAccessControl
+              - cloudfront:DeleteOriginAccessControl
+              - cloudfront:CreateResponseHeadersPolicy
+              - cloudfront:GetResponseHeadersPolicy
+              - cloudfront:GetResponseHeadersPolicyConfig
+              - cloudfront:UpdateResponseHeadersPolicy
+              - cloudfront:DeleteResponseHeadersPolicy
+              - cloudfront:GetCachePolicy
+              - cloudfront:ListCachePolicies
+            Resource: "*"
 
 Outputs:
   BoundaryArn:
     Value: !Ref Boundary
   CfnExecPolicyArn:
-    Description: Give this to `cdk bootstrap --cloudformation-execution-policies`.
+    Description: Give this and CfnExecEdgePolicyArn to `cdk bootstrap --cloudformation-execution-policies` (comma list).
     Value: !Ref CfnExec
+  CfnExecEdgePolicyArn:
+    Value: !Ref CfnExecEdge
