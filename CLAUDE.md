@@ -470,6 +470,10 @@ Env vars (consumed via `@ConfigProperty`, see
 | `UPLOAD_TMP_DIR` | multipart temp dir — must share the store's dataset | `<root>/.tmp`; compose: `/documents/.tmp` |
 | `COLPALI_PREFETCH_MULTIPLIER` | multistage prefetch = N × top_k | `10` |
 | `COLPALI_RERANK_RESCORE` | rescoring on the `original` rerank, always sent; Qdrant's default flips to true at 1.16.1 | `false` |
+| `QDRANT_POOLED_URL` | split query (P5 5f): the pooled-vector Qdrant (`qdrant-pooled`, compose profile `pooled`); `off` = no dual write, no split | `off` |
+| `QDRANT_POOLED_QUERY_TIMEOUT_MS` | split prefetch timeout; past it the query falls back to one instance | `3000` |
+| `INGEST_COLPALI_POOLED_WRITE` | dual write of new pages to `<kb>_pages_pooled` | `false` |
+| `INGEST_COLPALI_SPLIT_QUERY` | split read: prefetch on the pooled instance, rerank on the main one | `false` |
 | `INGEST_SEARCH_DEBUG_CANDIDATES` | log candidate lists + scores at INFO | `false` |
 | `INGEST_SEARCH_DEDUP` | collapse overlapping chunks in results | `true` |
 | `COLPALI_SIDECAR_URL` | sidecar root | `http://localhost:8090` |

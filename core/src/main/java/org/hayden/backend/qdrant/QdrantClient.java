@@ -72,6 +72,31 @@ public class QdrantClient {
 
     private HttpClient http;
 
+    /** CDI constructor: the fields come from {@code ingest.qdrant.*}. */
+    public QdrantClient() {
+    }
+
+    /**
+     * A second, non-CDI instance (the pooled-vector Qdrant of the split query,
+     * see {@link PooledQdrant}). The CDI bean above stays the main instance.
+     *
+     * @param grpcUpserter     the upserter for this instance, or null for REST upserts
+     * @param upsertTransport  {@code grpc} or {@code rest}, as {@code ingest.qdrant.upsert-transport}
+     */
+    public QdrantClient(String baseUrl, String apiKey, long connectTimeoutSeconds,
+                        long requestTimeoutSeconds, ObjectMapper objectMapper,
+                        QdrantGrpcUpserter grpcUpserter, String upsertTransport) {
+        this.baseUrl = baseUrl;
+        this.apiKey = apiKey;
+        this.distance = "Cosine";
+        this.connectTimeoutSeconds = connectTimeoutSeconds;
+        this.requestTimeoutSeconds = requestTimeoutSeconds;
+        this.objectMapper = objectMapper;
+        this.grpcUpserter = grpcUpserter;
+        this.upsertTransport = upsertTransport;
+        init();
+    }
+
     @PostConstruct
     void init() {
         this.http = HttpClient.newBuilder()
@@ -287,10 +312,36 @@ public class QdrantClient {
      *                       RAM residency. Essential for the full-resolution vectors:
      *                       they're rerank-only, and at ~1.6 MB/page a mid-size corpus
      *                       otherwise demands tens of GB of RAM
+     * @param int8Quantize   when true, adds {@code quantization_config.scalar}
+     *                       ({@code int8}, {@code quantile} 0.99, {@code always_ram=true},
+     *                       the production values of {@code dtic_archive_pages}): the HNSW walk
+     *                       reads the int8 copy in RAM, the f32 vectors stay on disk
+     *                       for the rescore. Not together with {@code binaryQuantize}
+     * @param hnswM          HNSW {@code m} when the field is indexed; null = the
+     *                       collection default (16)
      */
     public record MultiVectorConfig(int size, String distance, String comparator,
                                      boolean hnswEnabled, boolean binaryQuantize,
-                                     boolean onDisk) {
+                                     boolean onDisk, boolean int8Quantize, Integer hnswM) {
+
+        public MultiVectorConfig {
+            if (binaryQuantize && int8Quantize) {
+                throw new IllegalArgumentException("binaryQuantize and int8Quantize are exclusive");
+            }
+        }
+
+        /** The original six-field form: no int8 copy, default {@code m}. */
+        public MultiVectorConfig(int size, String distance, String comparator,
+                                 boolean hnswEnabled, boolean binaryQuantize, boolean onDisk) {
+            this(size, distance, comparator, hnswEnabled, binaryQuantize, onDisk, false, null);
+        }
+
+        /** Pooled-vector preset of the split query's NVMe instance ({@code <kb>_pages_pooled}):
+         *  HNSW {@code m} 16 over an int8 copy in RAM, f32 on disk for the rescore. The
+         *  same layout as {@code dtic_archive_pages}' pooled vectors since 2026-09-23. */
+        public static MultiVectorConfig pooledOnDiskInt8(int size) {
+            return new MultiVectorConfig(size, "Cosine", "max_sim", true, false, true, true, 16);
+        }
 
         /** Pooled-vector preset: ANN-indexed, no quantization, RAM-resident
          *  (small, and the prefetch stage is latency-critical). */
@@ -313,6 +364,17 @@ public class QdrantClient {
      * prefetch+rerank query pattern.
      */
     public void createMultivectorCollection(String name, Map<String, MultiVectorConfig> namedVectors) {
+        createMultivectorCollection(name, namedVectors, (Map<String, Object>) null);
+    }
+
+    /**
+     * As {@link #createMultivectorCollection(String, Map)}, plus an
+     * {@code optimizers_config} body when non-null (for example
+     * {@code default_segment_number} 18 and {@code max_segment_size}, as on the
+     * DTIC collections).
+     */
+    public void createMultivectorCollection(String name, Map<String, MultiVectorConfig> namedVectors,
+                                            Map<String, Object> optimizersConfig) {
         if (namedVectors == null || namedVectors.isEmpty()) {
             throw new IngestException("createMultivectorCollection requires at least one named vector");
         }
@@ -320,7 +382,11 @@ public class QdrantClient {
         for (Map.Entry<String, MultiVectorConfig> entry : namedVectors.entrySet()) {
             vectorsBody.put(entry.getKey(), renderMultiVectorConfig(entry.getValue()));
         }
-        Map<String, Object> body = Map.of("vectors", vectorsBody);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("vectors", vectorsBody);
+        if (optimizersConfig != null && !optimizersConfig.isEmpty()) {
+            body.put("optimizers_config", optimizersConfig);
+        }
         HttpRequest req = builder("/collections/" + encode(name))
                 .header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
@@ -334,10 +400,16 @@ public class QdrantClient {
      * (clear shape mismatch), throws.
      */
     public void ensureMultivectorCollection(String name, Map<String, MultiVectorConfig> namedVectors) {
+        ensureMultivectorCollection(name, namedVectors, (Map<String, Object>) null);
+    }
+
+    /** As {@link #ensureMultivectorCollection(String, Map)}; {@code optimizersConfig} applies only at create. */
+    public void ensureMultivectorCollection(String name, Map<String, MultiVectorConfig> namedVectors,
+                                            Map<String, Object> optimizersConfig) {
         CollectionInfo existing = getCollection(name);
         if (existing == null) {
             try {
-                createMultivectorCollection(name, namedVectors);
+                createMultivectorCollection(name, namedVectors, optimizersConfig);
                 return;
             } catch (IngestException e) {
                 // Same create race as ensureCollection: concurrent visual
@@ -367,10 +439,15 @@ public class QdrantClient {
                 Map.of("comparator", cfg.comparator() == null ? "max_sim" : cfg.comparator()));
         if (!cfg.hnswEnabled()) {
             m.put("hnsw_config", Map.of("m", 0));
+        } else if (cfg.hnswM() != null) {
+            m.put("hnsw_config", Map.of("m", cfg.hnswM()));
         }
         if (cfg.binaryQuantize()) {
             m.put("quantization_config",
                     Map.of("binary", Map.of("always_ram", true)));
+        } else if (cfg.int8Quantize()) {
+            m.put("quantization_config",
+                    Map.of("scalar", Map.of("type", "int8", "quantile", 0.99, "always_ram", true)));
         }
         if (cfg.onDisk()) {
             m.put("on_disk", true);
@@ -504,31 +581,7 @@ public class QdrantClient {
         if (prefetches != null && !prefetches.isEmpty()) {
             List<Map<String, Object>> prefetchList = new ArrayList<>(prefetches.size());
             for (PrefetchSpec p : prefetches) {
-                Map<String, Object> stage = new LinkedHashMap<>();
-                stage.put("query", p.query());
-                stage.put("using", p.using());
-                stage.put("limit", p.limit());
-                Map<String, Object> params = new LinkedHashMap<>();
-                if (p.hnswEf() != null) {
-                    // Search-time candidate list per segment. Measured on the
-                    // 18-segment DTIC collection: ef 100 -> recall@50 0.98,
-                    // ef 256 -> 0.99 at the same latency (docs/components/
-                    // qdrant-segments-and-hnsw.md, section 7.4).
-                    params.put("hnsw_ef", p.hnswEf());
-                }
-                if (p.oversampling() != null) {
-                    // With a quantized pooled vector the graph walk ranks by
-                    // the int8 copy; oversampling N collects N x limit
-                    // candidates and rescores them from f32 before cutting.
-                    // At 1.0 the walk's ranking errors leak through (top-1
-                    // 0.94, recall@50 0.97); at 2.0 top-1 1.00, recall@50
-                    // 0.99 (section 7.8). No effect on unquantized vectors.
-                    params.put("quantization", Map.of("rescore", true, "oversampling", p.oversampling()));
-                }
-                if (!params.isEmpty()) {
-                    stage.put("params", params);
-                }
-                prefetchList.add(stage);
+                prefetchList.add(renderStage(p));
             }
             body.put("prefetch", prefetchList);
         }
@@ -545,6 +598,140 @@ public class QdrantClient {
             body.put("filter", toQdrantFilter(filter));
         }
 
+        HttpRequest req = builder("/collections/" + encode(collection) + "/points/query")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        QueryResponse parsed = sendForJson(req, new TypeReference<QueryResponse>() {
+        });
+        if (parsed == null || parsed.result == null || parsed.result.points == null) {
+            return List.of();
+        }
+        List<SearchHitRaw> out = new ArrayList<>(parsed.result.points.size());
+        for (RawHit h : parsed.result.points) {
+            out.add(new SearchHitRaw(String.valueOf(h.id), h.score, h.payload));
+        }
+        return out;
+    }
+
+    /** One prefetch stage (or one search of a batch): query, using, limit, params. */
+    private static Map<String, Object> renderStage(PrefetchSpec p) {
+        Map<String, Object> stage = new LinkedHashMap<>();
+        stage.put("query", p.query());
+        stage.put("using", p.using());
+        stage.put("limit", p.limit());
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (p.hnswEf() != null) {
+            // Search-time candidate list per segment. Measured on the
+            // 18-segment DTIC collection: ef 100 -> recall@50 0.98,
+            // ef 256 -> 0.99 at the same latency (docs/components/
+            // qdrant-segments-and-hnsw.md, section 7.4).
+            params.put("hnsw_ef", p.hnswEf());
+        }
+        if (p.oversampling() != null) {
+            // With a quantized pooled vector the graph walk ranks by
+            // the int8 copy; oversampling N collects N x limit
+            // candidates and rescores them from f32 before cutting.
+            // At 1.0 the walk's ranking errors leak through (top-1
+            // 0.94, recall@50 0.97); at 2.0 top-1 1.00, recall@50
+            // 0.99 (section 7.8). No effect on unquantized vectors.
+            params.put("quantization", Map.of("rescore", true, "oversampling", p.oversampling()));
+        }
+        if (!params.isEmpty()) {
+            stage.put("params", params);
+        }
+        return stage;
+    }
+
+    // ---- split query: batch prefetch + rerank by ids (P5 step 5f) -----------
+
+    /**
+     * Run several searches in one {@code POST /collections/{name}/points/query/batch}
+     * and return the point ids of each search, in score order. Each search has the
+     * same shape and params as a prefetch stage of {@link #queryMultistage}; the
+     * flat {@code filter} (may be null) applies to every search. No payload and no
+     * vectors come back.
+     *
+     * @param timeout the request timeout for this call, or null for the client's default
+     */
+    public List<List<String>> queryBatchIds(String collection, List<PrefetchSpec> searches,
+                                            Map<String, Object> filter, Duration timeout) {
+        if (searches == null || searches.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> rendered = new ArrayList<>(searches.size());
+        for (PrefetchSpec p : searches) {
+            Map<String, Object> search = renderStage(p);
+            search.put("with_payload", false);
+            search.put("with_vector", false);
+            if (filter != null && !filter.isEmpty()) {
+                search.put("filter", toQdrantFilter(filter));
+            }
+            rendered.add(search);
+        }
+        HttpRequest.Builder b = builder("/collections/" + encode(collection) + "/points/query/batch")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(Map.of("searches", rendered))));
+        if (timeout != null) {
+            b.timeout(timeout);
+        }
+        BatchQueryResponse parsed = sendForJson(b.build(), new TypeReference<BatchQueryResponse>() {
+        });
+        if (parsed == null || parsed.result == null) {
+            throw new IngestException("Qdrant query/batch on '" + collection + "' returned no result");
+        }
+        if (parsed.result.size() != searches.size()) {
+            throw new IngestException("Qdrant query/batch on '" + collection + "' returned "
+                    + parsed.result.size() + " results for " + searches.size() + " searches");
+        }
+        List<List<String>> out = new ArrayList<>(parsed.result.size());
+        for (QueryResult r : parsed.result) {
+            List<String> ids = new ArrayList<>(r.points == null ? 0 : r.points.size());
+            if (r.points != null) {
+                for (RawHit h : r.points) {
+                    ids.add(String.valueOf(h.id));
+                }
+            }
+            out.add(ids);
+        }
+        return out;
+    }
+
+    /**
+     * Score the given point ids with {@code query} on vector {@code using} and return
+     * the best {@code limit}, with payload: {@code POST /points/query} with the filter
+     * {@code must = [has_id(ids)] + the flat request filter}. With an HNSW-less vector
+     * ({@code original}, m 0) Qdrant scores exactly these points, so this is the
+     * rerank stage of {@link #queryMultistage} with the candidates given by the caller.
+     *
+     * @param rescore {@code params.quantization.rescore}; null sends no params
+     */
+    public List<SearchHitRaw> queryByIds(String collection, String using, float[][] query,
+                                         java.util.Collection<String> ids, Map<String, Object> filter,
+                                         int limit, Boolean rescore) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        if (query == null || query.length == 0) {
+            throw new IngestException("query vectors are required for queryByIds");
+        }
+        List<Object> must = new ArrayList<>();
+        must.add(Map.of("has_id", new ArrayList<>(ids)));
+        if (filter != null && !filter.isEmpty()) {
+            Object requestMust = toQdrantFilter(filter).get("must");
+            if (requestMust instanceof List<?> l) {
+                must.addAll(l);
+            }
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", query);
+        body.put("using", using);
+        body.put("limit", limit);
+        if (rescore != null) {
+            body.put("params", Map.of("quantization", Map.of("rescore", rescore)));
+        }
+        body.put("with_payload", true);
+        body.put("filter", Map.of("must", must));
         HttpRequest req = builder("/collections/" + encode(collection) + "/points/query")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
@@ -849,5 +1036,10 @@ public class QdrantClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     static class QueryResult {
         public List<RawHit> points;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class BatchQueryResponse {
+        public List<QueryResult> result;
     }
 }

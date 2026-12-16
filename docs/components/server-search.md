@@ -86,6 +86,11 @@ A host permission change needs the user's go.
 
 - `/healthz` takes about 2 s when the sidecar is down: core `ColPaliClient`
   retries `/healthz` once after 2 s.
+- `/healthz` field `split_query` (P5 5f): `off`, `on`, or `fallback` (a split
+  query fell back in the last 60 s). A fallback search carries the warning
+  code `visual_split_fallback`; results stay correct, latency is higher.
+  Config: `QDRANT_POOLED_URL`, `INGEST_COLPALI_SPLIT_QUERY` (the pooled
+  instance gets the read-only key, as the main one).
 - `lookup.bin` is read fully into the heap: 21 MB at 935 k pages, about 370 MB
   at 17 M pages (S3). Memory-map it before 17 M.
 - The overlay scale is calibrated on 50 queries and 127 pages; the P3 visual

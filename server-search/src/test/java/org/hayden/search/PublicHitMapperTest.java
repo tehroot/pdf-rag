@@ -114,4 +114,11 @@ class PublicHitMapperTest {
                 "something new")))
                 .containsExactly("visual_unavailable", "no_visual_index");
     }
+
+    @Test
+    void warningCodes_splitFallback_mapsToItsOwnCode() {
+        assertThat(PublicHitMapper.warningCodes(List.of(
+                org.hayden.backend.qdrant.ColPaliPipeline.SPLIT_FALLBACK_WARNING)))
+                .containsExactly("visual_split_fallback");
+    }
 }

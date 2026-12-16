@@ -8,5 +8,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record HealthBody(@JsonProperty("ready") boolean ready,
                          @JsonProperty("models") Models models,
                          @JsonProperty("generation") String generation,
-                         @JsonProperty("map_generation") String mapGeneration) {
+                         @JsonProperty("map_generation") String mapGeneration,
+                         @JsonProperty("split_query") String splitQuery) {
 }

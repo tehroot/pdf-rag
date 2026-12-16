@@ -168,5 +168,19 @@ Not run yet.
 
 ## Part 5f: the split query
 
-Not started. Code design: accepted by the coordinator 2026-12-15 (PooledQdrant holder,
-`searchPagesDetailed`).
+### Code (branch `corpus-map/p5-split`, both flags off by default)
+
+Design accepted by the coordinator 2026-12-15: a `PooledQdrant` holder bean (not a
+qualified producer) and `searchPagesDetailed` returning `PageSearch(hits, warnings, path)`.
+
+| Part | Where | Test |
+|---|---|---|
+| second instance | `PooledQdrant` (config `ingest.qdrant-pooled.*`, `Optional` values), non-CDI constructors of `QdrantClient` and `QdrantGrpcUpserter` | `QdrantClientTest.secondInstanceCtor_sendsItsOwnKey` |
+| batch prefetch, rerank by ids | `QdrantClient.queryBatchIds`, `queryByIds` | `QdrantClientTest.queryBatchIds_*`, `queryByIds_*`; body shapes in `ColPaliPipelineSplitTest.split_*` |
+| pooled collection layout | `MultiVectorConfig.pooledOnDiskInt8` (int8 `quantile` 0.99 `always_ram`, f32 on disk, m 16), optimizer 18 segments, cap 100 GB: the values read from `dtic_archive_pages` on 2026-12-15 | `ColPaliPipelineSplitTest.pooledWrite_createsPooledCollection_*` |
+| dual write, delete, drop | `ColPaliPipeline.ingestPages`, `deleteDoc`, `dropVisualIndex` | `pooledWrite_*`, `pooledWriteOff_*`, `deleteDoc_and_dropVisualIndex_*` |
+| split read + fallback | `ColPaliPipeline.searchPagesDetailed`, `splitStatus`; `FusionEngine.runVisual` adds the warnings | `split_*` (500, timeout, 404, filter outside the pooled payload, empty union, rerank failure) |
+| public surface | `PublicHitMapper` → `visual_split_fallback`; `/healthz` `split_query`; `openapi/search-v1.yaml` | `PublicHitMapperTest`, `ServiceTest.search_splitPrefetchDown_*`, `ContractTest` |
+| compose | service `qdrant-pooled` (profile `pooled`, ports 127.0.0.1:6335/6336), its keys in `docker-compose.auth.yml`, `pdf-rag-http` env | `docker compose config` with and without the profile |
+
+Host steps H1–H7: not started.
