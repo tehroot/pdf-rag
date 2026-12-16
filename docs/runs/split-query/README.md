@@ -333,3 +333,50 @@ container from `server-search/Dockerfile` and the overlay `docker-compose.public
   positions; list and grid views, page view and overlay; a depth-10 search about 4.1 s end to
   end through the tunnel). Both removed afterwards (user's go); the old dev script is marked
   historical.
+
+## Part 5b (depth): deploy and the depth gate (2026-12-16)
+
+### Deploy
+
+Both images from main `e4880ba` (5b depth, PR #31; the probe-Error fix, PR #28), built on the
+Mac, loaded on the C240; previous images tagged `:pre-e4880ba`. Each container recreated alone:
+`server-search` 04:21:15–04:21:21 (host image `sha256:d65c3a9d…`), `pdf-rag-http` 04:21:21–04:21:28
+(`sha256:ca97f9ab…`). The Qdrant containers were not touched. `server-search` takes the depth caps
+from its own config (visual pages 200 on the split path, 20 on the single path, prefetch 400,
+`top_k` up to 100); `pdf-rag-http` keeps 0 (no cap), so MCP results do not change.
+
+### Depth gate (127.0.0.1:8085; 10 queries each; p50; first pass / repeat)
+
+| `top_k` | `visual_depth` | visual stage | text | visual embed | total |
+|---|---|---|---|---|---|
+| 10 | 20 | 565 / 361 ms | 702 / 9 ms | ≈ 475 ms | 1.82 / 0.91 s |
+| 50 | 100 | 966 / 631 ms | 439 / 14 ms | ≈ 475 ms | 1.89 / 1.12 s |
+| 100 | 200 | **918** / 690 ms (gate ≤ 2 s: pass) | 248 / 26 ms | ≈ 450 ms | 1.73 / 1.20 s |
+
+No warnings; hits = `top_k`. "First pass" means query texts not sent before; the host caches were
+not dropped (that would slow production).
+
+**Response size at `top_k` 100** (20 responses): raw max 112,952 bytes (p95 112,951, p50
+104,483); gzip level 6 max 46,862 bytes (p95 46,861, p50 42,106). Under the 300,000-byte cap of
+the API worker (option A).
+
+### Text side: where the time goes
+
+The direct production request (`/points/search`, no `hnsw_ef`), 20 new query texts:
+
+| limit | ids only (first touch) | with payload, first | with payload, repeat | payload size |
+|---|---|---|---|---|
+| 40 | 124 ms | 16 ms | 10 ms | 51 KiB |
+| 400 | 125 ms | 40 ms (max 110) | 34 ms | 505 KiB |
+
+The payload read (`on_disk_payload: true`) is not the cost. The cold cost is the HNSW walk: the
+text vectors (`vector_storage/vectors/chunk_*.mmap`) and the graph (`vector_index/links_compressed.bin`)
+of `dtic_archive` are mmap files on `tank`; 2.48 of their 3.46 GiB were in the page cache at the
+time of the measurement. A new query touches pages that come from the ARC, the L2ARC or the HDDs:
+124–700 ms on a first touch, 10–30 ms on a repeat. This conflicts with the rule that search must
+not depend on page-cache residency (CLAUDE.md).
+
+Options (decision for the user): (a) an int8 scalar copy of the text vectors `always_ram`
+(about 0.75 GB; f32 rescore only for the top candidates, the pooled-vector pattern; a collection
+change on production that re-optimizes 2M points); (b) the text collection on the NVMe instance;
+(c) a periodic warm read (no guarantee); (d) accept. The user chose (a), measured on a copy first.
