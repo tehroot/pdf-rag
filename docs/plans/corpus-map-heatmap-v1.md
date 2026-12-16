@@ -580,6 +580,13 @@ flowchart TD
 
 Phases P0–P4 run on the LAN. P5 needs the hosting decision (D1).
 
+D1 (closed 2026-12-15, user): AWS, no Cloudflare edge. The UI is S3 + CloudFront at
+`dtic.vampirevampirevampire.com`, deployed by a `web-v*` tag workflow lifted from roman's
+`skymap-release.yml` (GitHub environment `aws-production`). Cloudflare holds DNS only
+(grey-cloud CNAMEs and the ACM validation records, `cf` CLI), as in roman
+`infra/README.md` §4a. The map publish set is uploaded separately, like roman's footprint
+data, and the web deploy never deletes it.
+
 ```mermaid
 flowchart LR
   P0[P0 checks] --> P1[P1 map build] --> P3["P3 web/ (map, search, footprint, overlay)"] --> P4[P4 heat] --> P5["P5 AWS + owner (needs D1)"]
