@@ -47,11 +47,18 @@
   height: auto;
 }
 
+.overlayLayers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* the paper takes the color; black text stays black and readable */
+  mix-blend-mode: multiply;
+}
+
 .overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   image-rendering: auto;
-  pointer-events: none;
 }

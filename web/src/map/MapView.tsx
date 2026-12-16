@@ -3,7 +3,7 @@ import { TileLayer } from '@deck.gl/geo-layers'
 import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import DeckGL from '@deck.gl/react'
 import { useMemo, useState } from 'react'
-import { dotColors } from './colors'
+import { dotColors, dotRadii } from './colors'
 import { fetchTile, pageOf } from './data'
 import type { Tile } from './formats'
 import styles from './MapView.module.css'
@@ -58,12 +58,12 @@ export function MapView(p: MapViewProps) {
             attributes: {
               getPosition: { value: positions, size: 2 },
               getFillColor: { value: dotColors(t.topic, hitTopics), size: 4, normalized: true },
+              getRadius: { value: dotRadii(t.topic, hitTopics), size: 1 },
             },
           },
           radiusUnits: 'pixels',
-          getRadius: 2.5,
           pickable: true,
-          updateTriggers: { getFillColor: hitKey },
+          updateTriggers: { getFillColor: hitKey, getRadius: hitKey },
         })
       },
     }),
@@ -72,12 +72,13 @@ export function MapView(p: MapViewProps) {
       data: p.marks,
       getPosition: (m) => [m.x * WORLD, m.y * WORLD],
       radiusUnits: 'pixels',
-      getRadius: (m) => (m.rank === p.activeRank ? 13 : 10),
+      // solid marks with a white rim, so they stand out on any dot color; the active one is larger and darker
+      getRadius: (m) => (m.rank === p.activeRank ? 15 : 12),
       stroked: true,
       lineWidthUnits: 'pixels',
       getLineWidth: 2,
-      getFillColor: (m) => (m.rank === p.activeRank ? [29, 95, 184, 255] : [255, 255, 255, 235]),
-      getLineColor: [29, 95, 184, 255],
+      getFillColor: (m) => (m.rank === p.activeRank ? [12, 52, 110, 255] : [29, 95, 184, 255]),
+      getLineColor: [255, 255, 255, 255],
       pickable: true,
       updateTriggers: { getRadius: p.activeRank, getFillColor: p.activeRank },
     }),
@@ -86,10 +87,10 @@ export function MapView(p: MapViewProps) {
       data: p.marks,
       getPosition: (m) => [m.x * WORLD, m.y * WORLD],
       getText: (m) => String(m.rank),
-      getSize: 12,
-      getColor: (m) => (m.rank === p.activeRank ? [255, 255, 255, 255] : [29, 95, 184, 255]),
+      getSize: (m) => (m.rank === p.activeRank ? 14 : 12),
+      getColor: [255, 255, 255, 255],
       fontWeight: 700,
-      updateTriggers: { getColor: p.activeRank },
+      updateTriggers: { getSize: p.activeRank },
     }),
   ]
 

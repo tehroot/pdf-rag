@@ -42,6 +42,7 @@ public class HealthService {
             ready = false;
         }
         MapLookup m = maps.current();
-        return new HealthBody(ready, models.models(), indexGeneration, m == null ? null : m.generation());
+        return new HealthBody(ready, models.models(), indexGeneration, m == null ? null : m.generation(),
+                pages.splitStatus());
     }
 }
