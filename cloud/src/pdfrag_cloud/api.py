@@ -1,0 +1,341 @@
+"""API Lambda pdf-rag-api (HTTP API, payload format 2.0). public-search-v2 §2–§3.
+
+Routes (CloudFront sends /api/* here; there is no JWT authorizer, so anonymous calls pass):
+  POST /api/search                           PublicSearchRequest -> 200 SearchResponse or 202 job
+  GET  /api/page/{doc_id}/{page}?w=          302 to /pages/{doc_id}/{page}/{w}.png; 503 while it is made
+  GET  /api/overlay/{request_id}/{doc}/{page} the caller's own search job -> 200 Overlay or 202 job
+  GET  /api/jobs/{id}                        the caller's own job
+  GET  /api/health                           status, queue, the caller's tier, limits and use today
+
+Order per request: origin header (all routes) -> token, if one is sent (401 when not valid,
+never a fall-back to anonymous) -> tier -> checks -> home heartbeat (503 home_offline) -> one
+transaction (quota + queue slot + job). Refused = nothing written.
+"""
+
+from __future__ import annotations
+
+import base64
+import hmac
+import json
+import os
+import time
+
+from . import jobs, schema
+from .jobs import ApiError
+
+WAIT_S = float(os.environ.get("WAIT_S", "12"))
+WAIT_STEP_S = 0.2
+OFFLINE_S = 90
+
+_CLOUD = None
+_JWKS = None
+
+
+def cloud():
+    global _CLOUD
+    if _CLOUD is None:
+        from .aws import Cloud
+
+        _CLOUD = Cloud()
+    return _CLOUD
+
+
+def jwks():
+    global _JWKS
+    if _JWKS is None:
+        from .jwt import Jwks
+
+        _JWKS = Jwks(f"{issuer()}/.well-known/jwks.json")
+    return _JWKS
+
+
+def issuer() -> str:
+    return f"https://cognito-idp.{os.environ.get('AWS_REGION', 'us-east-1')}.amazonaws.com/{os.environ['USER_POOL_ID']}"
+
+
+def limit(tier: str, unit: str) -> int:
+    """Daily limit; the stack can override the defaults (environment LIMIT_<TIER>_<SEARCHES|PAGES>)."""
+    field = "searches" if unit == "s" else "pages"
+    return int(os.environ.get(f"LIMIT_{tier.upper()}_{field.upper()}", jobs.TIERS[tier][field]))
+
+
+# --- metrics (CloudWatch embedded metric format; low cardinality) ------------------------------
+def metric(name: str, value: float, unit: str = "Count", **dims: str) -> None:
+    doc = {"_aws": {"Timestamp": int(time.time() * 1000),
+                    "CloudWatchMetrics": [{"Namespace": "pdf-rag-api", "Dimensions": [sorted(dims)] if dims else [[]],
+                                           "Metrics": [{"Name": name, "Unit": unit}]}]},
+           name: value, **dims}
+    print(json.dumps(doc, separators=(",", ":")))
+
+
+# --- responses ---------------------------------------------------------------------------------
+def resp(status: int, body=None, headers: dict | None = None, raw: str | None = None) -> dict:
+    h = {"Cache-Control": "no-store", **(headers or {})}
+    if body is not None or raw is not None:
+        h["Content-Type"] = "application/json"
+    return {"statusCode": status, "headers": h,
+            "body": raw if raw is not None else (json.dumps(body, separators=(",", ":")) if body is not None else "")}
+
+
+def err(e: ApiError) -> dict:
+    return resp(e.status, e.body(), e.headers)
+
+
+# --- caller ------------------------------------------------------------------------------------
+def header(event: dict, name: str) -> str:
+    return (event.get("headers") or {}).get(name.lower()) or ""
+
+
+def origin_ok(event: dict) -> bool:
+    """CloudFront adds X-Origin-Verify to every API request (roman's OriginSecret). Without it a
+    request came around CloudFront. ORIGIN_CHECK=off only in tests."""
+    if os.environ.get("ORIGIN_CHECK", "enforce") == "off":
+        return True
+    secret = os.environ.get("ORIGIN_SECRET", "")
+    got = header(event, "x-origin-verify")
+    return bool(secret) and hmac.compare_digest(got.encode(), secret.encode())
+
+
+def caller(event: dict, now: float) -> dict:
+    """{"tier": <TIERS entry>, "owner": the job owner key, "sub": ... or None}. ApiError 401 for a
+    token that is sent and not valid."""
+    auth = header(event, "authorization")
+    if auth:
+        from .jwt import TokenError, groups, verify
+
+        if not auth.startswith("Bearer "):
+            raise ApiError("unauthorized")
+        try:
+            claims = verify(auth[7:].strip(), jwks(), issuer(), os.environ["USER_POOL_CLIENT_ID"], now)
+        except TokenError as e:
+            print(f"token refused: {e}")       # the reason stays in the log
+            raise ApiError("unauthorized") from None
+        g = groups(claims)
+        if "owner" in g:
+            tier = jobs.TIERS["owner"]
+        elif "members" in g:
+            tier = jobs.TIERS["member"]
+        else:
+            print("token refused: no owner or members group")
+            raise ApiError("unauthorized")
+        return {"tier": tier, "owner": "u#" + claims["sub"], "sub": claims["sub"]}
+    address = header(event, "cloudfront-viewer-address") or ((event.get("requestContext") or {})
+                                                              .get("http") or {}).get("sourceIp", "")
+    key = jobs.anonymous_key(jobs.viewer_network(address), os.environ["ANON_KEY_SECRET"], now)
+    return {"tier": jobs.TIERS["anonymous"], "owner": "k#" + key, "sub": None}
+
+
+def online(c, now: float) -> tuple[bool, float | None]:
+    """A worker is online when its heartbeat is at most OFFLINE_S old and it did not report
+    `ready: false` (its server-search did not answer /healthz). No `ready` field = ready."""
+    seen = [float(w.get("seen", 0)) for w in c.workers().values() if w.get("ready", True) is not False]
+    age = now - max(seen) if seen else None
+    if age is not None:
+        metric("HeartbeatAgeS", round(age, 1), "Seconds")
+    return age is not None and age <= OFFLINE_S, age
+
+
+def quota_error(who: dict, unit: str, now: float) -> ApiError:
+    reset = jobs.next_reset(now)
+    metric("Refused", 1, Reason="quota")
+    return ApiError("quota_exceeded", {"limit": limit(who["tier"]["tier"], unit), "reset_at": reset},
+                    {"Retry-After": str(max(1, reset - int(now)))})
+
+
+def submit(c, kind: str, spec: dict, who: dict, unit: str, now: float, page_pointer: str | None = None,
+           job_id: str | None = None) -> tuple[str, dict | None]:
+    """Write a job (quota + queue + job [+ page pointer]). ("ok", item) or ("pointer", None)."""
+    if not online(c, now)[0]:
+        metric("Refused", 1, Reason="offline")
+        raise ApiError("home_offline", headers={"Retry-After": "30"})
+    tier = who["tier"]
+    item = jobs.new_job(kind, spec, tier, who["owner"], now, job_id)
+    queue = jobs.QUEUE_OWNER if tier["tier"] == "owner" else jobs.QUEUE_SHARED
+    res = c.submit(item, (jobs.quota_key(tier["tier"], unit, who["owner"], now), limit(tier["tier"], unit)),
+                   queue, now, page_pointer)
+    if res == "quota":
+        raise quota_error(who, unit, now)
+    if res == "queue":
+        metric("Refused", 1, Reason="queue_full")
+        raise ApiError("busy", headers={"Retry-After": "10"})
+    if res == "pointer":
+        return "pointer", None
+    metric("Jobs", 1, Tier=tier["tier"])
+    return "ok", item
+
+
+def wait(c, jid: str, context=None) -> dict | None:
+    """Read the job (strongly consistent) every 0.2 s until it is final or WAIT_S passed."""
+    t0 = time.time()
+    while True:
+        item = c.get_job(jid)
+        if item is None or item.get("status") in jobs.FINAL:
+            if item is not None and item.get("status") == "done":
+                metric("WaitMs", round((time.time() - t0) * 1000), "Milliseconds")
+                if item.get("started") and item.get("finished"):
+                    metric("ClaimToDoneMs", round((item["finished"] - item["started"]) * 1000), "Milliseconds")
+            return item
+        left = WAIT_S - (time.time() - t0)
+        if context is not None:
+            left = min(left, context.get_remaining_time_in_millis() / 1000 - 1.5)
+        if left <= 0:
+            return item
+        time.sleep(min(WAIT_STEP_S, left))
+
+
+def job_error(item: dict) -> ApiError:
+    return ApiError(item.get("error_code") if item.get("error_code") in jobs.ERRORS else "internal")
+
+
+def accepted(item: dict) -> dict:
+    return resp(202, {"job_id": item["id"], "status": item["status"]}, {"Retry-After": "1"})
+
+
+# --- routes ------------------------------------------------------------------------------------
+def body_json(event: dict) -> dict:
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode("utf-8", "replace")
+    if len(raw.encode()) > jobs.MAX_BODY_BYTES:
+        raise ApiError("body_too_large")
+    try:
+        b = json.loads(raw or "null")
+    except json.JSONDecodeError:
+        raise ApiError("bad_request") from None
+    if not isinstance(b, dict):
+        raise ApiError("bad_request")
+    return b
+
+
+def search(event: dict, who: dict, now: float, context) -> dict:
+    body = body_json(event)
+    try:
+        schema.bundled().validate("PublicSearchRequest", body)
+    except schema.Invalid as e:
+        raise ApiError(schema.search_error_code(e)) from None
+    c = cloud()
+    _, item = submit(c, "search", body, who, "s", now)
+    done = wait(c, item["id"], context)
+    if done is None or done["status"] not in jobs.FINAL:
+        return accepted(done or item)
+    if done["status"] == "error":
+        raise job_error(done)
+    return resp(200, raw=jobs.result_text(done))
+
+
+def page(event: dict, who: dict, now: float, context, doc_id: str, page_s: str) -> dict:
+    q = event.get("queryStringParameters") or {}
+    try:
+        w = int(q.get("w", 1024))
+        page_no = int(page_s)
+    except ValueError:
+        raise ApiError("bad_request") from None
+    if not jobs.DOC_ID_RE.match(doc_id) or not 1 <= page_no <= jobs.MAX_PAGE or w not in jobs.PAGE_WIDTHS:
+        raise ApiError("bad_request")
+    key = f"pages/{doc_id}/{page_no}/{w}.png"
+    location = {"Location": "/" + key}
+    c = cloud()
+    unit_quota = (jobs.quota_key(who["tier"]["tier"], "p", who["owner"], now), limit(who["tier"]["tier"], "p"))
+    if c.page_exists(key):
+        if not c.count_only(unit_quota, now):
+            raise quota_error(who, "p", now)
+        return resp(302, headers={**location, "Cache-Control": "public, max-age=5"})
+    pointer = f"pj#{doc_id}#{page_no}#{w}"
+    jid = c.page_pointer(pointer, now)
+    if jid is None:
+        res, item = submit(c, "page", {"doc_id": doc_id, "page": page_no, "w": w}, who, "p", now, pointer)
+        if res == "ok":
+            jid = item["id"]
+        else:                        # another caller wrote the pointer first: count, then wait on that job
+            if not c.count_only(unit_quota, now):
+                raise quota_error(who, "p", now)
+            jid = c.page_pointer(pointer, now)
+    elif not c.count_only(unit_quota, now):      # another caller's job makes this page: count, then wait
+        raise quota_error(who, "p", now)
+    done = wait(c, jid, context) if jid else None
+    if done is not None and done["status"] == "done":
+        return resp(302, headers={**location, "Cache-Control": "public, max-age=5"})
+    if done is not None and done["status"] == "error":
+        raise job_error(done)
+    return resp(503, ApiError("busy").body(), {"Retry-After": "2"})
+
+
+def overlay(event: dict, who: dict, now: float, context, rid: str, doc_id: str, page_s: str) -> dict:
+    try:
+        page_no = int(page_s)
+    except ValueError:
+        raise ApiError("bad_request") from None
+    if not jobs.REQUEST_ID_RE.match(rid) or not jobs.DOC_ID_RE.match(doc_id) or not 1 <= page_no <= jobs.MAX_PAGE:
+        raise ApiError("bad_request")
+    c = cloud()
+    s = c.get_job(rid)
+    # Only the caller's own, finished search (any other case: the same 404 as an unknown id).
+    if s is None or s.get("kind") != "search" or s.get("owner") != who["owner"] or s.get("status") != "done":
+        raise ApiError("not_found")
+    _, item = submit(c, "overlay", {"request_id": rid, "doc_id": doc_id, "page": page_no}, who, "p", now)
+    done = wait(c, item["id"], context)
+    if done is None or done["status"] not in jobs.FINAL:
+        return accepted(done or item)
+    if done["status"] == "error":
+        raise job_error(done)
+    return resp(200, raw=jobs.result_text(done))
+
+
+def job(who: dict, jid: str) -> dict:
+    if not jobs.REQUEST_ID_RE.match(jid):
+        raise ApiError("not_found")
+    item = cloud().get_job(jid)
+    if item is None or item.get("owner") != who["owner"] or item.get("kind") not in jobs.KINDS:
+        raise ApiError("not_found")
+    return resp(200, jobs.view(item))
+
+
+def health(who: dict, now: float) -> dict:
+    c = cloud()
+    ok, _ = online(c, now)
+    t = who["tier"]["tier"]
+    shared = c.counter(jobs.QUEUE_SHARED[0])
+    metric("QueueDepth", shared)
+    used = {u: c.counter(jobs.quota_key(t, u, who["owner"], now)) for u in ("s", "p")}
+    return resp(200, {"status": "online" if ok else "offline",
+                      "queue": {"jobs": shared, "cap": jobs.QUEUE_SHARED[1]},
+                      "tier": t,
+                      "limits": {"searches": limit(t, "s"), "pages": limit(t, "p")},
+                      "used": {"searches": used["s"], "pages": used["p"]},
+                      "reset_at": jobs.next_reset(now)})
+
+
+def route(event: dict, context=None) -> dict:
+    if not origin_ok(event):
+        print("ORIGIN_CHECK request without the CloudFront origin header")
+        return resp(403, ApiError("not_found").body())
+    now = time.time()
+    method = ((event.get("requestContext") or {}).get("http") or {}).get("method", "GET")
+    parts = (event.get("rawPath") or "/").rstrip("/").split("/")[1:]
+    if parts[:1] != ["api"] or len(parts) < 2:
+        raise ApiError("not_found")
+    who = caller(event, now)
+    p = parts[1:]
+    if p == ["search"] and method == "POST":
+        return search(event, who, now, context)
+    if p[0] == "page" and len(p) == 3 and method == "GET":
+        return page(event, who, now, context, p[1], p[2])
+    if p[0] == "overlay" and len(p) == 4 and method == "GET":
+        return overlay(event, who, now, context, p[1], p[2], p[3])
+    if p[0] == "jobs" and len(p) == 2 and method == "GET":
+        return job(who, p[1])
+    if p == ["health"] and method == "GET":
+        return health(who, now)
+    raise ApiError("not_found")
+
+
+def handler(event: dict, context=None) -> dict:
+    try:
+        return route(event, context)
+    except ApiError as e:
+        if e.code == "unauthorized":
+            metric("Refused", 1, Reason="unauthorized")
+        return err(e)
+    except Exception as e:  # noqa: BLE001 - the client gets the fixed internal text only
+        print(f"ERROR {type(e).__name__}: {e}")
+        return err(ApiError("internal"))
