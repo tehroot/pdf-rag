@@ -100,7 +100,19 @@ Same origin, the production layout (plan §4.1, M6): `/map/current.json` =
   a checkbox each drops a wrong match. The chosen topics keep their color with the hit topics
   of a search; the rest fade. A topic without terms ("no text") never matches a word but a
   region can choose it. URL: `tq`, `tand=1`, `treg`, `topics=<ids>`.
-- Page edges, related documents, the topic graph and the relations panel follow (plan §4.5).
+- **Relations (step 3):** the **Relations** button opens a panel over the map with the kinds
+  that the generation's `relations.json` lists: Similar pages (CMEG, teal lines from the
+  selected page to its 10 neighbors; 2 hops adds theirs, at most 200 lines), Same document
+  (the path), Related documents (CMDG: their pages and centers in violet, crimson when they
+  share identical pages), Topic links (the topic graph, only when the map is zoomed out;
+  off by default). Minimum strength (similarity for kind 1, strength for D and 3), scope
+  (all, the selected topic or region, the search hits). The card shows "N identical pages
+  elsewhere" (CMDU) with **Show identical pages**, the top related documents, and **Focus
+  this document** (its pages and its related documents' pages keep their color). URL: `rel`,
+  `rmin`, `hops`, `scope`, `doc`, `dups`. Never all edges at once.
+- Page positions by page index come from `positions/` (CMPO) when `relations.json` lists it,
+  else from the chain page shard → `docpaths` shard. `relations.json` is a mutable manifest:
+  fetched with revalidation, and new kinds can appear (unknown kinds are ignored).
 
 ## Content-Security-Policy
 

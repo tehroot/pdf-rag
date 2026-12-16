@@ -33,11 +33,10 @@ export function mapHandler(dir: string): Connect.NextHandleFunction {
       return
     }
     res.setHeader('Content-Type', type)
-    // current.json names the live generation and changes; a generation folder never does.
-    res.setHeader(
-      'Cache-Control',
-      url === '/map/current.json' ? 'no-cache' : 'public, max-age=31536000, immutable',
-    )
+    // current.json names the live generation and relations.json is a mutable manifest (new kinds
+    // appear later): both no-cache. The data files of a generation never change.
+    const mutable = url === '/map/current.json' || url.endsWith('/relations.json')
+    res.setHeader('Cache-Control', mutable ? 'no-cache' : 'public, max-age=31536000, immutable')
     res.end(readFileSync(file))
   }
 }

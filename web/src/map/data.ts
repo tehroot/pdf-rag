@@ -9,7 +9,8 @@ import {
   type Tile,
   type TileIndex,
 } from './formats'
-import { DocPathShard, docPathShard, type PathPage } from './m7formats'
+import { loadDocPathShard } from './m7data'
+import { docPathShard, type PathPage } from './m7formats'
 
 /**
  * The public map files (plan §4.1, M6). Same origin in production and dev:
@@ -165,8 +166,9 @@ export function topicLabel(meta: MapMeta | undefined, topic: number): string {
 
 /**
  * relations.json of a generation (M7, cmrelations v1): which relation files exist. meta.json is
- * immutable and cached for a year, so it cannot announce files that are added later. 404 = no
- * relations. A kind counts only when its format and version are ones this app reads.
+ * immutable and cached for a year, so it cannot announce files that are added later; relations.json
+ * is a MUTABLE manifest (no-cache, revalidated: the default fetch). 404 = no relations. A kind
+ * counts only when its format and version are ones this app reads; new kinds may appear later.
  */
 export interface RelationFile {
   format: string
@@ -178,7 +180,7 @@ export interface Relations {
   files: Partial<Record<RelationKind, RelationFile>>
 }
 
-export type RelationKind = 'edges' | 'dup_groups' | 'topic_graph' | 'doc_graph' | 'docpaths'
+export type RelationKind = 'edges' | 'dup_groups' | 'topic_graph' | 'doc_graph' | 'docpaths' | 'positions'
 
 const KNOWN: Record<RelationKind, string> = {
   edges: 'CMEG',
@@ -186,6 +188,7 @@ const KNOWN: Record<RelationKind, string> = {
   topic_graph: 'cmtopicgraph',
   doc_graph: 'CMDG',
   docpaths: 'CMDP',
+  positions: 'CMPO',
 }
 
 export function parseRelations(json: unknown): Relations | null {
@@ -216,17 +219,15 @@ export function useRelations(generation: string | null) {
   })
 }
 
-/** The page path of a document (kind 2): one docpaths shard per first doc_id byte, cached per shard. */
+/**
+ * The page path of a document (kind 2). The shard comes from the shared loader cache
+ * (m7data), so the relations layers never fetch the same shard a second time.
+ */
 export function useDocPath(generation: string | null, docId: string | null, enabled: boolean) {
   const shard = docId ? docPathShard(docId) : null
   const q = useQuery({
     queryKey: ['map', 'docpaths', generation, shard],
-    queryFn: async () => {
-      const res = await fetch(`${MAP}/${generation}/docpaths/${shard}.bin`)
-      if (res.status === 404) return null
-      if (!res.ok) throw new Error(`docpaths/${shard}.bin: HTTP ${res.status}`)
-      return DocPathShard.parse(await res.arrayBuffer())
-    },
+    queryFn: () => loadDocPathShard(generation as string, shard as string),
     enabled: enabled && generation != null && shard != null,
     staleTime: Infinity,
     retry: 1,

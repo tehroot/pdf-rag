@@ -127,6 +127,34 @@ This changes M6 ("click opens"). Checks: Vitest 55, mocked e2e 14 (under the CSP
   check after: healthz ready, `map_generation` g1, search, page image and overlay all OK.
 - Checks: Vitest 76, mocked e2e 17 (3 runs in a row green), tsc, oxlint.
 
+## 2e. M7 step 3: relations (2026-12-16)
+
+- Kinds 1 (page edges), D (related documents), 3 (topic graph), the CMDU identical pages and
+  the Relations panel; document focus. Lines only for the selection, among the hits, or (kind
+  3) at low zoom; kind 1 at most 200 lines.
+- Data gap 2 found: no public page index → position map; CMPO `positions/` accepted and built
+  by worker A (229 shards, 7.48 MB for g1). The reader passes the golden vector of plan §4.5.1.
+  Without `positions` in relations.json, `positionOf` uses the chain page shard → `docpaths`.
+- Real g1, hit 1 of a Kalman query (10 edges, 10 related documents, a 160-page path), time from
+  the search response to all relation layers:
+
+  | Build | positions/ | Map requests | MB | Time |
+  |---|---|---|---|---|
+  | dev | no (chain) | 36 | 1.2–3.0 | about 10 s |
+  | dev | yes | 32 | 1.2–2.7 | 7.4–9.2 s |
+  | production build, after the parallel loads | yes | 32 | 0.6–1.5 | 5.7–8.9 s |
+
+  The bytes are small; the time is in the request queue, with the tile requests on the same
+  HTTP/1.1 local server (6 connections per host). This is not measured on CloudFront (HTTP/2).
+- The four relation blocks and the related documents' shards now load in parallel, not one
+  after the other.
+- The long path was drawn on top and hid the other lines; it is now a thin line under them.
+- The dev map server sends relations.json with `no-cache` (a mutable manifest), like
+  current.json.
+- Found by the e2e: one docpaths shard was fetched twice (two caches); now one shared loader.
+- e2e: 3 workers (2 on CI) and a 10 s expect timeout: the map tests render WebGL in software.
+- Checks: Vitest 81, mocked e2e 21 (repeated runs green), tsc, oxlint, Prettier.
+
 ## 3. Notes for P5 (no P3 change)
 
 - **Bind a request_id to its client.** The broker should accept an overlay request only
