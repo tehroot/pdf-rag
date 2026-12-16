@@ -1,0 +1,5 @@
+dist/
+src/api/schema.gen.ts
+public-data/
+package-lock.json
+e2e/fixtures/*.png

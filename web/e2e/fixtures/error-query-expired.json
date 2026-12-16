@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "query_expired",
+    "message": "The search for this request has expired. Search again."
+  }
+}

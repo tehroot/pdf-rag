@@ -571,6 +571,38 @@ class QdrantClientTest {
     }
 
     @Test
+    void retrieveMultivector_readsOneNamedVector_withPayloadKeys() {
+        server.stubFor(post(urlPathEqualTo("/collections/kb_pages/points"))
+                .willReturn(aResponse().withStatus(200).withBody("""
+                        {"result":[{"id":"6f1c0c3e-0000-5000-8000-000000000001",
+                          "payload":{"page_width":1275,"page_height":1649},
+                          "vector":{"original":[[0.0,0.0],[0.5,-1.5],[2.0,3.0]]}}]}""")));
+
+        QdrantClient.RetrievedPoint p = client.retrieveMultivector("kb_pages",
+                "6f1c0c3e-0000-5000-8000-000000000001", "original", List.of("page_width", "page_height"));
+
+        assertThat(p.vector()).hasDimensions(3, 2);
+        assertThat(p.vector()[1]).containsExactly(0.5f, -1.5f);
+        assertThat(p.payload()).containsEntry("page_width", 1275);
+        server.verify(postRequestedFor(urlPathEqualTo("/collections/kb_pages/points"))
+                .withRequestBody(equalToJson("""
+                        {"ids":["6f1c0c3e-0000-5000-8000-000000000001"],
+                         "with_vector":["original"],
+                         "with_payload":{"include":["page_width","page_height"]}}""")));
+    }
+
+    @Test
+    void retrieveMultivector_missingPointOrCollection_returnsNull() {
+        server.stubFor(post(urlPathEqualTo("/collections/kb_pages/points"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":[]}")));
+        server.stubFor(post(urlPathEqualTo("/collections/nope_pages/points"))
+                .willReturn(aResponse().withStatus(404).withBody("{}")));
+
+        assertThat(client.retrieveMultivector("kb_pages", "x", "original", List.of())).isNull();
+        assertThat(client.retrieveMultivector("nope_pages", "x", "original", List.of())).isNull();
+    }
+
+    @Test
     void sendsApiKeyHeader_whenConfigured() throws Exception {
         QdrantClient withKey = newClient(server.baseUrl(), "Cosine", "secret-key");
         server.stubFor(get(urlEqualTo("/collections"))

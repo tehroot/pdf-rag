@@ -1,0 +1,18 @@
+.header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--rule);
+}
+
+.home {
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.main {
+  padding: var(--space-4) var(--space-6) var(--space-8);
+  max-width: 1200px;
+}

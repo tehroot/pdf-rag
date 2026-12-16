@@ -15,6 +15,7 @@ import org.jboss.logging.Logger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Resolves {@code retrieval_mode} (auto / fusion / text_only / colpali_only),
@@ -111,10 +112,24 @@ public class FusionEngine {
     int dedupHeadroom;
 
     /**
-     * The single entry point. Resolves the mode, calls pipelines, fuses,
-     * annotates with confidence.
+     * The single entry point for the MCP tool path. Resolves the mode, calls
+     * pipelines, fuses, annotates with confidence.
      */
     public SearchResponse search(SearchRequest req, String kbBackend) {
+        return searchTraced(req, kbBackend, null).response();
+    }
+
+    /**
+     * {@link #search}, plus the query vectors and the stage timings
+     * (public-search v1 §11). The response is the same as {@link #search}.
+     *
+     * @param visualQueryCheck called with the visual query multivector after
+     *        the embed and before any visual Qdrant work. It can throw to refuse
+     *        the query (for example a row cap). Its exception propagates: it is
+     *        not a sidecar failure and causes no fallback. Null means no check.
+     */
+    public SearchTrace searchTraced(SearchRequest req, String kbBackend,
+                                    Consumer<float[][]> visualQueryCheck) {
         String requested = req.retrievalMode() == null || req.retrievalMode().isBlank()
                 ? defaultMode
                 : req.retrievalMode();
@@ -124,13 +139,17 @@ public class FusionEngine {
         List<String> warnings = new ArrayList<>();
         String mode = resolveMode(requested, visualAvailable, warnings);
 
-        return switch (mode) {
-            case MODE_TEXT_ONLY -> textOnly(req, topK, mode, warnings, kbBackend);
-            case MODE_FALLBACK -> textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend);
-            case MODE_COLPALI_ONLY -> colpaliOnly(req, topK, warnings, kbBackend);
-            case MODE_FUSION -> fusion(req, topK, warnings, kbBackend);
+        Trace t = new Trace(visualQueryCheck);
+        SearchResponse resp = switch (mode) {
+            case MODE_TEXT_ONLY -> textOnly(req, topK, mode, warnings, kbBackend, t);
+            case MODE_FALLBACK -> textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend, t);
+            case MODE_COLPALI_ONLY -> colpaliOnly(req, topK, warnings, kbBackend, t);
+            case MODE_FUSION -> fusion(req, topK, warnings, kbBackend, t);
             default -> throw new IngestException("Internal: unresolved mode '" + mode + "'");
         };
+        return new SearchTrace(resp,
+                new SearchTrace.QueryVectors(t.visual, t.text),
+                new SearchTrace.StageTimings(t.embedTextMs, t.textMs, t.embedVisualMs, t.visualMs));
     }
 
     /** Public for testing — resolution logic only. */
@@ -157,12 +176,61 @@ public class FusionEngine {
         };
     }
 
+    // ---- stage helpers (fill the trace) ---------------------------------------
+
+    /** Mutable per-search accumulator for {@link SearchTrace}. */
+    private static final class Trace {
+        final Consumer<float[][]> visualQueryCheck;
+        float[][] visual;
+        float[] text;
+        long embedTextMs, textMs, embedVisualMs, visualMs;
+
+        Trace(Consumer<float[][]> visualQueryCheck) {
+            this.visualQueryCheck = visualQueryCheck;
+        }
+
+        void check(float[][] qv) {
+            if (visualQueryCheck != null) visualQueryCheck.accept(qv);
+        }
+    }
+
+    /** Text side: embed once per search (a fallback reuses the vector), then search. */
+    private SearchResponse runText(SearchRequest req, int k, Trace t) {
+        long a = System.nanoTime();
+        if (t.text == null) {
+            t.text = chunks.embedQuery(req.query());
+        }
+        long b = System.nanoTime();
+        SearchResponse r = chunks.searchChunks(withTopK(req, k), t.text);
+        long c = System.nanoTime();
+        t.embedTextMs += ms(a, b);
+        t.textMs += ms(b, c);
+        return r;
+    }
+
+    /** Visual side, step 1: the query multivector. Throws IngestException if the sidecar fails. */
+    private float[][] embedVisual(SearchRequest req, Trace t) {
+        long a = System.nanoTime();
+        float[][] qv = pages.embedQuery(req.query());
+        t.embedVisualMs += ms(a, System.nanoTime());
+        t.visual = qv;
+        return qv;
+    }
+
+    /** Visual side, step 2: the multistage query. Throws IngestException on failure. */
+    private List<PageHit> runVisual(SearchRequest req, float[][] qv, Trace t) {
+        long a = System.nanoTime();
+        List<PageHit> hits = pages.searchPages(req, qv);
+        t.visualMs += ms(a, System.nanoTime());
+        return hits;
+    }
+
     // ---- mode handlers ------------------------------------------------------
 
     private SearchResponse textOnly(SearchRequest req, int topK, String mode,
-                                     List<String> warnings, String kbBackend) {
+                                     List<String> warnings, String kbBackend, Trace t) {
         long t0 = System.nanoTime();
-        SearchResponse textOnlyResponse = chunks.searchChunks(withTopK(req, fetchK(topK)));
+        SearchResponse textOnlyResponse = runText(req, fetchK(topK), t);
         List<SearchHit> hits = deduper.collapse(textOnlyResponse.hits(), topK);
         ConfidenceCalculator.Result conf = confidence.annotate(hits, hits, List.of());
         logTextCandidates(conf.hits());
@@ -174,14 +242,22 @@ public class FusionEngine {
     }
 
     private SearchResponse colpaliOnly(SearchRequest req, int topK,
-                                        List<String> warnings, String kbBackend) {
-        List<PageHit> pageHits;
+                                        List<String> warnings, String kbBackend, Trace t) {
+        float[][] qv;
         try {
-            pageHits = pages.searchPages(req);
+            qv = embedVisual(req, t);
         } catch (IngestException e) {
             // Sidecar-down at query time → soft-degrade to text-only.
             warnings.add("ColPali sidecar unreachable; degraded to text_only. " + e.getMessage());
-            return textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend);
+            return textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend, t);
+        }
+        t.check(qv);   // outside the try: a refusal is not a sidecar failure
+        List<PageHit> pageHits;
+        try {
+            pageHits = runVisual(req, qv, t);
+        } catch (IngestException e) {
+            warnings.add("ColPali sidecar unreachable; degraded to text_only. " + e.getMessage());
+            return textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend, t);
         }
         // Promote page hits to chunk-shaped SearchHits (no text).
         List<SearchHit> hits = new ArrayList<>(pageHits.size());
@@ -198,7 +274,8 @@ public class FusionEngine {
                     null,
                     ph.score(),
                     null,
-                    ph.payload()));
+                    ph.payload(),
+                    ph.pageNumber()));   // L1
         }
         ConfidenceCalculator.Result conf = confidence.annotate(hits, List.of(), pageHits);
         logPageCandidates(pageHits);
@@ -210,31 +287,40 @@ public class FusionEngine {
     }
 
     private SearchResponse fusion(SearchRequest req, int topK,
-                                   List<String> warnings, String kbBackend) {
+                                   List<String> warnings, String kbBackend, Trace t) {
         // Pull deeper from each pipeline than top-K so RRF can join broadly.
         int nText = topK * nTextMultiplier;
         int nPages = topK * nPagesMultiplier;
-        SearchRequest textReq = withTopK(req, nText);
         SearchRequest pageReq = withTopK(req, nPages);
 
-        long t0 = System.nanoTime();
-        SearchResponse textResp = chunks.searchChunks(textReq);
-        List<SearchHit> chunkHits = textResp.hits();
-        long tText = System.nanoTime();
-
-        List<PageHit> pageHits;
+        // The visual embed runs first, so a refused query (visualQueryCheck)
+        // costs no Qdrant work.
+        float[][] qv;
         try {
-            pageHits = pages.searchPages(pageReq);
+            qv = embedVisual(req, t);
         } catch (IngestException e) {
             warnings.add("ColPali sidecar unreachable mid-search; degraded to text_only. "
                     + e.getMessage());
-            return textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend);
+            return textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend, t);
         }
-        long tVisual = System.nanoTime();
+        t.check(qv);   // outside the try: a refusal is not a sidecar failure
+
+        SearchResponse textResp = runText(req, nText, t);
+        List<SearchHit> chunkHits = textResp.hits();
+
+        List<PageHit> pageHits;
+        try {
+            pageHits = runVisual(pageReq, qv, t);
+        } catch (IngestException e) {
+            warnings.add("ColPali sidecar unreachable mid-search; degraded to text_only. "
+                    + e.getMessage());
+            return textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend, t);
+        }
 
         logTextCandidates(chunkHits);
         logPageCandidates(pageHits);
 
+        long tFuse0 = System.nanoTime();
         FusionStrategy strategy = pickStrategy(req.fusionStrategy());
         FusionConfig cfg = buildConfig(fetchK(topK));
         List<SearchHit> fused = strategy.fuse(chunkHits, pageHits, cfg);
@@ -244,10 +330,11 @@ public class FusionEngine {
 
         logFusedResults(conf.hits());
         LOG.infof("search kb=%s mode=%s strategy=%s topK=%d nText=%d/%d nPages=%d/%d "
-                        + "textMs=%d visualMs=%d fuseMs=%d confidence=%s warnings=%d",
+                        + "embedTextMs=%d textMs=%d embedVisualMs=%d visualMs=%d fuseMs=%d "
+                        + "confidence=%s warnings=%d",
                 req.kbName(), MODE_FUSION, strategy.name(), topK,
                 chunkHits.size(), nText, pageHits.size(), nPages,
-                ms(t0, tText), ms(tText, tVisual), ms(tVisual, tFuse),
+                t.embedTextMs, t.textMs, t.embedVisualMs, t.visualMs, ms(tFuse0, tFuse),
                 conf.responseConfidence(), warnings.size());
 
         return new SearchResponse(kbBackend, req.kbName(), MODE_FUSION,
