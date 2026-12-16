@@ -265,3 +265,44 @@ add f32 reads; not measured.
 - The running `pdf-rag-http` image predates the 5a and 5f code; H5 builds it on the Mac
   (`docker buildx build --platform linux/amd64`; no LAB egress to Maven Central), loads it
   on the C240, and keeps the previous image id for a rollback.
+
+## Part 5b (service): server-search on the C240
+
+Owner: worker D (coordinator, 2026-12-16); the 5b depth code is worker B's, the
+search-worker (5c) worker C's.
+
+### What and why
+
+The search-worker (5c) calls `server-search` on `127.0.0.1:8085`. Until now only worker B's
+dev unit `p3-search-dev` (a host JVM, root, 1 search slot, a private map root, the
+read-only key from `/root/p3-search-ro.env`) answered there. The service replaces it with a
+container from `server-search/Dockerfile` and the overlay `docker-compose.public.yml`
+(component doc §5). Effect on data: none (read-only key, read-only mounts).
+
+### Cutover (each step with the user's go; the coordinator warns worker B first)
+
+1. Build the image on the Mac from a main sha (`docker buildx build --platform
+   linux/amd64 -f server-search/Dockerfile`), `docker save | gzip`, scp, `docker load`, tag
+   `pdf-rag-server-search:<sha>` and `:latest`.
+2. Host repo to that main sha (bundle). `.env`: `COMPOSE_FILE=…:docker-compose.public.yml`,
+   `SEARCH_INDEX_GENERATION=dtic_archive-2026-12-16`. Check `/tank/map/current` = `g1`
+   (read only; never written from here).
+3. `systemctl stop p3-search-dev`, then `docker compose up -d --no-deps --no-build
+   server-search`. Port 8085 is free between the two (a few seconds).
+
+### Gates
+
+| Check | Pass |
+|---|---|
+| `/healthz` | `ready` true, `map_generation` `g1`, `split_query` `on`, `generation` `dtic_archive-2026-12-16` |
+| a search (`/v1/search`, `top_k` 5) | hits, no warnings; every hit has only the contract's `Hit` fields |
+| a page route (`/v1/page/{doc_id}/{page}` of a hit) | 200, a PNG |
+| key | the container's `SEARCH_QDRANT_API_KEY` is the read-only key (hash compare, not printed); `QDRANT_API_KEY` is blank |
+| split | each search makes one `points/query/batch` on `qdrant-pooled` |
+| exposure | 8085 is not reachable from the Mac (LAN) |
+| latency | 10 searches, p50 |
+| dev view | worker B checks the web dev view through the tunnel once |
+
+### Results
+
+Not run yet.
