@@ -93,6 +93,48 @@ started, finished, worker, attempts, dispatch, lease_until, result, error, cance
 DynamoDB item size limit: 400 KB. A search result is about 20 KB; an overlay is 1–2 KB.
 Page images go to S3, never into the table.
 
+## 2a. Result depth: `top_k` 5 to 100 (user, 2026-12-16)
+
+The UI gets a depth control: 5, 10, 25, 50, 100 results (default 5). Today the contract
+and `server-search` cap `top_k` at 10 (public-search v1 §3.3). The cap was a Qdrant cost
+guard, because the visual side scales with `top_k`:
+
+```mermaid
+flowchart LR
+  K["top_k"] --> T["text side: nText = 4 × top_k chunks<br/>(bge HNSW, cheap)"]
+  K --> V["visual side: nPages = 2 × top_k pages<br/>prefetch limit = 10 × nPages per vector<br/>f32 rescore: 2 × limit per segment × 18 segments × 2 vectors"]
+  V --> C(["COLD READS (41 KB each, tank HDD mirrors)"])
+```
+
+| `top_k` | prefetch limit | f32 rescore reads | about | cold time today (scaled from 295 MB ≈ 7.7 s) |
+|---|---|---|---|---|
+| 5 | 100 | 7,200 | 295 MB | 7.7 s (measured p50) |
+| 10 | 200 | 14,400 | 590 MB | about 15 s (estimate) |
+| 100, no cap | 2,000 | 144,000 | 5.9 GB | minutes: not usable |
+| 100, prefetch capped at 400 | 400 | 28,800 | 1.2 GB | about 30 s (estimate) |
+
+Design (proposal): **the text side goes deep, the visual side is capped.**
+
+- `top_k` 1–100 in the contract (`PublicSearchRequest`, `SearchRequest`), UI values 5, 10,
+  25, 50, 100.
+- Text side: nText = 4 × `top_k` (up to 400 chunks), as today.
+- Visual side: `nPages = min(2 × top_k, visual_cap)`, `visual_cap` = 20 pages until the
+  capacity fix (so a deep search costs about the same cold reads as `top_k` 10 today),
+  then raised (for example 200 with a prefetch cap of 400, measured first). New config:
+  `ingest.search.visual-max-pages`, `ingest.colpali.prefetch-max`.
+- Effect on the hits: the first hits get the visual signal as today; hits beyond the
+  visual depth are ranked by the text side and RRF (their `page` falls back to
+  `page_start`, L1). The response says so: `visual_depth` (the number of pages that the
+  visual side ranked).
+- Response size: 100 hits × about 1 KB = about 100–150 KB. It fits a DynamoDB item
+  (400 KB) and the Lambda response; the overlay cache holds 100 hit pages per request.
+- UI: the result list shows all hits (virtualized); the map numbers the first 10 marks and
+  draws the rest as plain marks; page thumbnails load lazily as the list scrolls (each
+  thumbnail is a `page` job or an S3 hit, and counts against the page quota).
+- Quota: one search counts 1, at any depth (simple, to see the traffic). The queue cap and
+  the 2-job home limit protect home. Revisit if deep searches dominate.
+- Gate: a LAN measurement of `top_k` 10, 50 and 100 (cold and warm) before the release.
+
 ## 3. Tiers and rate limits
 
 ```mermaid
@@ -158,7 +200,8 @@ rate-based rule, about $5–7 a month, if anonymous abuse appears), API keys for
 | Lambda `pdf-rag-api` | `cloud/api/` | Python (as roman; small cold start) — **decision Q2** | new |
 | `search-worker` | `cloud/worker/` or a Java module — **decision Q2** | Python (copy roman's worker) or Java (repo rule) | new |
 | `server-search` as a service on the C240 | compose overlay `docker-compose.public.yml` (container, read-only mounts of the page images: fixes the root 0600 PNG issue) | Java (built in P2) | new deploy, existing code |
-| Web app | `web/`: `/api/*` client for 200/202 + job poll, login button (oidc-client-ts), tier and limit display, the 429/503 messages | TypeScript | change |
+| Web app (the UI update, part of P5) | `web/`: `/api/*` client for 200/202 + job poll, login button (oidc-client-ts), tier and remaining-quota display, the 429/503/offline messages, the depth control (§2a) with a virtualized result list, lazy page thumbnails, the logging notice | TypeScript | change |
+| Depth (§2a) | `core` FusionEngine/ColPaliPipeline (visual cap, prefetch cap), `server-search` limits, contract `top_k` 1–100 + `visual_depth` | Java, YAML | change |
 | D12: Qdrant read-only key for `server-search` | the C240 stack | config | production change, with the user's go |
 
 Worker credentials: IAM user `pdf-rag-search-worker`, one policy: `GetItem`/`UpdateItem`
@@ -187,9 +230,9 @@ worker's own window)
 | Step | Work | Gate |
 |---|---|---|
 | 5a | D12: Qdrant API key + read-only key on the C240 (Qdrant recreate) | `pdf-rag-http` works with the full key; a write with the read-only key is 403 |
-| 5b | `server-search` as a service on the C240 (127.0.0.1:8085), read-only key | LAN checks of P2 pass against the service |
+| 5b | depth change (§2a) in `core` + `server-search` + contract, then `server-search` as a service on the C240 (127.0.0.1:8085), read-only key | LAN checks of P2 pass against the service; the `top_k` 10/50/100 measurement |
 | 5c | `pdf-rag-api` stack + Lambda + worker, all three tiers on (Q3: anonymous at launch), plus the traffic view (CloudWatch dashboard) | the owner searches on dtic.… after login and anonymously; job, log and page fill work; quota tests per tier; 429/503 paths; home offline → 503 |
-| 5d | web/ release with login, job polling, tier display | e2e (mocked) + a live owner test |
+| 5d | web/ release: the UI update (login, job polling, tier and quota display, depth control, logging notice) | e2e (mocked) + a live owner and anonymous test |
 | 5e | first week of traffic: read the dashboard and the query log, then adjust the limits | the user decides the new limits |
 | 5f | (separate plan) capacity fix: pooled vectors on NVMe, split query (TurboQuant TF/TF2, bits2 + optg decided 2026-12-08) | p50 under 2 s end to end |
 
