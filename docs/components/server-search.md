@@ -57,6 +57,7 @@ flowchart TD
 | `SEARCH_PORT` | `quarkus.http.port` | `8085` |
 | `SEARCH_PUBLIC_KBS` | `search.public.kbs` | `dtic_archive` (the first is the page-route KB) |
 | `SEARCH_SLOTS` / `SEARCH_PAGE_SLOTS` | `search.limits.*-slots` | `2` / `2` |
+| `SEARCH_PAGE_SLOT_WAIT_MS` | `search.page.slot-wait-ms` | `2500`: a page request waits this long for a free page slot, then 503 busy + `Retry-After` (a deadline, if given, shortens the wait) |
 | `SEARCH_INDEX_GENERATION` | `search.index.generation` | `dev` (Q1) |
 | `SEARCH_COLPALI_REVISION` | `search.models.visual.revision` | `bf790bd…` (the sidecar `/info` has no revision) |
 | `SEARCH_MAP_ROOT` | `search.map.root` | `/tank/map` |
