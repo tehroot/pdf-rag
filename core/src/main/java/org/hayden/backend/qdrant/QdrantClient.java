@@ -412,6 +412,13 @@ public class QdrantClient {
             try {
                 grpcUpserter.upsert(collection, points);
                 return;
+            } catch (QdrantAuthException e) {
+                // A key fault is not a transport problem. Falling back to REST
+                // would hide it behind a WARN line (or fail the same way), so
+                // fail the batch loudly instead.
+                LOG.errorf("gRPC upsert into '%s' was refused by Qdrant (%s); check QDRANT_API_KEY. "
+                        + "No REST fallback for an auth fault.", collection, e.getMessage());
+                throw e;
             } catch (IngestException e) {
                 // A transport problem must not fail the job: the REST path
                 // below writes the same points. Logged so a broken gRPC
