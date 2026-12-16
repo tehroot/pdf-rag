@@ -158,7 +158,9 @@ test('the map of the live generation shows before a search', async ({ page }) =>
   for (const t of tiles()) expect(listed.has(t), t).toBe(true)
 })
 
-test('search: numbered marks, the list and the map linked, a mark opens its hit', async ({ page }) => {
+test('search: numbered marks, the list and the map linked; a mark selects its hit, Open opens it', async ({
+  page,
+}) => {
   await mockApi(page, { search: [200, 'search-map.json'] })
   await page.goto('/?q=infrared')
   const map = page.getByTestId('map')
@@ -174,23 +176,113 @@ test('search: numbered marks, the list and the map linked, a mark opens its hit'
   await page.mouse.move(p3.x, p3.y)
   await expect(map).toHaveAttribute('data-active-rank', '3')
 
+  // a click SELECTS the hit (M7): URL, card, the row stays marked; nothing opens yet
   await page.mouse.click(p3.x, p3.y)
+  await expect(page).toHaveURL(/[?&]hit=3/)
+  const card = page.getByTestId('selection-card')
+  await expect(card).toContainText('3. Untitled document')
+  await expect(card).toContainText('page 7')
+  await page.mouse.move(5, 5)
+  await expect(map).toHaveAttribute('data-active-rank', '3')
+  await expect(page.locator('li[data-rank="3"]')).toHaveClass(/active/)
+
+  // Open opens the hit with its request id (overlay)
+  await card.getByRole('button', { name: 'Open' }).click()
   await expect(page).toHaveURL(
     /\/page\/11111111-2222-5333-8444-555555555555\/7\?rid=0193f6a2-7b5c-7d3e-9f10-0000000000aa/,
   )
 })
 
-test('a click on a dot opens its page through the page table (M6), without an overlay', async ({ page }) => {
+test('a dot: hover shows its topic; a click selects it (ring, card with accession); Open page, Enter or a double click opens', async ({
+  page,
+}) => {
   await mockApi(page)
   // the page (0a0b0c0d…, 1) is at (0.60, 0.35) in t0; zoom 3 = the level that holds all pages
   await page.goto('/?mx=0.6&my=0.35&mz=3')
   const map = page.getByTestId('map')
   await expect(map).toHaveAttribute('data-generation', 't0')
   const p = await screenPoint(map, 0.6, 0.35)
+  const terms = new Set([
+    'infrared, imagery',
+    'radar, aperture',
+    'histogram, contrast',
+    'kalman, navigation',
+    'fpga, pipeline',
+    'focal, array',
+    'signal, processor',
+    'equalization, detector',
+  ])
+
+  // hover: the topic label
   await expect(async () => {
-    await page.mouse.click(p.x, p.y)
+    await page.mouse.move(p.x - 1, p.y)
+    await page.mouse.move(p.x, p.y)
+    await expect(page.getByTestId('hover-label')).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+  expect(terms.has((await page.getByTestId('hover-label').textContent()) ?? '')).toBe(true)
+
+  // click: select, no navigation
+  await page.mouse.click(p.x, p.y)
+  await expect(page).toHaveURL(/[?&]sel=\d+_0\.6\d*_0\.35\d*_\d+/)
+  expect(page.url()).not.toMatch(/\/page\//)
+  const card = page.getByTestId('selection-card')
+  await expect(card).toContainText('ADB123456, page 1')
+  await expect(card).toContainText(/Topic: \w/)
+
+  // Open page → the page view without an overlay (no rid)
+  await card.getByRole('button', { name: 'Open page' }).click()
+  await expect(page).toHaveURL(/\/page\/0a0b0c0d-1111-5222-8333-444455556666\/1$/)
+
+  // back: the selection is in the URL, so the ring and the card return; Enter on the map opens
+  await page.goBack()
+  await expect(card).toContainText('ADB123456, page 1')
+  await map.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/page\/0a0b0c0d-1111-5222-8333-444455556666\/1$/)
+
+  // a double click opens at once
+  await page.goto('/?mx=0.6&my=0.35&mz=3')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  const q = await screenPoint(map, 0.6, 0.35)
+  // the tiles load after the page: repeat until the double click lands on the dot
+  await expect(async () => {
+    await page.mouse.dblclick(q.x, q.y)
     await expect(page).toHaveURL(/\/page\/0a0b0c0d-1111-5222-8333-444455556666\/1$/, { timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+})
+
+test('Escape and a click on the empty map clear the selection; Escape then leaves the full map', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.goto('/?mx=0.6&my=0.35&mz=3&map=full')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  const p = await screenPoint(map, 0.6, 0.35)
+  await expect(async () => {
+    await page.mouse.click(p.x, p.y)
+    await expect(page).toHaveURL(/[?&]sel=/, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(page.getByTestId('selection-card')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/[?&]sel=/)
+  await expect(page).toHaveURL(/map=full/) // still the full map
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/map=full/)
+
+  // a click on an empty corner clears it too
+  await page.goto('/?mx=0.6&my=0.35&mz=3')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  const q = await screenPoint(map, 0.6, 0.35)
+  await expect(async () => {
+    await page.mouse.click(q.x, q.y)
+    await expect(page).toHaveURL(/[?&]sel=/, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  const box = (await map.boundingBox())!
+  await page.mouse.click(box.x + 3, box.y + 3)
+  await expect(page).not.toHaveURL(/[?&]sel=/)
+  await expect(page.getByTestId('selection-card')).toHaveCount(0)
 })
 
 test('the drawn generation follows the response (L3), not current.json', async ({ page }) => {
@@ -355,4 +447,110 @@ test('a busy page route (503) is retried: the thumbnail and the page image still
     })
     .toBe(120)
   await expect(page.getByText('This page has no image.')).toHaveCount(0)
+})
+
+test('document path (M7 kind 2): selecting a dot or a hit draws its document in page order', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/map/t0/docpaths/')) requests.push(new URL(r.url()).pathname)
+  })
+  await mockApi(page, { search: [200, 'search-map.json'] })
+  // no search here: in search-map.json the mark of hit 2 sits on this very dot (marks are on top)
+  await page.goto('/?mx=0.6&my=0.35&mz=3')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+
+  // a dot: the page (0a0b0c0d…, 1) at (0.60, 0.35); its document has 15 pages
+  const p = await screenPoint(map, 0.6, 0.35)
+  await expect(async () => {
+    await page.mouse.click(p.x, p.y)
+    await expect(page).toHaveURL(/[?&]sel=/, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(map).toHaveAttribute('data-path-pages', '15', { timeout: 15_000 })
+  await expect(page.getByTestId('selection-card')).toContainText('Document: 15 pages on the map', {
+    timeout: 15_000,
+  })
+  expect(requests).toEqual(['/map/t0/docpaths/0a.bin']) // one shard, one GET
+
+  // a search mark: its hit's document (6f1c0c3e…)
+  await page.goto('/?q=infrared&hit=1')
+  await expect(map).toHaveAttribute('data-path-pages', '15', { timeout: 15_000 })
+  await expect(page.getByTestId('selection-card')).toContainText('Document: 15 pages on the map', {
+    timeout: 15_000,
+  })
+
+  // Escape clears the selection and the path
+  await page.keyboard.press('Escape')
+  await expect(map).toHaveAttribute('data-path-pages', '0')
+})
+
+test('no relations.json (404): no document path, the card has no document line', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/map/t0/relations.json', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/?mx=0.6&my=0.35&mz=3&sel=489_0.60000_0.35000_5')
+  const map = page.getByTestId('map')
+  await expect(page.getByTestId('selection-card')).toContainText('ADB123456, page 1')
+  await expect(map).toHaveAttribute('data-path-pages', '0')
+  await expect(page.getByTestId('selection-card')).not.toContainText('Document:')
+})
+
+test('topic interest filter (M7 step 1b): words, all words, uncheck, region, reload, with a search, clear', async ({
+  page,
+}) => {
+  await mockApi(page, { search: [200, 'search-map.json'] })
+  await page.goto('/')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  await expect(map).toHaveAttribute('data-emphasis', '')
+
+  await page.getByRole('button', { name: 'Topics' }).click()
+  const panel = page.getByTestId('topics-panel')
+  const words = panel.getByRole('searchbox')
+
+  // t0 topics: 1 = radar, aperture; 3 = kalman, navigation
+  await words.fill('radar')
+  await expect(panel.getByTestId('topics-count')).toHaveText('1 of 1 topics chosen')
+  await expect(map).toHaveAttribute('data-emphasis', '1')
+  await words.fill('radar kal')
+  await expect(map).toHaveAttribute('data-emphasis', '1,3')
+  await expect(page).toHaveURL(/tq=radar\+kal.*topics=1%2C3|topics=1%2C3.*tq=radar\+kal/)
+
+  // all words: no topic has both
+  // the state comes from the URL (a router transition): click, then wait for the new state
+  await panel.getByRole('checkbox', { name: 'All words' }).click()
+  await expect(panel.getByRole('checkbox', { name: 'All words' })).toBeChecked()
+  await expect(panel.getByText('No topic matches.')).toBeVisible()
+  await expect(map).toHaveAttribute('data-emphasis', '')
+  await panel.getByRole('checkbox', { name: 'All words' }).click()
+  await expect(panel.getByRole('checkbox', { name: 'All words' })).not.toBeChecked()
+  await expect(map).toHaveAttribute('data-emphasis', '1,3')
+
+  // drop a wrong match
+  await panel.getByRole('checkbox', { name: /radar, aperture/ }).click()
+  await expect(panel.getByRole('checkbox', { name: /radar, aperture/ })).not.toBeChecked()
+  await expect(map).toHaveAttribute('data-emphasis', '3')
+  await expect(panel.getByTestId('topics-count')).toHaveText('1 of 2 topics chosen')
+
+  // a region adds its topics (region 0 = topics 0, 1, 2), all of them chosen
+  await panel.getByRole('combobox').selectOption('0')
+  await expect(map).toHaveAttribute('data-emphasis', '0,1,2,3')
+
+  // the filter is in the URL: a reload restores it, with the panel open
+  await page.reload()
+  await expect(page.getByTestId('topics-panel')).toBeVisible()
+  await expect(map).toHaveAttribute('data-emphasis', '0,1,2,3')
+
+  // with a search: the hit topics (2, 5, 7) and the chosen topics keep their color together
+  const url = new URL(page.url())
+  url.searchParams.set('q', 'infrared')
+  await page.goto(url.pathname + url.search)
+  await expect(map).toHaveAttribute('data-marks', '3')
+  await expect(map).toHaveAttribute('data-emphasis', '0,1,2,3,5,7')
+
+  // clear the filter: only the hit topics remain
+  await page.getByTestId('topics-panel').getByRole('button', { name: 'Clear the topic filter' }).click()
+  await expect(page).not.toHaveURL(/topics=/)
+  await expect(map).toHaveAttribute('data-emphasis', '2,5,7')
 })

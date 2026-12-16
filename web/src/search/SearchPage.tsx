@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useSearchParams } from 'react-router'
 import { useSearch } from '../api/queries'
+import { hasSelection, parseSelection, withSelection } from '../map/selection'
 import { failureText } from './messages'
 import { Results } from './Results'
 import { hitLink } from './links'
@@ -18,13 +20,27 @@ export function SearchPage() {
   const [ratio, setRatio] = useListRatio()
   const box = useRef<HTMLDivElement>(null)
 
-  // Escape leaves the full map
+  const [params, setParams] = useSearchParams()
+  const selection = parseSelection(params)
+  const selectedRank = selection?.kind === 'hit' ? selection.rank : null
+
+  // Escape clears the map selection first, then leaves the full map. The handler reads the URL
+  // at the key press, not from the last render: a second Escape right after the first must see
+  // the cleared selection even before React has rendered it.
   useEffect(() => {
-    if (!mapFull) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMapFull(false)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const now = new URLSearchParams(window.location.search)
+      if (hasSelection(now)) {
+        setParams(withSelection(now, null), { replace: true })
+      } else if (now.get('map') === 'full') {
+        now.delete('map')
+        setParams(now)
+      }
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mapFull, setMapFull])
+  }, [setParams])
   const result = useSearch(query, mode)
   // The hit under the pointer, in the list or on the map (L4: list and map linked).
   const [activeRank, setActiveRank] = useState<number | null>(null)
@@ -58,7 +74,7 @@ export function SearchPage() {
                     view={view}
                     requestId={data.request_id}
                     query={query}
-                    activeRank={activeRank}
+                    activeRank={activeRank ?? selectedRank}
                     onActive={setActiveRank}
                   />
                 </>
