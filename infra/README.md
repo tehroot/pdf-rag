@@ -94,8 +94,9 @@ Known limits (2026-12-15):
   `aws cloudformation deploy ... --parameter-overrides ProtectedDistributionArns=<arn>[,<arn>]`.
   Add the ARN of every new distribution of another project. Delete, Tag and Untag are
   denied on every distribution without `project=pdf-rag`.
-- No tag-on-create allow for ACM or CloudFront: roman's certificate and distribution
-  have no tags, and such an allow could tag them `project=pdf-rag`. A NEW pdf-rag
+- No tag-on-create allow for ACM or CloudFront: such an allow could set
+  `project=pdf-rag` on roman's distribution (no tags) or certificate (`project=roman-sky`;
+  an add-tags call replaces the value of an existing key). A NEW pdf-rag
   certificate or distribution needs a short-lived allow
   (`acm:AddTagsToCertificate` / `cloudfront:TagResource` with
   `aws:RequestTag/project`) for its create, removed again afterwards.
