@@ -35,7 +35,7 @@ def search_response(rid: str) -> dict:
     """A minimal SearchResponse that the contract accepts (no hits)."""
     return {"request_id": rid, "generation": "g1", "map_generation": None,
             "models": {"text": {"name": "bge"}, "visual": {"name": "colqwen3", "revision": None}},
-            "mode": "fusion", "confidence": None, "warnings": [], "hits": [], "timings": {"total_ms": 1}}
+            "mode": "fusion", "confidence": None, "warnings": [], "hits": [], "visual_depth": 0, "timings": {"total_ms": 1}}
 
 
 def test_schemas_are_marked_broker_only():

@@ -44,7 +44,7 @@ def search_body(rid: str) -> dict:
             "hits": [{"rank": 1, "doc_id": DOC, "accession": "ADA459530", "title": "Radar", "page": 3,
                       "page_start": 3, "page_end": 3, "text": "radar cross section", "score": 0.9,
                       "confidence": "high", "page_image": {"doc_id": DOC, "page": 3}, "map": None}],
-            "timings": {"total_ms": 40},
+            "visual_depth": 200, "timings": {"total_ms": 40},
             "internal": {"embedding": {"visual": {"rows": 1, "dim": 2, "dtype": "f16le",
                                                   "data": base64.b64encode(b"\0\0\0\0").decode()},
                                        "text": None}}}
@@ -196,6 +196,14 @@ def test_search_ok_follows_the_contract(aws, w, stub):
     assert "internal" not in result
     contract().validate("SearchResponse", result)          # what the browser gets
     assert stub.violations == []
+
+
+def test_search_at_depth_100_follows_the_contract(aws, w, stub):
+    """Draft 6: the worker forwards top_k 100 (SearchRequest 1-100), and the stored result with
+    visual_depth validates as SearchResponse."""
+    out, it = run(aws, w, "search", {"query": "radar", "top_k": 100})
+    assert out == "done" and stub.violations == []
+    contract().validate("SearchResponse", json.loads(jobs.result_text(aws.get_job(it["id"]))))
 
 
 def test_page_ok_follows_the_contract(aws, w, stub):

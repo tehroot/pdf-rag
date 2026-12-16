@@ -31,6 +31,7 @@ def test_page_widths_match_the_contract():
     ({}, "query_empty"),
     ({"query": "x" * 1201}, "query_too_long"),
     ({"query": "x", "top_k": 0}, "top_k_out_of_range"),
+    ({"query": "x", "top_k": 101}, "top_k_out_of_range"),        # draft 6: 1-100
     ({"query": "x", "top_k": 10_000}, "top_k_out_of_range"),
     ({"query": "x", "top_k": "5"}, "top_k_out_of_range"),
     ({"query": "x", "top_k": True}, "top_k_out_of_range"),
@@ -47,7 +48,8 @@ def test_search_refusals(body, code):
 
 
 def test_valid_search_bodies():
-    for b in ({"query": "radar"}, {"query": "radar", "top_k": 5, "kb": "dtic_archive", "mode": "text_only"}):
+    for b in ({"query": "radar"}, {"query": "radar", "top_k": 5, "kb": "dtic_archive", "mode": "text_only"},
+              {"query": "radar", "top_k": 25}, {"query": "radar", "top_k": 100}):   # depth 5b (draft 6)
         schema.bundled().validate("PublicSearchRequest", b)
 
 
