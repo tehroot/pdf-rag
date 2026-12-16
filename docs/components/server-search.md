@@ -82,6 +82,33 @@ C240. A non-root `server-search` cannot read them. Before a deployment: a group-
 ACL on `/tank/page-images`, or a container that runs as root with a read-only mount.
 A host permission change needs the user's go.
 
+**Chosen (P5 5b, 2026-12-16): the container.** `server-search/Dockerfile` (the same
+two-stage layout as `server-http`, all four module POMs) and the compose overlay
+`docker-compose.public.yml`:
+
+```mermaid
+flowchart LR
+  W["search-worker (5c, systemd)"] -- "127.0.0.1:8085" --> SS["pdf-rag-server-search<br/>(container, root, 2 GB heap, 4 GB limit)"]
+  SS -- "read-only key" --> Q[("qdrant :6333")]
+  SS -- "read-only key, split, ef from .env" --> PQ[("qdrant-pooled :6333")]
+  SS --> SC["colpali-server :8090"]
+  SS --> LL["llama-server :8081"]
+  SS -- "ro mount" --> PI[("page PNGs (PAGE_IMAGES_DIR)")]
+  SS -- "ro mount, follows current" --> MAP[("/tank/map")]
+```
+
+| Setting | Value | Why |
+|---|---|---|
+| port | `127.0.0.1:8085` on the host (inside: `0.0.0.0:8085`) | only the local search-worker and ssh tunnels reach it |
+| Qdrant key | `SEARCH_QDRANT_API_KEY` = the read-only key; `QDRANT_API_KEY` = a single space | a write gets 403; the full key never reaches the service |
+| visual settings | `QDRANT_POOLED_URL`, `INGEST_COLPALI_SPLIT_QUERY`, `INGEST_COLPALI_PREFETCH_HNSW_EF` (from `COLPALI_PREFETCH_HNSW_EF`), oversampling, rescore | the same visual query as `pdf-rag-http`; the property is named directly |
+| map | `/tank/map` read-only, `SEARCH_MAP_ROOT=/tank/map` | the service reads the `current` pointer itself (30 s poll) |
+| index generation | `SEARCH_INDEX_GENERATION`, default `dtic_archive-2026-12-16` | change it when the index content changes |
+| slots | `SEARCH_SLOTS` 2, `SEARCH_PAGE_SLOTS` 2 | the documented defaults (the P3 dev unit used 1) |
+| ingest | none: ingest beans excluded, `ingest.queue.worker_threads=0`, queue path in the container's tmp | read-only service |
+
+Recreate it alone: `docker compose up -d --no-deps --no-build server-search`.
+
 ## 6. Known limits
 
 - `/healthz` takes about 2 s when the sidecar is down: core `ColPaliClient`
