@@ -115,9 +115,15 @@ expiry, group). An invalid token is a 401, never a fall-back to anonymous.
 
 | Tier | Who | Searches | Pages + overlays | Proposal note |
 |---|---|---|---|---|
-| owner | Cognito group `owner` (the user) | 2,000 per day | 5,000 per day | effectively no limit; also the owner pages (A1) |
-| member | Cognito group `members` (invited by the owner, roman's admin-create flow) | 200 per day | 1,000 per day | roman: 50 jobs per member per day (renders cost more) |
-| anonymous | no login | 10 per hour, 30 per day per key | 60 per hour per key | plus a global anonymous cap: 1,000 searches per day |
+| owner | Cognito group `owner` (the user) | 2,500 per day | 50,000 per day | 10 × the floor; also the owner pages (A1) |
+| member | Cognito group `members` (invited by the owner, roman's admin-create flow) | 500 per day | 20,000 per day | 2 × the floor |
+| anonymous (**the floor**) | no login | **250 per day per key** | **10,000 per day per key** | set by the user 2026-12-16 ("we'll see what the traffic is like"); no hourly limit; no global anonymous cap (the queue cap and the stage throttle protect home) |
+
+The floor (anonymous) is the user's decision; the member and owner multiples are a
+proposal. A page counts once per request: a page already in S3 still counts (the
+counter protects the API), but costs home nothing. 10,000 page fills a day from one key
+is up to about 2.75 GB of home upload (275 KB a page); watch the upload in the first
+week.
 
 Global guards (all tiers):
 
@@ -202,7 +208,7 @@ The \$10 pdf-rag budget covers it. A WAF, if needed later, adds about \$5–7.
 
 | # | Decision | Recommendation |
 |---|---|---|
-| Q1 | Tier limits (§3 table) | as proposed; adjust after the first week of data |
+| Q1 | Tier limits (§3 table) | **floor set by the user (2026-12-16): 250 searches and 10,000 pages per day**; member 2 ×, owner 10 × (proposal); adjust after the first week of data |
 | Q2 | Language: Lambda and worker | Python for both, copied from roman's `cloud/api` and `cloud-worker` (proven, smallest new code); Java only if the repo rule must hold for the worker |
 | Q3 | Anonymous tier at launch (5e) or owner + members only first | owner + members first (5c/5d), anonymous after the capacity fix (5f) |
 | Q4 | Who gets member accounts, and the invite e-mail text | the user decides per person (roman's flow) |
