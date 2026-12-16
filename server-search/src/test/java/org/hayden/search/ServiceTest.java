@@ -250,6 +250,51 @@ class ServiceTest {
     }
 
     @Test
+    void page_waitsForAFreeSlot_andServesIt() throws Exception {
+        fx.stubAll(11);
+        fx.storePage(Fixture.DOC, 4, 400, 300);
+        Fixture.set(fx.page, "slotWaitMs", 2_000L);
+        fx.state.pageSlots().acquireUninterruptibly(2);           // both page slots busy
+        var releaser = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+        try {
+            releaser.schedule(() -> fx.state.pageSlots().release(), 300, java.util.concurrent.TimeUnit.MILLISECONDS);
+            long t0 = System.nanoTime();
+            PageService.PageResult r = fx.page.page(Fixture.DOC, 4, 256);
+            long waitedMs = (System.nanoTime() - t0) / 1_000_000;
+            assertThat(r.bytes()).isNotEmpty();
+            assertThat(waitedMs).isBetween(250L, 1_900L);         // it waited for the slot, then served
+        } finally {
+            releaser.shutdownNow();
+            fx.state.pageSlots().release();                      // the second held slot
+        }
+        assertThat(fx.state.pageSlots().availablePermits()).isEqualTo(2);
+    }
+
+    @Test
+    void page_noSlotWithinTheWait_isBusy_andTheDeadlineShortensTheWait() throws Exception {
+        fx.stubAll(11);
+        fx.storePage(Fixture.DOC, 4, 400, 300);
+        fx.state.pageSlots().acquireUninterruptibly(2);
+        try {
+            Fixture.set(fx.page, "slotWaitMs", 300L);
+            long t0 = System.nanoTime();
+            assertCode(() -> fx.page.page(Fixture.DOC, 4, 256), ErrorCode.BUSY);
+            assertThat((System.nanoTime() - t0) / 1_000_000).isBetween(250L, 1_500L);
+
+            // a deadline 150 ms away cuts a 5 s slot wait to about 150 ms
+            Fixture.set(fx.page, "slotWaitMs", 5_000L);
+            long t1 = System.nanoTime();
+            assertCode(() -> fx.page.page(Fixture.DOC, 4, 256, System.currentTimeMillis() + 150), ErrorCode.BUSY);
+            assertThat((System.nanoTime() - t1) / 1_000_000).isLessThan(1_000L);
+
+            // a passed deadline does not wait at all
+            assertCode(() -> fx.page.page(Fixture.DOC, 4, 256, System.currentTimeMillis() - 1), ErrorCode.DEADLINE_EXPIRED);
+        } finally {
+            fx.state.pageSlots().release(2);
+        }
+    }
+
+    @Test
     void health_readyWhenSidecarAndCollectionAnswer() {
         fx.stubAll(11);
         HealthBody h = fx.health.health();

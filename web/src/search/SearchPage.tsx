@@ -1,9 +1,12 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSearch } from '../api/queries'
 import { failureText } from './messages'
-import { HitRow } from './HitRow'
+import { Results } from './Results'
 import { hitLink } from './links'
 import { SearchBox } from './SearchBox'
+import { useListRatio } from './split'
+import { Splitter } from './Splitter'
+import { ViewToggle } from './ViewToggle'
 import { useSearchUrl } from './useSearchUrl'
 import styles from './SearchPage.module.css'
 
@@ -11,15 +14,29 @@ import styles from './SearchPage.module.css'
 const MapPane = lazy(() => import('../map/MapPane').then((m) => ({ default: m.MapPane })))
 
 export function SearchPage() {
-  const { query, mode, submit } = useSearchUrl()
+  const { query, mode, view, mapFull, submit, setView, setMapFull } = useSearchUrl()
+  const [ratio, setRatio] = useListRatio()
+  const box = useRef<HTMLDivElement>(null)
+
+  // Escape leaves the full map
+  useEffect(() => {
+    if (!mapFull) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMapFull(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mapFull, setMapFull])
   const result = useSearch(query, mode)
   // The hit under the pointer, in the list or on the map (L4: list and map linked).
   const [activeRank, setActiveRank] = useState<number | null>(null)
   const data = result.data
 
   return (
-    <div className={styles.page}>
-      <div className={styles.listColumn}>
+    <div
+      ref={box}
+      className={mapFull ? `${styles.page} ${styles.full}` : styles.page}
+      style={{ '--list': `${ratio}fr`, '--map': `${1 - ratio}fr` } as CSSProperties}
+    >
+      <div className={styles.listColumn} hidden={mapFull}>
         <SearchBox key={`${query}|${mode}`} query={query} mode={mode} onSubmit={submit} />
         <section aria-live="polite" className={styles.results}>
           {query && result.isPending && <p className={styles.status}>Searching…</p>}
@@ -34,26 +51,28 @@ export function SearchPage() {
               {data.hits.length === 0 ? (
                 <p className={styles.status}>No results.</p>
               ) : (
-                <ol className={styles.list}>
-                  {data.hits.map((h) => (
-                    <HitRow
-                      key={`${h.doc_id}:${h.page}:${h.rank}`}
-                      hit={h}
-                      requestId={data.request_id}
-                      query={query}
-                      active={h.rank === activeRank}
-                      onActive={setActiveRank}
-                    />
-                  ))}
-                </ol>
+                <>
+                  <ViewToggle view={view} onChange={setView} />
+                  <Results
+                    hits={data.hits}
+                    view={view}
+                    requestId={data.request_id}
+                    query={query}
+                    activeRank={activeRank}
+                    onActive={setActiveRank}
+                  />
+                </>
               )}
             </>
           )}
         </section>
       </div>
-      <aside className={styles.mapColumn} aria-label="Map of the archive">
+      {!mapFull && <Splitter ratio={ratio} onRatio={setRatio} box={box} controls="map-column" />}
+      <aside id="map-column" className={styles.mapColumn} aria-label="Map of the archive">
         <Suspense fallback={null}>
           <MapPane
+            full={mapFull}
+            onFull={setMapFull}
             response={data}
             activeRank={activeRank}
             onActiveRank={setActiveRank}

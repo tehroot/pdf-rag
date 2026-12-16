@@ -28,7 +28,12 @@ export function hslToRgb(h: number, s: number, l: number): [number, number, numb
   return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)]
 }
 
-/** RGBA per dot: full alpha for a hit topic (or when there are no hits), faded otherwise. */
+/** Dot alpha: no hits, normal; with hits, the hit topics at full alpha and the rest faint. */
+export const ALPHA_NORMAL = 220
+export const ALPHA_HIT = 255
+export const ALPHA_OTHER = 35
+
+/** RGBA per dot. */
 export function dotColors(topics: Uint16Array, hitTopics: ReadonlySet<number>): Uint8Array {
   const out = new Uint8Array(topics.length * 4)
   const anyHits = hitTopics.size > 0
@@ -38,7 +43,14 @@ export function dotColors(topics: Uint16Array, hitTopics: ReadonlySet<number>): 
     out[i * 4] = r
     out[i * 4 + 1] = g
     out[i * 4 + 2] = b
-    out[i * 4 + 3] = !anyHits || hitTopics.has(t) ? 220 : 45
+    out[i * 4 + 3] = !anyHits ? ALPHA_NORMAL : hitTopics.has(t) ? ALPHA_HIT : ALPHA_OTHER
   }
+  return out
+}
+
+/** Dot radius in pixels: the dots of hit topics are larger, so the hit areas stand out (L4). */
+export function dotRadii(topics: Uint16Array, hitTopics: ReadonlySet<number>): Float32Array {
+  const out = new Float32Array(topics.length)
+  for (let i = 0; i < topics.length; i++) out[i] = hitTopics.has(topics[i] ?? 0) ? 3.5 : 2.5
   return out
 }
