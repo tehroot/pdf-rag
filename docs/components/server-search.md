@@ -39,8 +39,9 @@ flowchart TD
 |---|---|---|
 | Route list (T1) | `rest/*Resource` | 4 routes; any other path → 404, no body. `RouteListTest` checks the JAX-RS routes = the YAML operations. |
 | Excluded beans | `application.properties` `quarkus.arc.exclude-types` | `IngestWorker`, `IngestTools`, `IngestService`, `QdrantBackend`, `FileFetcher`, directory/upload services and store, Open WebUI. A search bean that injects one fails the build. |
-| Limits (§3.3) | `RequestLimits`, `StrictJson`, `PublicSearchService` | NFKC + whitespace collapse, 1–300 code points, `top_k` 1–10, `kb` allowlist, `mode` auto/text_only, no `filter`, ColPali rows ≤ 64, deadline, body 64 KB (HTTP layer 128 KB). |
+| Limits (§3.3) | `RequestLimits`, `StrictJson`, `PublicSearchService` | NFKC + whitespace collapse, 1–300 code points, `top_k` 1–100 (draft 6, P5 5b), `kb` allowlist, `mode` auto/text_only, no `filter`, ColPali rows ≤ 64, deadline, body 64 KB (HTTP layer 128 KB). |
 | Query vectors (§11) | core `FusionEngine.searchTraced` → `SearchTrace` | `internal.embedding` (f16le base64) for the broker log. |
+| Depth (P5 5b, v2 §2a) | core `ColPaliPipeline.searchPagesDetailed`, `SearchTrace.visualDepth` | the visual side ranks `min(2 × top_k, cap)` pages: cap 200 on the split path, 20 on the single-instance path, the split fallback and the open breaker; the prefetch takes at most 400 per pooled vector. `top_k` 5 and 10 do not change. `visual_depth` in the response = the pages ranked. Core defaults are 0 (no cap), so the MCP tools do not change. |
 | L1 | core `SearchHit.page` | set by `RrfFusion`, `WeightedScoreFusion`, `colpali_only`. |
 | L2, L3, M5 | `PublicHitMapper`, `map/MapLookup`, `map/MapLookupHolder` | lookup.bin v1 (plan §4.2), golden vector in `MapLookupTest`. A bad file or pointer keeps the old map live. |
 | `page_image` | `PublicHitMapper`, `SearchState.visualIndex` | `{doc_id, page}` when the KB has a visual index (`<kb>_pages` exists, cached 60 s), also for a text hit with no page match (page = `page_start`). Not tied to the map, so pages ingested after a map build keep it. A missing file is the page route's 404. |
@@ -63,6 +64,8 @@ flowchart TD
 | `SEARCH_MAP_ROOT` | `search.map.root` | `/tank/map` |
 | `SEARCH_OVERLAY_SCALE_MIN` / `_MAX` | `search.overlay.scale-*` | `0.45` / `0.88` (LAN calibration, [run doc](../runs/corpus-map-p2/README.md); provisional until P3) |
 | `SEARCH_QDRANT_API_KEY` | `ingest.qdrant.api-key` | falls back to `QDRANT_API_KEY` (D12: read-only JWT, after the user's go) |
+| `INGEST_SEARCH_VISUAL_MAX_PAGES` / `_SINGLE` | `ingest.search.visual-max-pages`, `ingest.search.visual-max-pages-single` | `200` / `20` (depth, P5 5b; core default 0 = no cap) |
+| `COLPALI_PREFETCH_MAX` | `ingest.colpali.prefetch-max` | `400` (core default 0 = no cap) |
 
 The core variables (`QDRANT_URL`, `COLPALI_SIDECAR_URL`, `EMBED_BASE_URL`,
 `EMBED_MODEL`, `INGEST_PAGE_STORE_ROOT`) keep their meaning. Like the compose
@@ -81,6 +84,33 @@ The page PNGs under `/tank/page-images/dtic_archive` are `root` mode 0600 on the
 C240. A non-root `server-search` cannot read them. Before a deployment: a group-read
 ACL on `/tank/page-images`, or a container that runs as root with a read-only mount.
 A host permission change needs the user's go.
+
+**Chosen (P5 5b, 2026-12-16): the container.** `server-search/Dockerfile` (the same
+two-stage layout as `server-http`, all four module POMs) and the compose overlay
+`docker-compose.public.yml`:
+
+```mermaid
+flowchart LR
+  W["search-worker (5c, systemd)"] -- "127.0.0.1:8085" --> SS["pdf-rag-server-search<br/>(container, root, 2 GB heap, 4 GB limit)"]
+  SS -- "read-only key" --> Q[("qdrant :6333")]
+  SS -- "read-only key, split, ef from .env" --> PQ[("qdrant-pooled :6333")]
+  SS --> SC["colpali-server :8090"]
+  SS --> LL["llama-server :8081"]
+  SS -- "ro mount" --> PI[("page PNGs (PAGE_IMAGES_DIR)")]
+  SS -- "ro mount, follows current" --> MAP[("/tank/map")]
+```
+
+| Setting | Value | Why |
+|---|---|---|
+| port | `127.0.0.1:8085` on the host (inside: `0.0.0.0:8085`) | only the local search-worker and ssh tunnels reach it |
+| Qdrant key | `SEARCH_QDRANT_API_KEY` = the read-only key; `QDRANT_API_KEY` = a single space | a write gets 403; the full key never reaches the service |
+| visual settings | `QDRANT_POOLED_URL`, `INGEST_COLPALI_SPLIT_QUERY`, `INGEST_COLPALI_PREFETCH_HNSW_EF` (from `COLPALI_PREFETCH_HNSW_EF`), oversampling, rescore | the same visual query as `pdf-rag-http`; the property is named directly |
+| map | `/tank/map` read-only, `SEARCH_MAP_ROOT=/tank/map` | the service reads the `current` pointer itself (30 s poll) |
+| index generation | `SEARCH_INDEX_GENERATION`, default `dtic_archive-2026-12-16` | change it when the index content changes |
+| slots | `SEARCH_SLOTS` 2, `SEARCH_PAGE_SLOTS` 2 | the documented defaults (the P3 dev unit used 1) |
+| ingest | none: ingest beans excluded, `ingest.queue.worker_threads=0`, queue path in the container's tmp | read-only service |
+
+Recreate it alone: `docker compose up -d --no-deps --no-build server-search`.
 
 ## 6. Known limits
 

@@ -9,7 +9,7 @@ public enum ErrorCode {
     QUERY_EMPTY(400, "The query is empty."),
     QUERY_TOO_LONG(400, "The query is longer than 300 characters."),
     QUERY_TOO_MANY_ROWS(400, "The query is too long for the visual model. Use fewer words."),
-    TOP_K_OUT_OF_RANGE(400, "top_k must be from 1 to 10."),
+    TOP_K_OUT_OF_RANGE(400, "top_k must be from 1 to 100."),
     KB_NOT_ALLOWED(400, "This knowledge base is not public."),
     MODE_NOT_ALLOWED(400, "mode must be auto or text_only."),
     BODY_TOO_LARGE(413, "The request body is too large."),

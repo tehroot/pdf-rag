@@ -10,8 +10,13 @@ import org.hayden.ingest.SearchResponse;
  * <p>Used by {@code server-search} (public-search v1 §11): the broker logs the
  * query vectors, and the page patch overlay (corpus map O1) reuses the visual
  * query vectors without a second embed.
+ *
+ * <p>{@code visualDepth}: the number of pages that the visual side ranked (0 when
+ * it did not run or failed). Hits after this depth have only the text signal
+ * (public-search-v2 §2a).
  */
-public record SearchTrace(SearchResponse response, QueryVectors vectors, StageTimings timings) {
+public record SearchTrace(SearchResponse response, QueryVectors vectors, StageTimings timings,
+                          int visualDepth) {
 
     /**
      * Query vectors of one search. {@code visual} is null when the visual side

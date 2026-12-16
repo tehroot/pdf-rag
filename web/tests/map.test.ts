@@ -4,7 +4,7 @@ import search from '../e2e/fixtures/search.json'
 import searchMap from '../e2e/fixtures/search-map.json'
 import { dotColors, dotRadii, topicRgb } from '../src/map/colors'
 import { pickGeneration } from '../src/map/data'
-import { marksOf } from '../src/map/marks'
+import { marksOf, numberedMarks } from '../src/map/marks'
 import { fitView, WORLD } from '../src/map/view'
 
 describe('map generation (L3)', () => {
@@ -21,6 +21,16 @@ describe('map generation (L3)', () => {
     expect(marksOf(r, 'g1')).toEqual([])
     expect(marksOf(search as SearchResponse, 't0')).toEqual([])
     expect(marksOf(undefined, 't0')).toEqual([])
+  })
+})
+
+describe('numbered marks (depth 25–100)', () => {
+  const m = (rank: number) => ({ rank, x: 0, y: 0, topic: 0 })
+  const marks = [1, 2, 10, 11, 57, 100].map(m)
+  it('numbers ranks 1–10 and the active hit only', () => {
+    expect(numberedMarks(marks, null).map((x) => x.rank)).toEqual([1, 2, 10])
+    expect(numberedMarks(marks, 57).map((x) => x.rank)).toEqual([1, 2, 10, 57])
+    expect(numberedMarks(marks, 2).map((x) => x.rank)).toEqual([1, 2, 10])
   })
 })
 

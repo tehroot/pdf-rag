@@ -91,6 +91,14 @@ export function SearchPage() {
                 <p className={styles.status}>No results.</p>
               ) : (
                 <>
+                  {data.mode === 'fusion' &&
+                    data.visual_depth > 0 &&
+                    data.visual_depth < data.hits.length && (
+                      <p className={styles.status} data-testid="visual-depth">
+                        The image match covers only the top {data.visual_depth} pages. The text match ranks
+                        the other results.
+                      </p>
+                    )}
                   <ViewToggle view={view} onChange={setView} />
                   <Results
                     hits={data.hits}

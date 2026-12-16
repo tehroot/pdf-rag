@@ -1,0 +1,58 @@
+# server-search as a service (public search, P5 step 5b deploy; plan
+# docs/plans/public-search-v2.md §4, component docs/components/server-search.md).
+# Add this overlay to COMPOSE_FILE on the host that serves the public search (the C240):
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml:docker-compose.public.yml
+#
+# It needs docker-compose.auth.yml (the read-only key). The search-worker (P5 5c, a
+# systemd unit) calls it on 127.0.0.1:8085; nothing else reaches it.
+#
+# - Read only: the read-only Qdrant key (a write gets 403), read-only mounts, no ingest
+#   queue (server-search excludes the ingest beans; ingest.queue.worker_threads=0).
+# - The page PNGs are root 0600 on the host; the container runs as root and reads them
+#   through a read-only mount (the plan's fix for the P2 dev unit).
+# - The map: /tank/map read-only; the service follows the one-line pointer `current`
+#   itself (polled every 30 s). Never write `current` from here.
+# - The same visual settings as pdf-rag-http: split query, pooled instance, prefetch ef.
+#   INGEST_COLPALI_PREFETCH_HNSW_EF names the property directly, so the value does not
+#   depend on how a dependency's application.properties is read.
+# - Recreate it alone: docker compose up -d --no-deps --no-build server-search
+services:
+  server-search:
+    build:
+      context: .
+      dockerfile: server-search/Dockerfile
+    image: pdf-rag-server-search:${SERVER_SEARCH_TAG:-latest}
+    container_name: pdf-rag-server-search
+    ports:
+      - "127.0.0.1:${SEARCH_PORT:-8085}:8085"
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      SEARCH_QDRANT_API_KEY: ${QDRANT_READ_ONLY_API_KEY:?QDRANT_READ_ONLY_API_KEY must be set (docker-compose.auth.yml)}
+      # The full key must never reach this service; SmallRye needs a non-empty value.
+      QDRANT_API_KEY: " "
+      EMBED_API_KEY: ${EMBED_API_KEY:- }
+      OPEN_WEBUI_API_KEY: " "
+      EMBED_BASE_URL: http://llama-server:8081/v1
+      EMBED_MODEL: ${EMBED_MODEL:-bge-small-en-v1.5}
+      COLPALI_SIDECAR_URL: http://colpali-server:8090
+      INGEST_PAGE_STORE_ROOT: /var/lib/pdf-rag-ingest/page-images
+      SEARCH_MAP_ROOT: /tank/map
+      SEARCH_PUBLIC_KBS: ${SEARCH_PUBLIC_KBS:-dtic_archive}
+      # A label of the index state in every response and cache key; change it when the
+      # index content changes (a re-ingest, a model change).
+      SEARCH_INDEX_GENERATION: ${SEARCH_INDEX_GENERATION:-dtic_archive-2026-12-16}
+      SEARCH_SLOTS: ${SEARCH_SLOTS:-2}
+      SEARCH_PAGE_SLOTS: ${SEARCH_PAGE_SLOTS:-2}
+      QDRANT_POOLED_URL: ${QDRANT_POOLED_URL:-off}
+      INGEST_COLPALI_SPLIT_QUERY: ${INGEST_COLPALI_SPLIT_QUERY:-false}
+      INGEST_COLPALI_SPLIT_FALLBACK_HOLD_SECONDS: ${INGEST_COLPALI_SPLIT_FALLBACK_HOLD_SECONDS:-30}
+      INGEST_COLPALI_PREFETCH_HNSW_EF: ${COLPALI_PREFETCH_HNSW_EF:-128}
+      INGEST_COLPALI_PREFETCH_OVERSAMPLING: ${COLPALI_PREFETCH_OVERSAMPLING:-2.0}
+      INGEST_COLPALI_RERANK_RESCORE: ${COLPALI_RERANK_RESCORE:-false}
+      JAVA_TOOL_OPTIONS: ${SEARCH_JAVA_TOOL_OPTIONS:--Xmx2g}
+    volumes:
+      - ${PAGE_IMAGES_DIR:-page-images}:/var/lib/pdf-rag-ingest/page-images:ro
+      - ${SEARCH_MAP_DIR:-/tank/map}:/tank/map:ro
+    mem_limit: ${SEARCH_MEM_LIMIT:-4g}
+    restart: unless-stopped
