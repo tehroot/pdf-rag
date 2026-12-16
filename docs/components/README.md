@@ -107,6 +107,7 @@ agent ──MCP──► IngestTools.search_documents (retrieval_mode arg)
 | Directory ingest (REST) | **[directory-ingest.md](directory-ingest.md)** | `DirectoryIngestService` + `IngestResource` (`POST /ingest/directory`) |
 | Upload ingest (REST) | **[upload-ingest.md](upload-ingest.md)** | `UploadIngestService` + `UploadedDocumentStore` + `JobSourceSnapshots` + `UploadResource` (`POST /ingest/upload`) |
 | Transports | [transports.md](transports.md) | `server-stdio`, `server-http` |
+| Public search service | **[server-search.md](server-search.md)** | `server-search` module: `/v1/search`, `/v1/page`, `/v1/overlay`, `/healthz` (contract `openapi/search-v1.yaml`) |
 
 **Bolded entries are new in the fusion design.** The others have been updated
 to reflect their role in the new architecture.

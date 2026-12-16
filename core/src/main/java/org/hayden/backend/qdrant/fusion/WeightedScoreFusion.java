@@ -64,7 +64,8 @@ public class WeightedScoreFusion implements FusionStrategy {
 
             SearchHit annotated = chunk
                     .withFusion(textRaw, bestPage == null ? null : bestPage.score(), null)
-                    .withScore(fused);
+                    .withScore(fused)
+                    .withPage(bestPage == null ? null : bestPage.pageNumber());   // L1
             scored.add(new Scored(fused, annotated));
         }
 
@@ -118,7 +119,8 @@ public class WeightedScoreFusion implements FusionStrategy {
                     null,
                     ph.score(),
                     null,
-                    ph.payload());
+                    ph.payload(),
+                    ph.pageNumber());   // L1: the page of a visual-only hit
             scored.add(new Scored(fused, orphan));
         }
     }
