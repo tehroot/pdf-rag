@@ -1,3 +1,32 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.listColumn {
+  min-width: 0;
+}
+
+.mapColumn {
+  position: sticky;
+  top: var(--space-4);
+  height: calc(100vh - 110px);
+  min-height: 400px;
+}
+
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+
+  .mapColumn {
+    position: static;
+    height: 60vh;
+  }
+}
+
 .form {
   display: flex;
   flex-wrap: wrap;
@@ -54,10 +83,19 @@
 
 .hit {
   display: grid;
-  grid-template-columns: 128px 1fr;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
+  grid-template-columns: 1.5em 96px 1fr;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
   border-bottom: 1px solid var(--rule);
+}
+
+.active {
+  background: var(--bg-sunk);
+}
+
+.rank {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .thumbLink {
@@ -67,7 +105,7 @@
 
 .thumb {
   display: block;
-  width: 128px;
+  width: 96px;
   height: auto;
   background: var(--bg-sunk);
   border: 1px solid var(--rule);

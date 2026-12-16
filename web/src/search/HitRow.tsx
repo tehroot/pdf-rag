@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { pageUrl } from '../api/client'
 import type { Hit } from '../api/types'
+import { hitLink } from './links'
 import styles from './SearchPage.module.css'
 
 function pages(hit: Hit): string {
@@ -9,11 +10,28 @@ function pages(hit: Hit): string {
     : `page ${hit.page} (text on ${hit.page_start}–${hit.page_end})`
 }
 
-export function HitRow({ hit, requestId, query }: { hit: Hit; requestId: string; query: string }) {
+export function HitRow(props: {
+  hit: Hit
+  requestId: string
+  query: string
+  active: boolean
+  onActive: (rank: number | null) => void
+}) {
+  const { hit } = props
   const name = hit.title ?? hit.accession ?? 'Untitled document'
-  const to = `/page/${hit.doc_id}/${hit.page}?${new URLSearchParams({ rid: requestId, q: query })}`
+  const to = hitLink(hit, props.requestId, props.query)
   return (
-    <li className={styles.hit}>
+    <li
+      className={props.active ? `${styles.hit} ${styles.active}` : styles.hit}
+      onMouseEnter={() => props.onActive(hit.rank)}
+      onMouseLeave={() => props.onActive(null)}
+      onFocus={() => props.onActive(hit.rank)}
+      onBlur={() => props.onActive(null)}
+      data-rank={hit.rank}
+    >
+      <span className={styles.rank} aria-hidden>
+        {hit.rank}
+      </span>
       <Link to={to} className={styles.thumbLink} tabIndex={-1} aria-hidden={hit.page_image == null}>
         {hit.page_image && (
           <img
@@ -21,7 +39,7 @@ export function HitRow({ hit, requestId, query }: { hit: Hit; requestId: string;
             src={pageUrl(hit.page_image.doc_id, hit.page_image.page, 256)}
             alt=""
             loading="lazy"
-            width={128}
+            width={96}
           />
         )}
       </Link>
