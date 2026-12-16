@@ -1,0 +1,14 @@
+{
+  "request_id": "0193f6a2-7b5c-7d3e-9f10-000000000001",
+  "generation": "fixture-2026-12-15",
+  "map_generation": null,
+  "models": {
+    "visual": { "name": "TomoroAI/tomoro-colqwen3-embed-4b", "revision": null },
+    "text": { "name": "bge-small-en-v1.5" }
+  },
+  "mode": "text_only_fallback",
+  "confidence": null,
+  "warnings": ["visual_unavailable"],
+  "hits": [],
+  "timings": { "total_ms": 410, "embed_text_ms": 25, "text_ms": 368 }
+}
