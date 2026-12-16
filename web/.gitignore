@@ -1,0 +1,8 @@
+node_modules/
+dist/
+src/api/schema.gen.ts
+public-data/
+test-results/
+playwright-report/
+.env.local
+*.tsbuildinfo

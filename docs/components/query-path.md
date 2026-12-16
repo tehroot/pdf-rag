@@ -15,15 +15,22 @@ takes them.
 agent ── search_documents(kb, query, top_k) ──► IngestTools
   IngestService ─► QdrantBackend ─► FusionEngine
     1. resolve retrieval_mode (auto → fusion if <kb>_pages exists)
-    2. text side:   ChunkPipeline.searchChunks   (runs first)
-    3. visual side: ColPaliPipeline.searchPages  (runs after the text side)
-    4. fuse (RRF default) → dedup → confidence
+    2. visual embed: ColPaliPipeline.embedQuery  (runs first; optional row check)
+    3. text side:    ChunkPipeline.embedQuery + searchChunks
+    4. visual side:  ColPaliPipeline.searchPages(req, query vectors)
+    5. fuse (RRF default) → dedup → confidence
   ◄── top_k hits
 ```
 
-The text side and the visual side run one after the other, not in
-parallel (`FusionEngine.java:220-232`). If the sidecar fails during
-the visual side, the search returns the text result with a warning.
+The stages run one after the other, not in parallel
+(`FusionEngine.fusion`). Since 2026-12-15 (corpus map P2) the visual
+embed runs before the text side, so `server-search` can refuse a query
+with too many ColPali rows before any Qdrant work; the order of the
+Qdrant calls (text, then visual) is unchanged. If the sidecar fails
+(embed or visual search), the search returns the text result with a
+warning. `FusionEngine.searchTraced` returns the same response plus the
+query vectors and the stage timings; `search` (the MCP path) keeps
+only the response.
 
 Fusion, dedup and confidence: [fusion-engine.md](fusion-engine.md),
 [result-deduper.md](result-deduper.md).

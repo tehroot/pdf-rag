@@ -68,6 +68,8 @@ needs no live Qdrant, sidecar, or Open WebUI.
 core/          ALL Java logic: backends, tool surface, fusion, tests.
 server-stdio/  thin: core + quarkus-mcp-server-stdio
 server-http/   thin: core + quarkus-mcp-server-http
+server-search/ public search only: core + quarkus-rest-jackson, NO MCP, no ingest
+               (docs/components/server-search.md; contract openapi/search-v1.yaml)
 sidecar/       Python ColPali HTTP service (separate venv / image)
 ```
 

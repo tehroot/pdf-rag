@@ -1,0 +1,92 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  max-width: 760px;
+}
+
+.input {
+  flex: 1 1 420px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.button {
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  color: var(--accent-text);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+}
+
+.results {
+  margin-top: var(--space-6);
+}
+
+.status {
+  color: var(--text-muted);
+}
+
+.error {
+  color: var(--error);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hit {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.thumbLink {
+  display: block;
+  min-height: 1px;
+}
+
+.thumb {
+  display: block;
+  width: 128px;
+  height: auto;
+  background: var(--bg-sunk);
+  border: 1px solid var(--rule);
+}
+
+.body {
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.text {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
