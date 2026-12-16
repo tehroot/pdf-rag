@@ -102,6 +102,7 @@ flowchart LR
 | A6 | dashboard `pdf-rag-api` |
 | A7b | 2026-12-16, from main 47e6875 (PR #8). `cdk diff`: one change, the Lambda code. `cdk deploy Api --exclusively` 21 s, UPDATE_COMPLETE; the NoEcho secrets kept their previous values. Lambda CodeSha256 `Bcu3IodtG+l4YLOkSVuoJv+Eer1hv/bmwA5oB3DDumI=`. Through dtic: health 200 "offline"; anonymous search with top_k 100 → 503 `home_offline` (the draft 6 schema accepts 100); top_k 101 → 400 `top_k_out_of_range`; `/map/current.json` 200 |
 | A7 | 2026-12-16. Step 0: DynamoDB 200, S3 answers, `/healthz` ready (worker D's container, split on, map g1), Python 3.13.5, no earlier install. Wheel `pdfrag_cloud-0.1.0` from 47e6875 (sha256 `7f525ffc…`) + 7 hash-pinned wheels, `pip --no-index --require-hashes`; `systemd-analyze verify` clean. One access key (id ends `N37Z`), env file root:root 600 in a 700 directory; the temporary copies removed (Mac) and shredded (C240). Service active, `systemd-analyze security` 1.5 OK, MemoryPeak 49 MB, 3 tasks. Heartbeat `ready=true`; health "online". First public search through dtic: 200 in 2.85 s, fusion, confidence high, `visual_depth` 10, 5 hits, server-search 883 ms (visual embed 482 ms); the job item holds `result_gz` only; query log `log/anonymous/…` 15 KB |
+| A8 | 2026-12-16, gate PASSED (G1–G7 and S8, details below). No deploy; the only write was one test user (G6), created and deleted with the user's go |
 
 Findings of the deploy:
 
@@ -152,7 +153,72 @@ Findings of the A7 preparation (2026-12-16, code only):
     a `result_gz` item. Deploy A7b (the Lambda that reads both) before A7 (the worker that writes
     `result_gz`).
 
-## Steps that need the user's go (A8 open; A1–A7b done, see above)
+### A8 gate (2026-12-16)
+
+| Check | Result |
+|---|---|
+| G1 top_k 100 | 200 in 2.65 s, 100 hits, `visual_depth` 200. The stored result is 81 KB of JSON and 28 KB packed (2.95×); the answer is byte-equal to the stored result |
+| G2 page and overlay | 302 → `/pages/…/512.png` 200 (PNG 512 × 660, `immutable` cache); the second request gives 302 in 0.07 s; overlay 200 (a 40 × 31 grid) |
+| G3 quota floor | 429 at 250 searches and at 10,000 pages, with `limit`, `reset_at` and `Retry-After`; the counters were set back to exactly 5 and 86 |
+| G4 home offline | worker stopped: offline after 67 s, 503 `home_offline` with `Retry-After` 30; online again at once after the restart |
+| G5 owner | access token in group `owner` (client `pdf-rag-web`); `/api/health` tier `owner`, limits 2,500 / 50,000; search 200 in 2.45 s (5 hits, fusion, confidence high); one query log under `log/account/` |
+| S8 TOTP | the classic hosted UI (ManagedLoginVersion 1) showed the TOTP setup (QR code) at the first owner sign-in. A switch to managed login v2 is not necessary |
+| G6 member | test user in group `members`: `/api/health` tier `member`, limits 500 / 20,000; search 200 in 2.61 s. The test user was deleted: `members` 0, `owner` 1, pool users 1 |
+| G7 dashboard | all widgets have data (last hour): API 4xx 0, 5xx 0, latency p50 2.1 s / p95 5.6 s; jobs owner 2, member 1, anonymous 6; claim-to-done p50 368 ms / p95 1,447 ms; queue depth 0; heartbeat age ≤ 19.4 s; CloudFront 5xx 0 %; Lambda errors and throttles 0. Refused (24 h): quota 2, offline 6, unauthorized 1 |
+
+Findings of A8:
+
+12. **The owner's temporary password had expired.** The pool keeps a temporary password for 1 day
+    (`TemporaryPasswordValidityDays`). The fix is `admin-create-user --message-action RESEND`
+    (a new e-mail, status stays `FORCE_CHANGE_PASSWORD`). A new user must sign in within 1 day.
+13. **Open item: the user record does not show the TOTP setup.** After the setup, `admin-get-user`
+    gives `UserMFASettingList` null and `PreferredMfaSetting` null for both users. MFA is `ON`
+    (required) for the pool. Confirm at the next owner sign-in that the login asks for the TOTP code.
+14. **A role test must use a private window.** In a normal window, the hosted UI session cookie
+    signed in the owner with no login page, and the G6 listener got an owner token. That token was
+    deleted. The one test search with it counted as an owner search, so the owner counter of
+    2026-12-16 is 2. The second try, in a private window, gave the member token.
+15. **`queue_full` is not tested.** The queue never filled, so `Refused[queue_full]` has no data.
+16. **Parallel page loads give 5xx (worker B's release check, 09:36–09:41 UTC).** A browser that
+    loads many pages at the same time received 127 × 5xx from API Gateway (478 requests). Two causes:
+
+    | Cause | Count | Kind |
+    |---|---|---|
+    | Lambda throttling: the account limit `ConcurrentExecutions` is **10** (Service Quotas `L-B99A9384`; the AWS default is 1,000). A page request holds one execution while it waits for the page copy, for up to `WAIT_S` = 12 s (`api.py:26`, wait at `api.py:255`) | 105 throttles | account limit |
+    | `TransactionConflict`: parallel requests of one caller change the same quota counter and the shared queue counter. `Cloud.submit()` and `count_only()` re-raise the conflict, and the handler answers 500 `internal` | 17 | defect |
+    | contract 503 `busy`, `Retry-After` 2 (the page wait ran out) | 2 | expected |
+
+    Log text: `ERROR TransactionCanceledException: ... TransactWriteItems ... [TransactionConflict, TransactionConflict, None, None]`
+    and `ERROR TransactionConflictException: ... UpdateItem operation: Transaction is ongoing for the item`.
+    A conflict cannot become a 429: only `ConditionalCheckFailed` gives `quota_exceeded`.
+
+    - The 10 executions are shared with roman's Lambdas, the breaker function included. No roman
+      Lambda had throttles in this window, but one burst at the same time as a roman run can throttle it.
+    - Reserved concurrency is not possible at an account limit of 10 (AWS keeps 10 unreserved).
+    - The A8 checks G1–G4 ran at the same time and from the same home IP (one anonymous key). The 2 ×
+      429 at 09:37:24 are the G3 checks. The `home_offline` answer at 09:38:42 is the G4 check. G4
+      stopped the worker from 09:37:33 to 09:38:45, so B's page jobs in that time stayed in the queue.
+    - CloudFront standard logs and API Gateway access logs are off, so the status of each URL is not known.
+
+    Proposed, each one after the user's go: (a) a Lambda concurrency quota increase (AWS decides the
+    value and the time); (b) route throttles on the three routes that wait: `POST /api/search`
+    (`api.py:218`), `GET /api/page/{doc_id}/{page}` (`:255`) and `GET /api/overlay/...` (`:276`).
+    A page-only throttle does not limit search (stage rate 10/s × up to 12 s). Rule until the quota
+    increase: the most executions that the three routes can hold must stay at or below about 7, so 3
+    stay free for roman:
+
+    ```math
+    \sum_{r \in \{\text{search},\,\text{page},\,\text{overlay}\}} \left(B_r + R_r \cdot W_r\right) \le 7
+    ```
+
+    $B_r$ is the route burst, $R_r$ the route rate (requests/s) and $W_r$ the longest wait (s). The
+    exact values come with the `cdk diff`. API Gateway's own 429 body is
+    `{"message":"Too Many Requests"}` without the contract error shape, so the web app must retry it
+    and must not show it as "daily limit used"; (c) `PAGE_WAIT_S` 3 s for page and overlay (page wait
+    p95 2.3 s), then 503 `busy`; (d) a retry with jitter on `TransactionConflict`, then 503 `busy`
+    with `Retry-After` 1, never 500; (e) in the web app, at most about 4 parallel page requests.
+
+## Steps that need the user's go (A1–A8 done, see above)
 
 `export AWS_PROFILE=pdf-rag AWS_REGION=us-east-1`. Values in angle brackets are read at run
 time and never committed.
