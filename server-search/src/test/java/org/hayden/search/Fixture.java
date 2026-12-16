@@ -163,7 +163,7 @@ final class Fixture {
         set(search, "pages", pages);
         set(search, "publicKbs", List.of(KB));
         set(search, "queryMaxChars", 300);
-        set(search, "topKMax", 10);
+        set(search, "topKMax", 100);
         set(search, "topKDefault", 5);
         set(search, "colpaliMaxRows", 64);
         set(search, "bodyMaxBytes", 65536);

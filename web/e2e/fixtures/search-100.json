@@ -1716,6 +1716,7 @@
       "map": null
     }
   ],
+  "visual_depth": 20,
   "timings": {
     "total_ms": 8824,
     "embed_visual_ms": 558,

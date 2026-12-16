@@ -326,13 +326,18 @@ test('the production CSP is active in this e2e (an inline script is blocked)', a
 test('list and grid at depth 100: virtualized rows, lazy thumbnails, keyboard switch, URL', async ({
   page,
 }) => {
-  await mockApi(page, { search: [200, 'depth-preview/search-100.json'] })
+  await mockApi(page, { search: [200, 'search-100.json'] })
   const thumbs = new Set<string>()
   page.on('request', (r) => {
     if (r.url().includes('/api/page/')) thumbs.add(r.url())
   })
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/?q=infrared')
+
+  // the visual side ranked 20 pages of 100 hits (visual_depth): the note says so
+  await expect(page.getByTestId('visual-depth')).toHaveText(
+    'The image match covers only the top 20 pages. The text match ranks the other results.',
+  )
 
   // list (the default): only some of the 100 rows are in the DOM, each knows its place in the set
   const rows = page.locator('ol li[data-rank]')
@@ -777,18 +782,21 @@ test('overlay 202: the highlight comes from the polled job', async ({ page }) =>
   await expect(page.getByRole('slider', { name: 'Highlight' })).toBeVisible()
 })
 
-test('depth: only 5 and 10 until P5 5b; k=10 sends top_k 10; k=50 falls back to 10', async ({ page }) => {
+test('depth (P5 5b): 5 to 100; k=100 sends top_k 100; k=30 falls back to 25', async ({ page }) => {
   const bodies = await mockApi(page)
   await page.goto('/')
   const depth = page.getByRole('combobox', { name: 'Results' })
-  await expect(depth.locator('option')).toHaveText(['5', '10'])
+  await expect(depth.locator('option')).toHaveText(['5', '10', '25', '50', '100'])
   await page.getByRole('searchbox').fill('radar')
-  await depth.selectOption('10')
+  await depth.selectOption('100')
   await page.getByRole('button', { name: 'Search' }).click()
-  await expect(page).toHaveURL(/[?&]k=10/)
-  await expect.poll(() => bodies.at(-1)).toEqual({ query: 'radar', mode: 'auto', top_k: 10 })
-  await page.goto('/?q=radar&k=50')
-  await expect(depth).toHaveValue('10')
+  await expect(page).toHaveURL(/[?&]k=100/)
+  await expect.poll(() => bodies.at(-1)).toEqual({ query: 'radar', mode: 'auto', top_k: 100 })
+  await page.goto('/?q=radar&k=30')
+  await expect(depth).toHaveValue('25')
+  // search.json: 3 hits, visual depth 6: no note
+  await expect(page.locator('ol li[data-rank]').first()).toBeVisible()
+  await expect(page.getByTestId('visual-depth')).toHaveCount(0)
 })
 
 test('a page image that fails shows the reason and a Retry button, not a broken image', async ({ page }) => {

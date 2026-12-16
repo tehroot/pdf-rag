@@ -12,7 +12,7 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 @JsonPropertyOrder({"request_id", "generation", "map_generation", "models", "mode", "confidence",
-        "warnings", "hits", "timings", "internal"})
+        "warnings", "hits", "visual_depth", "timings", "internal"})
 public record SearchResponseBody(
         @JsonProperty("request_id") String requestId,
         @JsonProperty("generation") String generation,
@@ -22,6 +22,7 @@ public record SearchResponseBody(
         @JsonProperty("confidence") String confidence,
         @JsonProperty("warnings") List<String> warnings,
         @JsonProperty("hits") List<Hit> hits,
+        @JsonProperty("visual_depth") int visualDepth,
         @JsonProperty("timings") Timings timings,
         @JsonProperty("internal") Internal internal) {
 

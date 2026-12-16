@@ -39,8 +39,9 @@ flowchart TD
 |---|---|---|
 | Route list (T1) | `rest/*Resource` | 4 routes; any other path → 404, no body. `RouteListTest` checks the JAX-RS routes = the YAML operations. |
 | Excluded beans | `application.properties` `quarkus.arc.exclude-types` | `IngestWorker`, `IngestTools`, `IngestService`, `QdrantBackend`, `FileFetcher`, directory/upload services and store, Open WebUI. A search bean that injects one fails the build. |
-| Limits (§3.3) | `RequestLimits`, `StrictJson`, `PublicSearchService` | NFKC + whitespace collapse, 1–300 code points, `top_k` 1–10, `kb` allowlist, `mode` auto/text_only, no `filter`, ColPali rows ≤ 64, deadline, body 64 KB (HTTP layer 128 KB). |
+| Limits (§3.3) | `RequestLimits`, `StrictJson`, `PublicSearchService` | NFKC + whitespace collapse, 1–300 code points, `top_k` 1–100 (draft 6, P5 5b), `kb` allowlist, `mode` auto/text_only, no `filter`, ColPali rows ≤ 64, deadline, body 64 KB (HTTP layer 128 KB). |
 | Query vectors (§11) | core `FusionEngine.searchTraced` → `SearchTrace` | `internal.embedding` (f16le base64) for the broker log. |
+| Depth (P5 5b, v2 §2a) | core `ColPaliPipeline.searchPagesDetailed`, `SearchTrace.visualDepth` | the visual side ranks `min(2 × top_k, cap)` pages: cap 200 on the split path, 20 on the single-instance path, the split fallback and the open breaker; the prefetch takes at most 400 per pooled vector. `top_k` 5 and 10 do not change. `visual_depth` in the response = the pages ranked. Core defaults are 0 (no cap), so the MCP tools do not change. |
 | L1 | core `SearchHit.page` | set by `RrfFusion`, `WeightedScoreFusion`, `colpali_only`. |
 | L2, L3, M5 | `PublicHitMapper`, `map/MapLookup`, `map/MapLookupHolder` | lookup.bin v1 (plan §4.2), golden vector in `MapLookupTest`. A bad file or pointer keeps the old map live. |
 | `page_image` | `PublicHitMapper`, `SearchState.visualIndex` | `{doc_id, page}` when the KB has a visual index (`<kb>_pages` exists, cached 60 s), also for a text hit with no page match (page = `page_start`). Not tied to the map, so pages ingested after a map build keep it. A missing file is the page route's 404. |
@@ -63,6 +64,8 @@ flowchart TD
 | `SEARCH_MAP_ROOT` | `search.map.root` | `/tank/map` |
 | `SEARCH_OVERLAY_SCALE_MIN` / `_MAX` | `search.overlay.scale-*` | `0.45` / `0.88` (LAN calibration, [run doc](../runs/corpus-map-p2/README.md); provisional until P3) |
 | `SEARCH_QDRANT_API_KEY` | `ingest.qdrant.api-key` | falls back to `QDRANT_API_KEY` (D12: read-only JWT, after the user's go) |
+| `INGEST_SEARCH_VISUAL_MAX_PAGES` / `_SINGLE` | `ingest.search.visual-max-pages`, `ingest.search.visual-max-pages-single` | `200` / `20` (depth, P5 5b; core default 0 = no cap) |
+| `COLPALI_PREFETCH_MAX` | `ingest.colpali.prefetch-max` | `400` (core default 0 = no cap) |
 
 The core variables (`QDRANT_URL`, `COLPALI_SIDECAR_URL`, `EMBED_BASE_URL`,
 `EMBED_MODEL`, `INGEST_PAGE_STORE_ROOT`) keep their meaning. Like the compose
