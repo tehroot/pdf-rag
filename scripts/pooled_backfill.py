@@ -33,8 +33,11 @@ import json
 import os
 import random
 import sys
+import threading
 import time
 import urllib.request
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from qdrant_client import QdrantClient, models
 
@@ -141,6 +144,83 @@ def copy(args, main, pooled):
         f"ETA for the rest: {(total - done) / max(rate, 1e-9) / 3600:.1f} h")
 
 
+def _uuid_int(pid):
+    """Qdrant orders numeric ids before UUIDs, and UUIDs as 128-bit numbers."""
+    return -1 if isinstance(pid, int) else uuid.UUID(str(pid)).int
+
+
+def copy_sharded(args, make_main, make_pooled):
+    """--workers N: split the UUID id space into N equal ranges; one worker per range.
+
+    Each worker scrolls its range from its start id (a range start need not be a
+    point id) and stops at the next range start. The main instance is read with
+    several streams at once, which is what helps when the scroll read from the
+    HDD pool is the bottleneck. State: one resume offset per range.
+    """
+    n = args.workers
+    bounds = [None] + [str(uuid.UUID(int=(i << 128) // n)) for i in range(1, n)] + [None]
+    state = {}
+    if args.state and os.path.exists(args.state):
+        with open(args.state) as f:
+            state = json.load(f)
+        if state.get("workers") != n:
+            sys.exit(f"{args.state} was written with workers={state.get('workers')}, not {n}")
+        log("resume:", {k: v for k, v in state.items() if k != "workers"})
+    state["workers"] = n
+    lock = threading.Lock()
+    totals = {"done": sum(v.get("done", 0) for k, v in state.items() if k != "workers")}
+    n0 = totals["done"]
+    t0 = time.time()
+    per_limit = (args.limit + n - 1) // n if args.limit else 0
+
+    def save():
+        if args.state:
+            tmp = args.state + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(state, f)
+            os.replace(tmp, args.state)
+
+    def worker(i):
+        main, pooled = make_main(), make_pooled()
+        end = None if bounds[i + 1] is None else uuid.UUID(bounds[i + 1]).int
+        st = state.get(str(i), {"offset": bounds[i], "done": 0, "finished": False})
+        if st.get("finished"):
+            return
+        offset, mine, batches = st["offset"], 0, 0
+        while True:
+            points, nxt = main.scroll(args.main_collection, limit=args.batch, offset=offset,
+                                      with_payload=list(POOLED_FIELDS), with_vectors=list(POOLED_VECTORS))
+            inside = [p for p in points if end is None or _uuid_int(p.id) < end]
+            if inside:
+                pooled.upsert(args.pooled_collection, points=[project(p) for p in inside], wait=True)
+            finished = (nxt is None or len(inside) < len(points)
+                        or (end is not None and _uuid_int(nxt) >= end))
+            offset = nxt
+            mine += len(inside)
+            batches += 1
+            with lock:
+                st = {"offset": offset, "done": st["done"] + len(inside), "finished": finished}
+                state[str(i)] = st
+                totals["done"] += len(inside)
+                save()
+                if batches % 20 == 0 or finished:
+                    el = time.time() - t0
+                    log(f"worker {i}: done={st['done']}{' FINISHED' if finished else ''}; "
+                        f"all workers {totals['done']} points, {(totals['done'] - n0) / max(el, 1e-9):.0f} pts/s")
+            if finished or (per_limit and mine >= per_limit):
+                return
+
+    with ThreadPoolExecutor(max_workers=n) as ex:
+        for f in [ex.submit(worker, i) for i in range(n)]:
+            f.result()
+    el = time.time() - t0
+    rate = (totals["done"] - n0) / max(el, 1e-9)
+    total = make_main().count(args.main_collection, exact=False).count
+    log(f"{totals['done'] - n0} points in {el:.0f} s = {rate:.0f} pts/s with {n} workers; "
+        f"about {total} points in the main collection; ETA for the rest: "
+        f"{max(total - totals['done'], 0) / max(rate, 1e-9) / 3600:.2f} h")
+
+
 def verify(args, main, pooled):
     a = main.count(args.main_collection, exact=True).count
     b = pooled.count(args.pooled_collection, exact=True).count
@@ -187,7 +267,9 @@ def main_():
     sub.add_parser("create")
     c = sub.add_parser("copy")
     c.add_argument("--limit", type=int, default=0, help="stop after N points (0 = all)")
-    c.add_argument("--state", help="resume file (next scroll offset)")
+    c.add_argument("--state", help="resume file (next scroll offset; one per id range with --workers)")
+    c.add_argument("--workers", type=int, default=1,
+                   help="parallel readers over N equal UUID ranges (1 = one sequential stream)")
     v = sub.add_parser("verify")
     v.add_argument("--sample", type=int, default=1000)
     v.add_argument("--seed", type=int, default=20261216)
@@ -205,7 +287,12 @@ def main_():
     main = client(args.main_host, args.main_rest_port, args.main_grpc_port, ro_key)
     pooled = client(args.pooled_host, args.pooled_rest_port, args.pooled_grpc_port, rw_key)
     if args.mode == "copy":
-        copy(args, main, pooled)
+        if args.workers > 1:
+            copy_sharded(args,
+                         lambda: client(args.main_host, args.main_rest_port, args.main_grpc_port, ro_key),
+                         lambda: client(args.pooled_host, args.pooled_rest_port, args.pooled_grpc_port, rw_key))
+        else:
+            copy(args, main, pooled)
         return 0
     return verify(args, main, pooled)
 
