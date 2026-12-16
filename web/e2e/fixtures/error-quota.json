@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "quota_exceeded",
+    "message": "The daily limit of your access level is used. Retry after the reset time.",
+    "limit": 250,
+    "reset_at": 1797465600
+  }
+}

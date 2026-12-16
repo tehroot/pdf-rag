@@ -12,7 +12,7 @@ function overlayError(error: unknown): string {
   if (error instanceof ApiFailure && error.code === 'query_expired')
     return 'The highlight for this search has expired. Search again to see it.'
   if (error instanceof ApiFailure && error.code === 'not_found') return 'There is no highlight for this page.'
-  return failureText(error)
+  return failureText(error, 'page')
 }
 
 export function PageView() {
@@ -22,7 +22,6 @@ export function PageView() {
   const rid = params.get('rid')
   const query = params.get('q')
   const [opacity, setOpacity] = useState(0.85)
-  const [imageFailed, setImageFailed] = useState(false)
   const overlay = useOverlay(rid, docId, page)
 
   const values = useMemo(
@@ -64,21 +63,12 @@ export function PageView() {
         </div>
       )}
 
-      {imageFailed ? (
-        <p>This page has no image.</p>
-      ) : (
-        <div className={styles.sheet}>
-          <RetryImage
-            className={styles.image}
-            src={pageUrl(docId, page, 1024)}
-            alt={`Page ${page}`}
-            onGiveUp={() => setImageFailed(true)}
-          />
-          {values && overlay.data && (
-            <OverlayCanvas values={values} h={overlay.data.h} w={overlay.data.w} opacity={opacity} />
-          )}
-        </div>
-      )}
+      <div className={styles.sheet}>
+        <RetryImage className={styles.image} src={pageUrl(docId, page, 1024)} alt={`Page ${page}`} />
+        {values && overlay.data && (
+          <OverlayCanvas values={values} h={overlay.data.h} w={overlay.data.w} opacity={opacity} />
+        )}
+      </div>
     </article>
   )
 }
