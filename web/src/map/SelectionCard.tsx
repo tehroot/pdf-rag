@@ -7,6 +7,8 @@ export function SelectionCard(props: {
   openLabel: string
   onOpen: (() => void) | null
   onClear: () => void
+  /** more buttons (M7: identical pages, document focus) */
+  actions?: { label: string; onClick: () => void; pressed?: boolean }[]
 }) {
   return (
     <section className={styles.card} aria-label="Selection" data-testid="selection-card">
@@ -29,6 +31,21 @@ export function SelectionCard(props: {
           Clear
         </button>
       </div>
+      {props.actions && props.actions.length > 0 && (
+        <div className={styles.cardActions}>
+          {props.actions.map((a) => (
+            <button
+              key={a.label}
+              type="button"
+              className={styles.secondary}
+              aria-pressed={a.pressed}
+              onClick={a.onClick}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
