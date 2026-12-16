@@ -246,17 +246,46 @@ def test_no_full_answer_requeues(aws, w, stub, mode, kind):
     assert not aws.s3.list_objects_v2(Bucket=aws.bucket, Prefix="pages/").get("Contents")
 
 
-@pytest.mark.parametrize("health, mode, ready", [((200, True), "ok", True), ((503, False), "ok", False),
-                                                 ((200, False), "ok", False), ((200, True), "slow", False)])
-def test_heartbeat_reports_server_search_readiness(aws, w, stub, health, mode, ready):
-    """200 ready, 503 not ready (contract Health), 200 with ready=false, no answer before the timeout."""
+@pytest.mark.parametrize("health, mode, answers", [((200, True), "ok", True), ((503, False), "ok", True),
+                                                   ((200, False), "ok", True), ((200, True), "slow", False)])
+def test_healthz_any_contract_answer_counts(aws, w, stub, health, mode, answers):
+    """200 ready, 503 not ready (sidecar down: search still works), 200 ready=false: server-search
+    runs. No answer before the timeout: a failed check."""
     stub.health, stub.mode = health, mode
+    assert w.server.answers() is answers
     w.beat_once()
-    assert aws.workers()["stub-test"]["ready"] is ready
+    assert aws.workers()["stub-test"]["ready"] is True        # one check never says ready=false
     assert stub.violations == []
 
 
-def test_heartbeat_without_server_search_reports_not_ready(aws):
+def test_two_failed_checks_say_not_ready_and_one_good_check_recovers(aws, w, stub):
+    stub.mode = "slow"
+    w.beat_once()
+    assert aws.workers()["stub-test"]["ready"] is True
+    w.beat_once()
+    assert aws.workers()["stub-test"]["ready"] is False
+    w.beat_once()
+    assert aws.workers()["stub-test"]["ready"] is False
+    stub.mode, stub.health = "ok", (503, False)               # back, sidecar still down: an answer
+    w.beat_once()
+    assert aws.workers()["stub-test"]["ready"] is True and w.health_fails == 0
+
+
+def test_failed_checks_must_be_consecutive(aws, w, stub):
+    for mode in ("slow", "ok", "slow", "ok"):
+        stub.mode = mode
+        w.beat_once()
+        assert aws.workers()["stub-test"]["ready"] is True
+
+
+def test_another_status_on_the_port_is_a_failed_check(aws, w, stub):
+    stub.health = (404, False)                                # not the contract: another process
+    assert w.server.answers() is False
+
+
+def test_server_search_stopped_reports_not_ready_after_two_checks(aws):
     wk = worker.Worker(aws, worker.SearchServer("http://127.0.0.1:9"), "down")   # nothing listens
+    wk.beat_once()
+    assert aws.workers()["down"]["ready"] is True
     wk.beat_once()
     assert aws.workers()["down"]["ready"] is False

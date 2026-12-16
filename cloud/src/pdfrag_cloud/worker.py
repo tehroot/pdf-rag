@@ -45,7 +45,8 @@ MAX_RESULT_BYTES = 350_000    # DynamoDB item limit is 400 KB
 REQUEUE_S = 2                 # server-search busy: back to the queue after this
 SEARCH_TIMEOUT_S = SEARCH_DEADLINE_S + 10   # socket timeout of POST /v1/search
 FETCH_TIMEOUT_S = 30          # socket timeout of the page and overlay GETs
-HEALTH_TIMEOUT_S = 3          # socket timeout of GET /healthz (each heartbeat)
+HEALTH_TIMEOUT_S = 5          # socket timeout of GET /healthz (each heartbeat)
+HEALTH_FAILS_NOT_READY = 2    # consecutive failed /healthz checks before the heartbeat says ready=false
 
 
 class Unavailable(Exception):
@@ -94,14 +95,16 @@ class SearchServer:
         except (urllib.error.URLError, OSError, TimeoutError, http.client.HTTPException) as e:
             raise Unavailable(type(e).__name__) from None
 
-    def ready(self) -> bool:
-        """GET /healthz: True only for 200 with `ready: true` (contract Health). No answer, 503 or
-        another body = not ready."""
+    def answers(self) -> bool:
+        """GET /healthz: True when server-search answers at all, 200 or 503 (contract Health).
+        A 503 (ready=false) means the sidecar or the collection check failed, but search can still
+        work (the visual side falls back to text_only_fallback), so it is not a failed check.
+        False: no connection, a timeout, a cut body, or another status (not server-search)."""
         try:
-            status, raw, _ = self._call("GET", "/healthz", None, HEALTH_TIMEOUT_S)
-            return status == 200 and json.loads(raw).get("ready") is True
-        except (Unavailable, ValueError, AttributeError):
+            status, _, _ = self._call("GET", "/healthz", None, HEALTH_TIMEOUT_S)
+        except Unavailable:
             return False
+        return status in (200, 503)
 
     def call(self, method: str, path: str, body: dict | None = None, timeout: float = 70) -> tuple[bytes, dict]:
         status, raw, headers = self._call(method, path, body, timeout)
@@ -125,6 +128,7 @@ class Worker:
         self.stop = threading.Event()
         self.running: set[str] = set()
         self.server_down_until = 0.0
+        self.health_fails = 0                 # consecutive failed /healthz checks
         self._reconcile: dict = {}
 
     # --- loop ---------------------------------------------------------------------------------
@@ -151,11 +155,14 @@ class Worker:
             self.stop.wait(HEARTBEAT_S)
 
     def beat_once(self) -> None:
-        # `ready`: server-search answers /healthz. The broker counts only a ready worker as online,
-        # so a stopped server-search gives 503 home_offline (within HEARTBEAT_S), not jobs that expire.
-        ready = self.server.ready()
-        if not ready:
-            log.warning("server-search is not ready: heartbeat says ready=false")
+        # `ready`: server-search is running (it answers /healthz). The broker counts only a ready
+        # worker as online, so a stopped server-search gives 503 home_offline, not jobs that expire.
+        # One slow check under load must not take the site offline: ready=false only after
+        # HEALTH_FAILS_NOT_READY consecutive failed checks (30-60 s); one good check resets it.
+        self.health_fails = 0 if self.server.answers() else self.health_fails + 1
+        ready = self.health_fails < HEALTH_FAILS_NOT_READY
+        if self.health_fails:
+            log.warning("server-search did not answer /healthz (%d in a row); ready=%s", self.health_fails, ready)
         try:
             self.cloud.heartbeat(self.name, {"jobs": len(self.running), "ready": ready}, time.time())
         except Exception:  # noqa: BLE001
