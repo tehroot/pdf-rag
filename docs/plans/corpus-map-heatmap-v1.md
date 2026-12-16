@@ -604,8 +604,8 @@ flowchart LR
 | P4 | Heat: `server-search` writes a local query log (the public-search §4.6 fields it has), replay job, heat export (§3.5), heat layer in `web/`. The 50 benchmark queries also test the Gaps risk (§3.2). | C240 | Heat for the benchmark queries shows on the map; the lift and absolute toggles work. |
 | P5 | AWS edge (D1), broker, Cognito (§5.2), owner exports | AWS | Defined after D1. |
 
-AWS account (decided 2026-12-15): the shared account `373569318586` (also the roman
-project and the Organizations management account), profile `pdf-rag` = Identity Center
+AWS account (decided 2026-12-15): the shared account of the roman project (also the
+Organizations management account; the account ID is not written in this public repo), profile `pdf-rag` = Identity Center
 user `claude-agent`. Rules that follow from the shared account:
 
 - Reuse the existing GitHub OIDC provider (owned by stack `roman-sky-cicd`); do not
