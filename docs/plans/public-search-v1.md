@@ -1,5 +1,9 @@
 # Public search v1: broker, search-only home service, edge
 
+> **2026-12-16:** §2, §4.1–§4.5, §6 and §12.2–§12.3 are superseded by
+> [public-search-v2.md](public-search-v2.md) (the roman queue pattern with login tiers,
+> draft for review). §3, §4.6, §4.7 and §9 still apply.
+
 Status: **plan for review, 2026-11-01; revised 2026-12-04 (home data
 goes only to the user's AWS brokers). Nothing built, bought or changed.**
 Scope: public search over `dtic_archive`, served from home hardware,

@@ -97,7 +97,8 @@ file can be overridden by the matching uppercased `_`-separated env var.
 | Env var | Required | Default | Purpose |
 |---------|----------|---------|---------|
 | `QDRANT_URL` | yes (in practice) | `http://localhost:6333` | Qdrant REST root, no trailing slash. |
-| `QDRANT_API_KEY` | no | *(empty)* | Sent as `api-key` header (Qdrant Cloud). Empty for local. |
+| `QDRANT_API_KEY` | no | *(empty)* | Sent as the `api-key` header on REST and on the gRPC upserts. With `docker-compose.auth.yml` it is also the full key of the compose Qdrant. See "Qdrant API keys" below. |
+| `QDRANT_READ_ONLY_API_KEY` | with the auth overlay | *(none)* | Qdrant's read-only key (`docker-compose.auth.yml`). Give it to server-search (`SEARCH_QDRANT_API_KEY`) and to read-only tools. |
 | `EMBED_BASE_URL` | yes | `http://localhost:8081/v1` | OpenAI-compatible root. Default port matches llama-server's typical setup. |
 | `EMBED_API_KEY` | no | *(empty)* | `Authorization: Bearer …` if non-empty. |
 | `EMBED_MODEL` | yes | `bge-large-en-v1.5` | Whatever model your endpoint serves. |
@@ -325,6 +326,48 @@ list are in [plans/sidecar-pool-v1.md](plans/sidecar-pool-v1.md); the
 byte-level data path is in
 [components/visual-dataflow.md](components/visual-dataflow.md).
 
+### Qdrant API keys
+
+Production Qdrant runs with two keys (D12, P5 step 5a). The overlay
+`docker-compose.auth.yml` passes them to the `qdrant` service as
+`QDRANT__SERVICE__API_KEY` and `QDRANT__SERVICE__READ_ONLY_API_KEY`.
+
+| Key | `.env` variable | Given to | Can do |
+|---|---|---|---|
+| full | `QDRANT_API_KEY` | `pdf-rag-http` (compose passes the same variable), operator scripts | everything |
+| read-only | `QDRANT_READ_ONLY_API_KEY` | server-search (`SEARCH_QDRANT_API_KEY`), benchmark and export tools | reads; every write gets 403 |
+| none | — | health probes | `/healthz`, `/livez`, `/readyz` only; all else 401 |
+
+Set up:
+
+1. `chmod 600 .env`. The keys go only into `.env` and a root-only copy; never
+   into the repo, a command line, a log or a chat.
+2. Generate each key with `openssl rand -hex 32` and write it into `.env`
+   with a script that does not print it.
+3. Add the overlay: `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml`
+   (append it to any other overlays). Without both key variables,
+   `docker compose` refuses to start.
+4. `docker compose up -d qdrant pdf-rag-http`. Qdrant loads its collections
+   again (2–10 min for `dtic_archive`).
+
+Optional: publish gRPC on the loopback only with
+`QDRANT_GRPC_PORT=127.0.0.1:6334` in `.env`. `pdf-rag-http` uses the compose
+network, not the published port.
+
+A tool sends the key as a header. Read it from `.env` into a shell variable
+(as the user that owns `.env`), so it does not appear in a script or in the
+shell history. Give curl the header through a file descriptor (`printf` is a
+shell builtin), so the key is not in curl's argument list, which `ps` shows
+to all users. Do not `source` the whole `.env`: some values hold spaces.
+
+```bash
+K=$(grep '^QDRANT_READ_ONLY_API_KEY=' /srv/pdf-rag/.env | cut -d= -f2-)
+curl -s -H @<(printf 'api-key: %s\n' "$K") http://127.0.0.1:6333/collections
+```
+
+Python tools read `QDRANT_API_KEY` from the environment and send
+`{"api-key": key}` with each request (`qdrant-client`: `api_key=`).
+
 ### JVM heap for pdf-rag-http
 
 `docker-compose.yml` passes `JAVA_TOOL_OPTIONS: ${PDF_RAG_JAVA_TOOL_OPTIONS:-}`
@@ -491,7 +534,8 @@ small enough that OCR-heavy text stays under the cap.
 | `POST /api/v1/files/` or `POST /v1/embeddings` → 400 `Invalid HTTP request received` | New `HttpClient` somewhere isn't pinned to HTTP/1.1. | Add `.version(HttpClient.Version.HTTP_1_1)` to the builder. |
 | Qdrant `ensureCollection` throws `dim=X but embeddings produced Y` | Switched `EMBED_MODEL` to one with a different vector size. | Delete the old collection (or ingest into a new `kb_name`). |
 | Embedding response: "returned N vectors for M inputs" | The endpoint is rate-limiting or has different batch limits than `EMBED_BATCH_SIZE`. | Lower `EMBED_BATCH_SIZE`. |
-| Qdrant 401 / 403 on every call | `QDRANT_API_KEY` empty against a Qdrant Cloud cluster. | Set the env var; we send it as the `api-key` header (Qdrant's convention). |
+| Qdrant 401 / 403 on every call | `QDRANT_API_KEY` empty or wrong against a Qdrant with keys (Qdrant Cloud, or the compose Qdrant with `docker-compose.auth.yml`). 403 on writes only: the read-only key is in use. | Set the env var; we send it as the `api-key` header (Qdrant's convention). |
+| Log: `gRPC upsert into '<kb>_pages' was refused by Qdrant (...)`; visual jobs fail | The gRPC upsert got `UNAUTHENTICATED` or `PERMISSION_DENIED`. There is intentionally no REST fallback for an auth fault. | Give `pdf-rag-http` the full key (`QDRANT_API_KEY`), not the read-only key; recreate the container. |
 | `POST /knowledge/{id}/file/add` → 400 `content provided is empty` | Open WebUI polling logic removed/shortened. | Restore `waitUntilProcessed`; ensure it sees `completed` before attach. |
 | stdio client connects but tool calls hang | Something is writing to stdout from `core` — log, `println`, or banner. | Audit recent changes; the stdio `application.properties` must keep `quarkus.banner.enabled=false` and `quarkus.log.console.stderr=true`. |
 | Log: `gRPC upsert into '<kb>_pages' failed (...); falling back to REST for this batch` on every batch | Port 6334 not reachable from pdf-rag-http, or `ingest.qdrant.grpc-host` points at the wrong host. | Expose 6334 on Qdrant; set `-Dingest.qdrant.grpc-host=<host>` via `PDF_RAG_JAVA_TOOL_OPTIONS`, or `-Dingest.qdrant.upsert-transport=rest` to stop the attempts. Jobs still succeed over REST, slower. |
