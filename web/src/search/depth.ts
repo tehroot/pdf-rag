@@ -1,10 +1,9 @@
 /**
  * Result depth (public-search-v2 §2a): the number of results, `top_k` in the request, `k` in
- * the URL. The contract allows 1–10 until the depth change (P5 step 5b) is on main; then
- * DEPTH_MAX becomes 100 and the control offers all values.
+ * the URL. The contract allows 1–100 (draft 6, P5 step 5b); the control offers five values.
  */
 export const DEPTHS = [5, 10, 25, 50, 100] as const
-export const DEPTH_MAX = 10
+export const DEPTH_MAX = 100
 export const DEPTH_DEFAULT = 5
 
 /** The values the control offers. */

@@ -49,6 +49,21 @@ public class ColPaliPipeline {
     @ConfigProperty(name = "ingest.colpali.prefetch-multiplier", defaultValue = "10")
     int prefetchMultiplier;
 
+    /** Result depth (public-search-v2 §2a): the most pages the visual side ranks on the
+     *  split path (prefetch on the pooled NVMe instance). 0 = no cap (the MCP default). */
+    @ConfigProperty(name = "ingest.search.visual-max-pages", defaultValue = "0")
+    int visualMaxPages;
+
+    /** The same cap on the single-instance path, the split fallback and the open breaker:
+     *  there the prefetch reads the HDD instance cold, so the cap is lower. 0 = no cap. */
+    @ConfigProperty(name = "ingest.search.visual-max-pages-single", defaultValue = "0")
+    int visualMaxPagesSingle;
+
+    /** The most candidates per pooled vector in the prefetch (after the multiplier).
+     *  0 = no cap. */
+    @ConfigProperty(name = "ingest.colpali.prefetch-max", defaultValue = "0")
+    int prefetchMax;
+
     /** HNSW candidate list per segment for the prefetch stages (Qdrant hnsw_ef).
      *  0 means "do not set", i.e. the collection default. With int8 pooled
      *  vectors and oversampling 2.0, ef 128 gives top-1 1.00 and recall@50
@@ -387,20 +402,19 @@ public class ColPaliPipeline {
      */
     public PageSearch searchPagesDetailed(SearchRequest req, float[][] queryVectors) {
         validateSearch(req);
-        int topK = req.topK() <= 0 ? DEFAULT_SEARCH_TOP_K : req.topK();
+        int requested = req.topK() <= 0 ? DEFAULT_SEARCH_TOP_K : req.topK();
         if (prefetchMultiplier <= 0) {
             throw new IngestException("ingest.colpali.prefetch-multiplier must be > 0 (got "
                     + prefetchMultiplier + ")");
         }
-        int prefetchLimit = topK * prefetchMultiplier;
-        Integer hnswEf = prefetchHnswEf > 0 ? prefetchHnswEf : null;
-        Double oversampling = prefetchOversampling > 0 ? prefetchOversampling : null;
-        List<QdrantClient.PrefetchSpec> prefetches = List.of(
-                new QdrantClient.PrefetchSpec("pooled_rows", queryVectors, prefetchLimit, hnswEf, oversampling),
-                new QdrantClient.PrefetchSpec("pooled_cols", queryVectors, prefetchLimit, hnswEf, oversampling));
         String pagesCollection = pagesCollectionName(req.kbName());
+        // The single-instance path, the split fallback and the open breaker use the lower cap.
+        int singleK = cap(requested, visualMaxPagesSingle);
 
         if (splitQueryOn() && filterFitsPooled(req.filter())) {
+            int topK = cap(requested, visualMaxPages);
+            int prefetchLimit = prefetchLimit(topK);
+            List<QdrantClient.PrefetchSpec> prefetches = prefetchSpecs(queryVectors, prefetchLimit);
             List<List<String>> idLists = null;
             BreakerPass pass = breakerPass();
             if (pass == BreakerPass.SKIP) {
@@ -443,16 +457,37 @@ public class ColPaliPipeline {
                         req.kbName(), topK, prefetchLimit, union.size(), raw.size());
                 return new PageSearch(toPageHits(stableTop(raw, topK)), List.of(), PageSearch.PATH_SPLIT);
             }
-            List<PageHit> hits = toPageHits(stableTop(qdrant.queryMultistage(pagesCollection, prefetches,
-                    "original", queryVectors, topK + TIE_HEADROOM, req.filter(), rerankRescore), topK));
+            List<PageHit> hits = toPageHits(stableTop(qdrant.queryMultistage(pagesCollection,
+                    prefetchSpecs(queryVectors, prefetchLimit(singleK)), "original", queryVectors,
+                    singleK + TIE_HEADROOM, req.filter(), rerankRescore), singleK));
             return new PageSearch(hits, List.of(SPLIT_FALLBACK_WARNING), PageSearch.PATH_FALLBACK);
         }
 
-        List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(pagesCollection, prefetches,
-                "original", queryVectors, topK + TIE_HEADROOM, req.filter(), rerankRescore);
+        int prefetchLimit = prefetchLimit(singleK);
+        List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(pagesCollection,
+                prefetchSpecs(queryVectors, prefetchLimit), "original", queryVectors,
+                singleK + TIE_HEADROOM, req.filter(), rerankRescore);
         LOG.debugf("search visual kb=%s topK=%d prefetchLimit=%d hits=%d",
-                req.kbName(), topK, prefetchLimit, raw.size());
-        return new PageSearch(toPageHits(stableTop(raw, topK)), List.of(), PageSearch.PATH_SINGLE);
+                req.kbName(), singleK, prefetchLimit, raw.size());
+        return new PageSearch(toPageHits(stableTop(raw, singleK)), List.of(), PageSearch.PATH_SINGLE);
+    }
+
+    /** {@code n}, at most {@code max}; {@code max} 0 or less = no cap. */
+    public static int cap(int n, int max) {
+        return max > 0 ? Math.min(n, max) : n;
+    }
+
+    /** Candidates per pooled vector for {@code pages} reranked pages. */
+    int prefetchLimit(int pages) {
+        return cap(pages * prefetchMultiplier, prefetchMax);
+    }
+
+    private List<QdrantClient.PrefetchSpec> prefetchSpecs(float[][] queryVectors, int prefetchLimit) {
+        Integer hnswEf = prefetchHnswEf > 0 ? prefetchHnswEf : null;
+        Double oversampling = prefetchOversampling > 0 ? prefetchOversampling : null;
+        return List.of(
+                new QdrantClient.PrefetchSpec("pooled_rows", queryVectors, prefetchLimit, hnswEf, oversampling),
+                new QdrantClient.PrefetchSpec("pooled_cols", queryVectors, prefetchLimit, hnswEf, oversampling));
     }
 
     /**

@@ -9,6 +9,7 @@ import type { Tile } from './formats'
 import type { PathPage } from './m7formats'
 import type { Line, RelationView } from './relationsView'
 import styles from './MapView.module.css'
+import { NUMBERED_MARKS, numberedMarks } from './marks'
 import { WORLD, type Mark } from './view'
 
 export interface MapViewProps {
@@ -192,7 +193,7 @@ export function MapView(p: MapViewProps) {
         getPosition: (m) => [m.x * WORLD, m.y * WORLD],
         radiusUnits: 'pixels',
         // solid marks with a white rim, so they stand out on any dot color; the active one is larger and darker
-        getRadius: (m) => (m.rank === activeRank ? 15 : 12),
+        getRadius: (m) => (m.rank === activeRank ? 15 : m.rank <= NUMBERED_MARKS ? 12 : 6),
         stroked: true,
         lineWidthUnits: 'pixels',
         getLineWidth: 2,
@@ -203,7 +204,7 @@ export function MapView(p: MapViewProps) {
       }),
       new TextLayer<Mark>({
         id: 'mark-numbers',
-        data: marks,
+        data: numberedMarks(marks, activeRank),
         getPosition: (m) => [m.x * WORLD, m.y * WORLD],
         getText: (m) => String(m.rank),
         getSize: (m) => (m.rank === activeRank ? 14 : 12),

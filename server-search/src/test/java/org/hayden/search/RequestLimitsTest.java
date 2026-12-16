@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RequestLimitsTest {
 
     static final String RID = "0193f6a2-7b5c-7d3e-9f10-123456789abc";
-    final RequestLimits limits = new RequestLimits(List.of("dtic_archive"), 300, 10, 5);
+    final RequestLimits limits = new RequestLimits(List.of("dtic_archive"), 300, 100, 5);
 
     static SearchRequestBody body(String q, String kb, Integer topK, String mode) {
         return new SearchRequestBody(RID, q, kb, topK, mode, null);
@@ -47,7 +47,8 @@ class RequestLimitsTest {
         assertThat(limits.validate(body("a".repeat(300), null, null, null)).query()).hasSize(300);
         assertCode(() -> limits.validate(body("q", "private_kb", null, null)), ErrorCode.KB_NOT_ALLOWED);
         assertCode(() -> limits.validate(body("q", null, 0, null)), ErrorCode.TOP_K_OUT_OF_RANGE);
-        assertCode(() -> limits.validate(body("q", null, 11, null)), ErrorCode.TOP_K_OUT_OF_RANGE);
+        assertCode(() -> limits.validate(body("q", null, 101, null)), ErrorCode.TOP_K_OUT_OF_RANGE);
+        assertThat(limits.validate(body("q", null, 100, null)).topK()).isEqualTo(100);   // depth (5b)
         assertCode(() -> limits.validate(body("q", null, null, "colpali_only")), ErrorCode.MODE_NOT_ALLOWED);
         assertCode(() -> limits.validate(body("q", null, null, "fusion")), ErrorCode.MODE_NOT_ALLOWED);
         assertCode(() -> limits.validate(new SearchRequestBody("not-a-uuid", "q", null, null, null, null)),
