@@ -200,7 +200,7 @@ rate-based rule, about $5–7 a month, if anonymous abuse appears), API keys for
 | Lambda `pdf-rag-api` | `cloud/api/` | Python (as roman; small cold start) — **decision Q2** | new |
 | `search-worker` | `cloud/worker/` or a Java module — **decision Q2** | Python (copy roman's worker) or Java (repo rule) | new |
 | `server-search` as a service on the C240 | compose overlay `docker-compose.public.yml` (container, read-only mounts of the page images: fixes the root 0600 PNG issue) | Java (built in P2) | new deploy, existing code |
-| Web app (the UI update, part of P5) | `web/`: `/api/*` client for 200/202 + job poll, login button (oidc-client-ts), tier and remaining-quota display, the 429/503/offline messages, the depth control (§2a) with a virtualized result list, lazy page thumbnails, the logging notice | TypeScript | change |
+| Web app (the UI update, part of P5) | `web/`: `/api/*` client for 200/202 + job poll, login button (oidc-client-ts), tier and remaining-quota display, the 429/503/offline messages, the depth control (§2a) with a virtualized result list, lazy page thumbnails, the logging notice; from the user's test (2026-12-16): a darker, high-contrast match highlight, and list and grid views of the results (`?view=list|grid`) | TypeScript | change |
 | Depth (§2a) | `core` FusionEngine/ColPaliPipeline (visual cap, prefetch cap), `server-search` limits, contract `top_k` 1–100 + `visual_depth` | Java, YAML | change |
 | D12: Qdrant read-only key for `server-search` | the C240 stack | config | production change, with the user's go |
 
