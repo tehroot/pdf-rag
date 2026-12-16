@@ -5,11 +5,11 @@ App doc: [../../../web/README.md](../../../web/README.md).
 
 | Gate item (§6) | State |
 |---|---|
-| Vitest passes | PASS (Mac): 37 tests: overlay decode, components, dev proxy, fixtures vs the YAML, map format readers |
-| Playwright passes, mocked API (CI) | PASS (Mac, Chromium): 5 tests |
+| Vitest passes | PASS (Mac): 45 tests: overlay decode, components, dev proxy, fixtures vs the YAML, map readers, map logic, map file server |
+| Playwright passes, mocked API (CI) | PASS (Mac, Chromium): 10 tests, under the production CSP |
 | Playwright passes against the local stack | PASS (2026-12-15): `npm run e2e:live`, 1/1 (section 2) |
-| The user tries it | OPEN: the app ran at http://127.0.0.1:5175 for the user |
-| Map view, L4 marks, M6 click | OPEN: the format readers are done (§1b); the view waits for the `g1` publish set |
+| The user tries it | DONE for search + page + overlay (2026-12-15); the map view again with `g1` |
+| Map view, L4 marks, M6 click | PASS on the synthetic generation `t0` (§1c); OPEN on the real `g1` |
 
 ## 1. What exists
 
@@ -35,6 +35,23 @@ inputs: positions within one tile cell, topics, page indices, the page table (sh
 4,096 and 4), the accessions (also "no accession"). So the byte layout is proven on both
 sides. The map view itself waits for the `g1` publish set.
 
+## 1c. Map view on a synthetic generation (before g1)
+
+- `t0`: 600 pages of 40 documents in 8 topics, written with worker A's encoders
+  ([scripts/make_map_generation.py](scripts/make_map_generation.py)); zmax 3, 54 tiles.
+  The three fixture hit pages have fixed places, so the e2e can check the marks.
+- Map pane beside the list in `/`: dots by topic (hit topics stay, others fade), numbered
+  marks from the response, fit to the marks, list ↔ map hover, a mark opens its hit with
+  `rid`, a dot opens its page through the page table without `rid` (M6), the view in the URL.
+- Generation rule (coordinator, from the site design): `/map/current.json` before a search,
+  the response's `map_generation` after it; marks only when they agree (L3). Plain GETs
+  only (pre-gzipped `.bin` files in production; no Range).
+- CSP: `web/csp.txt` is strict (`script-src 'self'`, `style-src 'self'`, no `blob:`, no
+  workers); the mocked e2e runs the build under it with 0 violations and proves the policy
+  is active. Topic outlines for the hit topics (L4) are a fade of the other topics in this
+  version, not drawn outlines.
+- The map pane loads lazily: the search page is 302 KB of JS, the map chunk 969 KB.
+
 ## 2. Live run against the local stack
 
 **What.** server-search from this branch in one temporary unit `p3-search-dev` on the
@@ -59,8 +76,9 @@ took place on 2026-12-15.
 - Through the dev proxy (`/api/search`, "Kalman filter for inertial navigation error
   estimation"): `fusion`, 5 hits, accessions `AD0851052`, `ADA117090`, `AD0851052`,
   `ADA462963`, `AD0674526`; `total_ms` 923; no `internal`.
-- Effect on the host: reads only; the containers are recorded in
-  `~/p3-dev/containers-before.txt` for the check at the end of the work block.
+- Effect on the host: reads only. At the end of the work block (after the user tried the
+  app): unit stopped, no java process and no `p3-*` unit left, port 8085 closed, the four
+  containers have the same ids as before.
 
 ## 3. Notes for P5 (no P3 change)
 
