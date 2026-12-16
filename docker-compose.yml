@@ -57,7 +57,13 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      # Qdrant opens 6333 only after it loads every collection: about 5 min for
+      # dtic_archive on the C240 (2026-12-15, P5 5a S4). With 20 s, compose marked
+      # it unhealthy after 80 s and did not start pdf-rag-http. Failures inside
+      # start_period do not count; the first healthy probe ends it early, and
+      # start_interval probes every 5 s meanwhile.
+      start_period: 15m
+      start_interval: 5s
 
   # Second Qdrant for the split query (P5 step 5f): only the pooled vectors
   # (<kb>_pages_pooled), on NVMe. Not started by default: enable the profile on
@@ -85,7 +91,8 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 15m   # as qdrant: the port opens only after the collections load
+      start_interval: 5s
 
   llama-server:
     # llama.cpp server. Mount a host directory of GGUF models and set
