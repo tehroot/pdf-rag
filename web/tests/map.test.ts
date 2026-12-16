@@ -4,7 +4,7 @@ import search from '../e2e/fixtures/search.json'
 import searchMap from '../e2e/fixtures/search-map.json'
 import { dotColors, dotRadii, topicRgb } from '../src/map/colors'
 import { pickGeneration } from '../src/map/data'
-import { marksOf, numberedMarks } from '../src/map/marks'
+import { drawOrder, marksOf, numberedMarks } from '../src/map/marks'
 import { fitView, WORLD } from '../src/map/view'
 
 describe('map generation (L3)', () => {
@@ -31,6 +31,13 @@ describe('numbered marks (depth 25–100)', () => {
     expect(numberedMarks(marks, null).map((x) => x.rank)).toEqual([1, 2, 10])
     expect(numberedMarks(marks, 57).map((x) => x.rank)).toEqual([1, 2, 10, 57])
     expect(numberedMarks(marks, 2).map((x) => x.rank)).toEqual([1, 2, 10])
+  })
+
+  it('draws the plain marks first and rank 1 last (on top); the active hit over all', () => {
+    expect(drawOrder(marks, null).map((x) => x.rank)).toEqual([100, 57, 11, 10, 2, 1])
+    expect(drawOrder(marks, 57).map((x) => x.rank)).toEqual([100, 11, 10, 2, 1, 57])
+    expect(drawOrder(marks, 2).map((x) => x.rank)).toEqual([100, 57, 11, 10, 1, 2])
+    expect(marks.map((x) => x.rank)).toEqual([1, 2, 10, 11, 57, 100]) // the input is not changed
   })
 })
 
