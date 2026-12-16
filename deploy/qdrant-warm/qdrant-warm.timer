@@ -1,0 +1,11 @@
+# Every 5 minutes (adjust OnUnitActiveSec; the threshold is in /etc/default/qdrant-warm).
+[Unit]
+Description=Run qdrant-warm every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
