@@ -9,6 +9,12 @@
   mapbuild assemble --export EXPORT --run RUN --gen g1 --out /tank/map/g1
   mapbuild build    = cluster + layout + labels + report (+ assemble with --out)
   mapbuild compare  RUN_A RUN_B --out PREFIX
+  mapbuild edges       --export EXPORT --gen-dir G --out OUT   M7 kind 1 (FAISS, exact)
+  mapbuild topic-graph --gen-dir G --out OUT                   M7 kind 3
+  mapbuild doc-graph   --gen-dir G --out OUT                   M7 kind D
+  mapbuild docpaths    --gen-dir G --out OUT                   M7 kind 2
+  mapbuild m7-report   --gen-dir G --out OUT
+  mapbuild relations   --gen-dir G --out OUT                   public manifest relations.json
 
 The build never writes /tank/map/current (the live pointer): the operator does that,
 with an atomic rename, after the generation passes its gate.
@@ -25,6 +31,8 @@ def main(argv=None):
     if argv and argv[0] == "export-chunks":
         from .export_chunks import main as m
         return m(argv[1:])
+    if argv and argv[0] in ("edges", "topic-graph", "doc-graph", "docpaths", "m7-report", "relations"):
+        return _m7(argv)
 
     ap = argparse.ArgumentParser(prog="mapbuild")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -106,6 +114,41 @@ def main(argv=None):
         if not a.gen:
             ap.error("--gen is needed with --out")
         S.assemble(exp, a.run, a.out, a.gen, a.cap)
+    return 0
+
+
+def _m7(argv):
+    """M7 relationships (plan §4.5): a g1 extension. --gen-dir = the published generation
+    folder (read only); --out = a work folder (the publish is an operator step)."""
+    from . import m7
+    ap = argparse.ArgumentParser(prog=f"mapbuild {argv[0]}")
+    ap.add_argument("--gen-dir", required=True)
+    ap.add_argument("--out", required=True)
+    if argv[0] == "edges":
+        ap.add_argument("--export", required=True)
+        ap.add_argument("--k", type=int, default=10)
+        ap.add_argument("--device", choices=["gpu", "cpu"], default="gpu")
+        ap.add_argument("--eval", type=int, default=2000)
+    if argv[0] == "topic-graph":
+        ap.add_argument("--top-per-topic", type=int, default=5)
+        ap.add_argument("--min-w", type=float, default=0.02)
+    if argv[0] == "doc-graph":
+        ap.add_argument("--slots", type=int, default=20)
+        ap.add_argument("--min-edges", type=int, default=2)
+        ap.add_argument("--common-docs", type=int, default=m7.COMMON_GROUP_DOCS)
+    a = ap.parse_args(argv[1:])
+    if argv[0] == "edges":
+        m7.edges(a.export, a.gen_dir, a.out, a.k, a.device, a.eval)
+    elif argv[0] == "topic-graph":
+        m7.topic_graph(a.gen_dir, a.out, a.top_per_topic, a.min_w)
+    elif argv[0] == "doc-graph":
+        m7.doc_graph(a.gen_dir, a.out, a.slots, a.min_edges, a.common_docs)
+    elif argv[0] == "docpaths":
+        m7.docpaths(a.gen_dir, a.out)
+    elif argv[0] == "relations":
+        m7.relations(a.gen_dir, a.out)
+    else:
+        m7.report(a.gen_dir, a.out)
     return 0
 
 
