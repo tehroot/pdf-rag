@@ -51,3 +51,8 @@ build/
 !/incoming/.gitkeep
 ### Cloudflare CLI local cache (account data) ###
 .cloudflare/
+
+### Python caches ###
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,26 @@
+# Template, not installed. Install only with the user's go (infra/README.md "Search worker").
+# Copy to /etc/systemd/system/ and replace REPLACE_WITH_USER with the worker's Unix user.
+# Absolute paths: in a system unit %h is root's home, not the home of User=.
+# From roman_imagery_pipeline deploy/cloud-worker/roman-cloud-worker.service.
+[Unit]
+Description=pdf-rag public search: home search worker (DynamoDB job table -> server-search -> S3)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=REPLACE_WITH_USER
+WorkingDirectory=/home/REPLACE_WITH_USER/pdf-rag-cloud
+# PDF_RAG_JOBS_TABLE, PDF_RAG_SITE_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+# (IAM user pdf-rag-search-worker). Mode 600, owned by the worker's user only.
+EnvironmentFile=/home/REPLACE_WITH_USER/.config/pdf-rag-search-worker.env
+ExecStart=/home/REPLACE_WITH_USER/pdf-rag-cloud/.venv/bin/pdf-rag-search-worker --name c240 --search-url http://127.0.0.1:8085
+Restart=on-failure
+RestartSec=30
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

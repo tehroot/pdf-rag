@@ -1,0 +1,204 @@
+"""API Lambda (api.py) against the simulated table and bucket."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+
+import pytest
+
+from conftest import beat
+from pdfrag_cloud import api, jobs
+from test_jwt import CLIENT, ISS, KEY, claims, jwk, token
+
+SECRET = "o" * 40
+
+
+@pytest.fixture
+def lam(aws, monkeypatch):
+    monkeypatch.setenv("ORIGIN_SECRET", SECRET)
+    monkeypatch.setenv("ANON_KEY_SECRET", "k" * 40)
+    monkeypatch.setenv("USER_POOL_ID", "us-east-1_TEST")
+    monkeypatch.setenv("USER_POOL_CLIENT_ID", CLIENT)
+    monkeypatch.setattr(api, "WAIT_S", 0.6)
+    monkeypatch.setattr(api, "_CLOUD", aws)
+    from pdfrag_cloud import jwt
+
+    monkeypatch.setattr(api, "_JWKS", jwt.Jwks(fetch=lambda: {"keys": [jwk(KEY, "k1")]}))
+    assert api.issuer() == ISS
+    beat(aws)
+    return aws
+
+
+def ev(method: str, path: str, body=None, auth: str | None = None, ip: str = "198.51.100.7:51000",
+       origin: str | None = SECRET, query: dict | None = None) -> dict:
+    h = {"cloudfront-viewer-address": ip}
+    if origin is not None:
+        h["x-origin-verify"] = origin
+    if auth is not None:
+        h["authorization"] = auth
+    return {"rawPath": path, "requestContext": {"http": {"method": method, "sourceIp": "130.176.0.1"}},
+            "headers": h, "body": json.dumps(body) if body is not None else None, "queryStringParameters": query}
+
+
+def call(e: dict) -> tuple[int, dict, dict]:
+    r = api.handler(e)
+    return r["statusCode"], (json.loads(r["body"]) if r.get("body") else {}), r["headers"]
+
+
+def finish_soon(cloud, result: str = '{"hits":[]}', status: str = "done", code: str | None = None,
+                delay: float = 0.15) -> threading.Thread:
+    """A fake worker: claims the first job it sees and ends it."""
+    def run():
+        time.sleep(delay)
+        for jid in cloud.poll(time.time()):
+            it = cloud.claim(jid, "w", time.time())
+            if it:
+                cloud.finish(it, "w", it["attempts"], status, time.time(),
+                             result=result if status == "done" else None, error_code=code)
+                return
+    t = threading.Thread(target=run)
+    t.start()
+    return t
+
+
+def test_origin_header_required_on_every_route(lam):
+    for path in ("/api/health", "/api/search", "/api/jobs/x"):
+        assert call(ev("GET", path, origin=None))[0] == 403
+        assert call(ev("GET", path, origin="wrong"))[0] == 403
+
+
+def test_anonymous_search_inline_result(lam):
+    t = finish_soon(lam, '{"hits":[{"rank":1}]}')
+    code, body, h = call(ev("POST", "/api/search", {"query": "radar"}))
+    t.join()
+    assert code == 200 and body == {"hits": [{"rank": 1}]}
+    assert h["Cache-Control"] == "no-store"
+
+
+def test_search_202_when_not_done_and_job_view(lam):
+    code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 202 and body["status"] == "queued"
+    code, view, _ = call(ev("GET", f"/api/jobs/{body['job_id']}"))
+    assert code == 200 and view["kind"] == "search" and view["status"] == "queued"
+    # another caller (other IP) gets the same 404 as an unknown id
+    assert call(ev("GET", f"/api/jobs/{body['job_id']}", ip="203.0.113.9:1"))[0] == 404
+
+
+def test_bad_body_codes(lam):
+    assert call(ev("POST", "/api/search", {"query": ""}))[1]["error"]["code"] == "query_empty"
+    assert call(ev("POST", "/api/search", {"query": "x", "top_k": 0}))[1]["error"]["code"] == "top_k_out_of_range"
+    e = ev("POST", "/api/search")
+    e["body"] = "{not json"
+    assert call(e)[0] == 400
+    e["body"] = json.dumps({"query": "x" * 70_000})
+    assert call(e)[0] == 413
+
+
+def test_home_offline_503_and_nothing_written(lam):
+    beat(lam, age=200)
+    lam.table.delete_item(Key={"id": "workers"})
+    beat(lam, age=200)
+    code, body, h = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 503 and body["error"]["code"] == "home_offline" and h["Retry-After"] == "30"
+    assert lam.counter(jobs.QUEUE_SHARED[0]) == 0
+
+
+def test_quota_429_with_limit_reset_and_nothing_written(lam, monkeypatch):
+    monkeypatch.setenv("LIMIT_ANONYMOUS_SEARCHES", "2")
+    for _ in range(2):
+        assert call(ev("POST", "/api/search", {"query": "radar"}))[0] == 202
+    code, body, h = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 429 and body["error"]["code"] == "quota_exceeded"
+    assert body["error"]["limit"] == 2 and body["error"]["reset_at"] == jobs.next_reset(time.time())
+    assert int(h["Retry-After"]) > 0
+    assert lam.counter(jobs.QUEUE_SHARED[0]) == 2          # the refused request wrote no job
+    # another /64 of the same IPv6 subscriber counts together; another network does not
+    assert call(ev("POST", "/api/search", {"query": "x"}, ip="2001:db8:1:2::5:443"))[0] == 202
+    assert call(ev("POST", "/api/search", {"query": "x"}, ip="2001:db8:1:2::9:443"))[0] == 202
+    assert call(ev("POST", "/api/search", {"query": "x"}, ip="2001:db8:1:2:ffff::1:443"))[0] == 429
+
+
+def test_queue_cap_shared_and_owner_reserve(lam, monkeypatch):
+    lam.table.put_item(Item={"id": jobs.QUEUE_SHARED[0], "n": jobs.QUEUE_SHARED[1]})
+    code, body, h = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 503 and body["error"]["code"] == "busy" and h["Retry-After"] == "10"
+    code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}, auth="Bearer " + token()))
+    assert code == 202
+    item = lam.get_job(body["job_id"])
+    assert item["dispatch"] == "o" and item["queue"] == jobs.QUEUE_OWNER[0] and item["tier"] == "owner"
+
+
+def test_tokens(lam):
+    assert call(ev("POST", "/api/search", {"query": "x"}, auth="Bearer bad.token.x"))[1]["error"]["code"] == "unauthorized"
+    assert call(ev("POST", "/api/search", {"query": "x"}, auth="Basic abc"))[0] == 401
+    no_group = token(claims(**{"cognito:groups": None}))
+    assert call(ev("POST", "/api/search", {"query": "x"}, auth="Bearer " + no_group))[0] == 401
+    member = token(claims(**{"cognito:groups": ["members"]}))
+    code, body, _ = call(ev("GET", "/api/health", auth="Bearer " + member))
+    assert code == 200 and body["tier"] == "member" and body["limits"] == {"searches": 500, "pages": 20000}
+
+
+def test_owner_job_is_polled_first(lam):
+    call(ev("POST", "/api/search", {"query": "anon"}))
+    _, body, _ = call(ev("POST", "/api/search", {"query": "owner"}, auth="Bearer " + token()))
+    assert lam.poll(time.time() + 1) == [body["job_id"]]
+
+
+def test_health(lam):
+    code, body, _ = call(ev("GET", "/api/health"))
+    assert code == 200 and body["status"] == "online" and body["tier"] == "anonymous"
+    assert body["limits"] == {"searches": 250, "pages": 10000} and body["queue"]["cap"] == 20
+
+
+def test_page_existing_302_and_counted(lam):
+    doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    lam.put_page(f"pages/{doc}/3/512.png", b"png")
+    code, _, h = call(ev("GET", f"/api/page/{doc}/3", query={"w": "512"}))
+    assert code == 302 and h["Location"] == f"/pages/{doc}/3/512.png"
+    _, body, _ = call(ev("GET", "/api/health"))
+    assert body["used"]["pages"] == 1
+
+
+def test_page_missing_job_then_302_and_dedupe(lam):
+    doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    code, body, h = call(ev("GET", f"/api/page/{doc}/3"))
+    assert code == 503 and body["error"]["code"] == "busy" and h["Retry-After"] == "2"
+    # the second request waits on the same job (pointer), no second job
+    call(ev("GET", f"/api/page/{doc}/3"))
+    assert len(lam.poll(time.time() + 1)) == 1
+    t = finish_soon(lam, '{"key":"x"}')
+    code, _, h = call(ev("GET", f"/api/page/{doc}/3"))
+    t.join()
+    assert code == 302 and h["Location"] == f"/pages/{doc}/3/1024.png"
+
+
+def test_page_bad_input(lam):
+    assert call(ev("GET", "/api/page/not-a-uuid/3"))[0] == 400
+    assert call(ev("GET", "/api/page/0f0e0d0c-0b0a-4909-8807-060504030201/3", query={"w": "300"}))[0] == 400
+
+
+def test_overlay_only_for_own_done_search(lam):
+    t = finish_soon(lam)
+    _, _, _ = call(ev("POST", "/api/search", {"query": "radar"}))
+    t.join()
+    rid = next(i["id"] for i in lam.table.scan()["Items"] if i.get("kind") == "search")
+    doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    assert call(ev("GET", f"/api/overlay/{rid}/{doc}/2", ip="203.0.113.9:1"))[0] == 404   # other caller
+    t = finish_soon(lam, '{"h":1}')
+    code, body, _ = call(ev("GET", f"/api/overlay/{rid}/{doc}/2"))
+    t.join()
+    assert code == 200 and body == {"h": 1}
+
+
+def test_worker_error_code_passes_through(lam):
+    t = finish_soon(lam, status="error", code="query_too_many_rows")
+    code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}))
+    t.join()
+    assert code == 400 and body["error"]["code"] == "query_too_many_rows"
+
+
+def test_unknown_routes_404(lam):
+    assert call(ev("GET", "/api/nothing"))[0] == 404
+    assert call(ev("DELETE", "/api/search"))[0] == 404

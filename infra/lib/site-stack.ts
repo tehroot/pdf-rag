@@ -1,4 +1,4 @@
-import { Annotations, CfnOutput, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
+import { Annotations, CfnOutput, CfnParameter, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
@@ -13,6 +13,12 @@ export interface SiteStackProps extends StackProps {
   readonly contentSecurityPolicy: string;
   /** X-Robots-Tag noindex, nofollow (until launch, decision Q4). */
   readonly noindex: boolean;
+  /**
+   * The public search API (pdf-rag-api): its execute-api host. When set, the stack adds the
+   * /api/* behavior (with the X-Origin-Verify header from the NoEcho parameter OriginSecret,
+   * the same value as in pdf-rag-api) and the /pages/* behavior.
+   */
+  readonly apiDomain?: string;
 }
 
 /**
@@ -26,7 +32,12 @@ export interface SiteStackProps extends StackProps {
  *   The operator uploads map/ with SSO (infra/README.md "Map publish");
  *   no GitHub role can write it.
  *
- * Later (P5, not here): a /api/* behavior to the broker; page images.
+ * - pages/<doc>/<page>/<w>.png  page images, made on demand by the home worker (immutable).
+ * - log/account/, log/anonymous/  the query log (never served; anonymous records expire
+ *   after 90 days, decision Q5).
+ *
+ * Behaviors: default -> site/ (SPA fallback), /map/* and /pages/* -> the bucket (no
+ * fallback), /api/* -> the HTTP API of pdf-rag-api (public-search-v2 §3).
  */
 export class SiteStack extends Stack {
   public readonly bucket: s3.Bucket;
@@ -47,6 +58,7 @@ export class SiteStack extends Stack {
       lifecycleRules: [
         { id: 'noncurrent-30d', noncurrentVersionExpiration: Duration.days(30) },
         { id: 'abort-incomplete-multipart', abortIncompleteMultipartUploadAfter: Duration.days(7) },
+        { id: 'anonymous-query-log-90d', prefix: 'log/anonymous/', expiration: Duration.days(90) },
       ],
       removalPolicy: RemovalPolicy.RETAIN,
     });
@@ -99,13 +111,15 @@ export class SiteStack extends Stack {
     // fallback: a missing map file stays an error, never HTML.
     const spa = new cloudfront.Function(this, 'Spa', {
       functionName: `${PREFIX}-site-spa`,
-      comment: 'Client routes (no file extension) -> /index.html',
+      comment: 'Client routes (no file extension) -> /index.html; never /api/, /map/, /pages/',
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(
         [
           'function handler(event) {',
           '  var request = event.request;',
-          "  var last = request.uri.substring(request.uri.lastIndexOf('/') + 1);",
+          '  var uri = request.uri;',
+          "  if (uri.indexOf('/api/') === 0 || uri.indexOf('/map/') === 0 || uri.indexOf('/pages/') === 0) { return request; }",
+          "  var last = uri.substring(uri.lastIndexOf('/') + 1);",
           "  if (last.indexOf('.') === -1) { request.uri = '/index.html'; }",
           '  return request;',
           '}',
@@ -121,6 +135,59 @@ export class SiteStack extends Stack {
       responseHeadersPolicy: headers,
     };
 
+    const additionalBehaviors: Record<string, cloudfront.BehaviorOptions> = {
+      '/map/*': { origin: mapOrigin, ...common },
+      // Page images made by the home worker (immutable objects); no SPA fallback.
+      '/pages/*': { origin: mapOrigin, ...common },
+    };
+    if (props.apiDomain) {
+      const originSecret = new CfnParameter(this, 'OriginSecret', {
+        type: 'String',
+        noEcho: true,
+        minLength: 32,
+        description: 'X-Origin-Verify value (the same as the OriginSecret of pdf-rag-api)',
+      });
+      // Authorization must be in the cache key to reach the origin; TTL 0..1 s and the API answers
+      // no-store, so nothing personal is cached (roman: Managed-Amplify-DefaultNoCookies).
+      const apiCache = new cloudfront.CachePolicy(this, 'ApiCache', {
+        cachePolicyName: `${PREFIX}-api`,
+        comment: 'pdf-rag /api/*: Authorization in the key, TTL 0..1 s',
+        defaultTtl: Duration.seconds(0),
+        minTtl: Duration.seconds(0),
+        maxTtl: Duration.seconds(1),
+        headerBehavior: cloudfront.CacheHeaderBehavior.allowList('Authorization'),
+        queryStringBehavior: cloudfront.CacheQueryStringBehavior.all(),
+        cookieBehavior: cloudfront.CacheCookieBehavior.none(),
+        enableAcceptEncodingGzip: true,
+        enableAcceptEncodingBrotli: true,
+      });
+      // The viewer address for the anonymous key; never Host (the execute-api origin needs its own).
+      const apiOriginRequest = new cloudfront.OriginRequestPolicy(this, 'ApiOriginRequest', {
+        originRequestPolicyName: `${PREFIX}-api`,
+        comment: 'pdf-rag /api/*: CloudFront-Viewer-Address, no Host',
+        headerBehavior: cloudfront.OriginRequestHeaderBehavior.allowList(
+          'CloudFront-Viewer-Address',
+          'Content-Type',
+          'Accept',
+        ),
+        queryStringBehavior: cloudfront.OriginRequestQueryStringBehavior.all(),
+        cookieBehavior: cloudfront.OriginRequestCookieBehavior.none(),
+      });
+      additionalBehaviors['/api/*'] = {
+        origin: new origins.HttpOrigin(props.apiDomain, {
+          protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+          originSslProtocols: [cloudfront.OriginSslPolicy.TLS_V1_2],
+          customHeaders: { 'X-Origin-Verify': originSecret.valueAsString },
+        }),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+        allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+        compress: true,
+        cachePolicy: apiCache,
+        originRequestPolicy: apiOriginRequest,
+        responseHeadersPolicy: headers,
+      };
+    }
+
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       comment: 'pdf-rag public site',
       domainNames: [props.siteDomain],
@@ -135,14 +202,12 @@ export class SiteStack extends Stack {
         ...common,
         functionAssociations: [{ function: spa, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
       },
-      additionalBehaviors: {
-        '/map/*': { origin: mapOrigin, ...common },
-      },
+      additionalBehaviors,
     });
 
     Annotations.of(this.distribution).acknowledgeWarning(
       '@aws-cdk/aws-cloudfront-origins:updateImportedBucketPolicyOac',
-      'Intended: this stack writes the bucket policy itself (site/* and map/* only).',
+      'Intended: this stack writes the bucket policy itself (site/*, map/*, pages/* only).',
     );
 
     const distributionArn = this.formatArn({
@@ -153,10 +218,14 @@ export class SiteStack extends Stack {
     });
     this.bucket.addToResourcePolicy(
       new iam.PolicyStatement({
-        sid: 'CloudFrontReadsSiteAndMapOnly',
+        sid: 'CloudFrontReadsSiteMapPagesOnly',
         principals: [new iam.ServicePrincipal('cloudfront.amazonaws.com')],
         actions: ['s3:GetObject'],
-        resources: [this.bucket.arnForObjects('site/*'), this.bucket.arnForObjects('map/*')],
+        resources: [
+          this.bucket.arnForObjects('site/*'),
+          this.bucket.arnForObjects('map/*'),
+          this.bucket.arnForObjects('pages/*'),
+        ],
         conditions: { StringEquals: { 'AWS:SourceArn': distributionArn } },
       }),
     );

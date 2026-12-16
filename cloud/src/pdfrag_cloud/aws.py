@@ -1,0 +1,296 @@
+"""The AWS side: the DynamoDB table pdf-rag-jobs (also the job queue) and the site bucket.
+
+One class for the API Lambda and the home worker, from roman's cloud/aws.py. boto3 only.
+Table layout (public-search-v2 §2):
+
+- job items: id = UUIDv7 (also the request_id for server-search). GSI "dispatch-lease"
+  (dispatch, lease_until), KEYS_ONLY and sparse: an item is in it only while "dispatch"
+  exists (queued or running). Classes "o" (owner), "m" (member), "a" (anonymous), polled
+  in that order. A worker queries dispatch = c AND lease_until < now: queued jobs
+  (lease_until = created) and running jobs whose worker stopped renewing the lease.
+- fencing: the claim adds 1 to "attempts" and returns it; every later write of that run has
+  the condition status = running AND worker = me AND attempts = mine.
+- quota counters: id = "q#<tier>#<s|p>#<who>#<YYYY-MM-DD>", attribute n, ttl.
+- queue counters: "a#queue" (members + anonymous, cap 20) and "a#owner" (owner reserve, 10).
+  Raised in the submit transaction; lowered in the transaction that ends the job.
+- page de-duplication: "pj#<doc>#<page>#<w>" -> the job that makes that page (short ttl).
+- worker heartbeats: id = "workers", map attribute w: {name: {...}}.
+- TTL ("ttl") only on final jobs and counters: a waiting job never expires.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from decimal import Decimal
+
+import boto3
+from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
+
+from . import jobs
+
+DISPATCH_INDEX = "dispatch-lease"
+LEASE_S = 60
+MAX_ATTEMPTS = 3
+PAGE_POINTER_S = 60
+
+
+def _dec(v):
+    if isinstance(v, float):
+        return Decimal(repr(v))
+    if isinstance(v, dict):
+        return {k: _dec(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_dec(x) for x in v]
+    return v
+
+
+def _undec(v):
+    if isinstance(v, Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    if isinstance(v, dict):
+        return {k: _undec(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_undec(x) for x in v]
+    return v
+
+
+def _cond_failed(e: ClientError) -> bool:
+    return e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException"
+
+
+def _tx_codes(e: ClientError) -> list:
+    if e.response.get("Error", {}).get("Code") != "TransactionCanceledException":
+        raise e
+    return [r.get("Code") for r in e.response.get("CancellationReasons") or []]
+
+
+class Cloud:
+    def __init__(self, table: str | None = None, bucket: str | None = None, region: str | None = None,
+                 session: boto3.Session | None = None, client_config=None):
+        """client_config: the worker passes timeouts, retries and account_id_endpoint_mode="disabled"
+        (the endpoint stays dynamodb.<region>.amazonaws.com, inside the LAB firewall's DYNAMODB ranges)."""
+        self.table_name = table or os.environ["PDF_RAG_JOBS_TABLE"]
+        self.bucket = bucket or os.environ["PDF_RAG_SITE_BUCKET"]
+        s = session or boto3.Session(region_name=region or os.environ.get("AWS_REGION", "us-east-1"))
+        kw = {"config": client_config} if client_config is not None else {}
+        self.table = s.resource("dynamodb", **kw).Table(self.table_name)
+        self.ddb = self.table.meta.client
+        self.s3 = s.client("s3", **kw)
+
+    # --- API side ---------------------------------------------------------------------------
+    def _count(self, key: str, limit: int, ttl: int | None) -> dict:
+        expr, names, vals = "ADD n :one", {}, {":one": 1, ":lim": limit}
+        if ttl is not None:
+            expr += " SET #ttl = :ttl"
+            names["#ttl"] = "ttl"
+            vals[":ttl"] = ttl
+        u = {"TableName": self.table_name, "Key": {"id": key}, "UpdateExpression": expr,
+             "ConditionExpression": "attribute_not_exists(n) OR n < :lim", "ExpressionAttributeValues": vals}
+        if names:
+            u["ExpressionAttributeNames"] = names
+        return {"Update": u}
+
+    def count_only(self, quota: tuple[str, int], now: float) -> bool:
+        """Count one unit on a quota counter without a job (a page that is already in S3)."""
+        try:
+            u = self._count(quota[0], quota[1], int(now + jobs.COUNTER_TTL_S))["Update"]
+            self.table.update_item(**{k: v for k, v in u.items() if k != "TableName"})
+            return True
+        except ClientError as e:
+            if _cond_failed(e):
+                return False
+            raise
+
+    def submit(self, item: dict, quota: tuple[str, int], queue: tuple[str, int], now: float,
+               page_pointer: str | None = None) -> str:
+        """In one transaction: one unit on the quota counter, one slot on the queue counter, the job,
+        and (page jobs) the de-duplication pointer. Returns "ok", "quota", "queue" or "pointer";
+        nothing is written unless "ok"."""
+        tx = [self._count(quota[0], quota[1], int(now + jobs.COUNTER_TTL_S)),
+              self._count(queue[0], queue[1], None),
+              {"Put": {"TableName": self.table_name, "Item": _dec(item), "ConditionExpression": "attribute_not_exists(id)"}}]
+        if page_pointer:
+            tx.append({"Put": {"TableName": self.table_name,
+                               "Item": {"id": page_pointer, "job": item["id"], "ttl": int(now + PAGE_POINTER_S)},
+                               "ConditionExpression": "attribute_not_exists(id) OR #ttl < :now",
+                               "ExpressionAttributeNames": {"#ttl": "ttl"},
+                               "ExpressionAttributeValues": {":now": int(now)}}})
+        try:
+            self.ddb.transact_write_items(TransactItems=tx)
+            return "ok"
+        except ClientError as e:
+            codes = _tx_codes(e)
+            for i, name in enumerate(("quota", "queue", "job", "pointer")):
+                if len(codes) > i and codes[i] == "ConditionalCheckFailed":
+                    if name == "job":
+                        raise
+                    return name
+            raise
+
+    def counter(self, key: str) -> int:
+        r = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item") or {}
+        return int(r.get("n", 0))
+
+    def get_job(self, jid: str) -> dict | None:
+        r = self.table.get_item(Key={"id": jid}, ConsistentRead=True).get("Item")
+        return _undec(r) if r else None
+
+    def page_pointer(self, key: str, now: float) -> str | None:
+        r = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item")
+        if r and int(r.get("ttl", 0)) >= now:
+            return r.get("job")
+        return None
+
+    def workers(self) -> dict:
+        it = self.table.get_item(Key={"id": "workers"}).get("Item") or {}
+        return _undec(it.get("w", {}))
+
+    def page_exists(self, key: str) -> bool:
+        try:
+            self.s3.head_object(Bucket=self.bucket, Key=key)
+            return True
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                return False
+            raise
+
+    # --- worker side --------------------------------------------------------------------------
+    def poll(self, now: float, limit: int = 10) -> list[str]:
+        """Claimable job ids of the first class (o, m, a) that has any. Eventually consistent;
+        the claim decides."""
+        for k in jobs.DISPATCH_ORDER:
+            r = self.table.query(IndexName=DISPATCH_INDEX, Limit=limit,
+                                 KeyConditionExpression=Key("dispatch").eq(k) & Key("lease_until").lt(_dec(now)))
+            ids = [i["id"] for i in r.get("Items", [])]
+            if ids:
+                return ids
+        return []
+
+    def claim(self, jid: str, worker: str, now: float, lease_s: float = LEASE_S) -> dict | None:
+        """Take a job (queued, or running with an expired lease). Adds 1 to attempts (the fencing
+        token). The new item, or None when another worker was first or the job changed."""
+        try:
+            r = self.table.update_item(
+                Key={"id": jid},
+                UpdateExpression="SET #s = :r, worker = :w, started = if_not_exists(started, :t), "
+                                 "lease_until = :lease ADD attempts :one",
+                ConditionExpression="attribute_exists(dispatch) AND lease_until < :t AND (#s = :q OR #s = :r)",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={":r": "running", ":q": "queued", ":w": worker, ":t": _dec(now),
+                                           ":lease": _dec(now + lease_s), ":one": 1},
+                ReturnValues="ALL_NEW")
+            return _undec(r["Attributes"])
+        except ClientError as e:
+            if _cond_failed(e):
+                return None
+            raise
+
+    def _fenced(self, worker: str, attempt: int) -> tuple[str, dict, dict]:
+        return ("#s = :running AND worker = :w AND attempts = :a", {"#s": "status"},
+                {":running": "running", ":w": worker, ":a": attempt})
+
+    def renew(self, jid: str, worker: str, attempt: int, now: float, lease_s: float = LEASE_S) -> bool:
+        cond, names, vals = self._fenced(worker, attempt)
+        try:
+            self.table.update_item(Key={"id": jid}, UpdateExpression="SET lease_until = :lease",
+                                   ConditionExpression=cond, ExpressionAttributeNames=names,
+                                   ExpressionAttributeValues={**vals, ":lease": _dec(now + lease_s)})
+            return True
+        except ClientError as e:
+            if _cond_failed(e):
+                return False
+            raise
+
+    def requeue(self, jid: str, worker: str, attempt: int, now: float, delay_s: float) -> bool:
+        """Back to the queue with no attempt penalty (server-search busy or down). Fenced."""
+        cond, names, vals = self._fenced(worker, attempt)
+        try:
+            self.table.update_item(Key={"id": jid},
+                                   UpdateExpression="SET #s = :q, lease_until = :l REMOVE worker ADD attempts :m",
+                                   ConditionExpression=cond, ExpressionAttributeNames=names,
+                                   ExpressionAttributeValues={**vals, ":q": "queued", ":l": _dec(now + delay_s), ":m": -1})
+            return True
+        except ClientError as e:
+            if _cond_failed(e):
+                return False
+            raise
+
+    def finish(self, item: dict, worker: str, attempt: int, status: str, now: float, result: str | None = None,
+               error_code: str | None = None) -> bool:
+        """End this run: final status, out of the dispatch index, TTL set, and the job's queue slot
+        released, in one transaction. Fenced: False when the job is no longer this run's."""
+        cond, names, vals = self._fenced(worker, attempt)
+        expr = "SET #s = :st, finished = :t, #ttl = :ttl"
+        names = {**names, "#ttl": "ttl"}
+        vals = {**vals, ":st": status, ":t": _dec(now), ":ttl": int(now + jobs.JOB_TTL_S)}
+        if result is not None:
+            expr += ", #res = :res"
+            names["#res"] = "result"
+            vals[":res"] = result
+        if error_code is not None:
+            expr += ", error_code = :e"
+            vals[":e"] = error_code
+        tx = [{"Update": {"TableName": self.table_name, "Key": {"id": item["id"]},
+                          "UpdateExpression": expr + " REMOVE dispatch", "ConditionExpression": cond,
+                          "ExpressionAttributeNames": names, "ExpressionAttributeValues": vals}},
+              {"Update": {"TableName": self.table_name, "Key": {"id": item.get("queue") or jobs.QUEUE_SHARED[0]},
+                          "UpdateExpression": "ADD n :m", "ExpressionAttributeValues": {":m": -1}}}]
+        try:
+            self.ddb.transact_write_items(TransactItems=tx)
+            return True
+        except ClientError as e:
+            codes = _tx_codes(e)
+            if codes and codes[0] == "ConditionalCheckFailed":
+                return False
+            raise
+
+    def heartbeat(self, name: str, info: dict, now: float) -> None:
+        self.table.update_item(Key={"id": "workers"}, UpdateExpression="SET w = if_not_exists(w, :empty)",
+                               ExpressionAttributeValues={":empty": {}})
+        self.table.update_item(Key={"id": "workers"}, UpdateExpression="SET w.#n = :i",
+                               ExpressionAttributeNames={"#n": name},
+                               ExpressionAttributeValues={":i": _dec({**info, "seen": now})})
+
+    def indexed(self, klass: str) -> int:
+        """Jobs of one dispatch class that are queued or running (index count; eventually consistent)."""
+        n, kw = 0, {}
+        while True:
+            r = self.table.query(IndexName=DISPATCH_INDEX, Select="COUNT",
+                                 KeyConditionExpression=Key("dispatch").eq(klass), **kw)
+            n += int(r.get("Count", 0))
+            if "LastEvaluatedKey" not in r:
+                return n
+            kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+
+    def reconcile(self, seen: dict) -> dict:
+        """Correct a queue counter that is higher than the jobs in the index (a lost decrement),
+        when it was too high at two checks in a row with the same value. `seen` is the state of the
+        last call; returns the new state. Conditional on the observed value (no race with a submit).
+        A counter that is too low is left alone: it lets a few more jobs in, nothing worse."""
+        state = {}
+        for key, classes in ((jobs.QUEUE_SHARED[0], ("m", "a")), (jobs.QUEUE_OWNER[0], ("o",))):
+            have = self.counter(key)
+            want = sum(self.indexed(c) for c in classes)
+            if have > want:
+                if seen.get(key) == have:
+                    try:
+                        self.table.update_item(Key={"id": key}, UpdateExpression="SET n = :w",
+                                               ConditionExpression="n = :h",
+                                               ExpressionAttributeValues={":w": want, ":h": have})
+                    except ClientError as e:
+                        if not _cond_failed(e):
+                            raise
+                else:
+                    state[key] = have
+        return state
+
+    def put_page(self, key: str, data: bytes) -> None:
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType="image/png",
+                           CacheControl="public, max-age=31536000, immutable")
+
+    def put_log(self, key: str, record: dict) -> None:
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=json.dumps(record, separators=(",", ":")).encode(),
+                           ContentType="application/json")

@@ -52,6 +52,7 @@ jobs:
         project:
           - sidecar
           - mapbuild # worker A (P1); skipped until mapbuild/pyproject.toml exists
+          - cloud # public search API Lambda + home search-worker (public-search-v2)
     defaults:
       run:
         working-directory: ${{ matrix.project }}

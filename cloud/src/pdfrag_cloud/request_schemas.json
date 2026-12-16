@@ -1,0 +1,91 @@
+{
+  "components": {
+    "schemas": {
+      "DocId": {
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "type": "string"
+      },
+      "PublicSearchRequest": {
+        "additionalProperties": false,
+        "description": "The public body of `POST /api/search` (browser, API client → broker). No\nrequest_id and no deadline: the broker sets them.\n",
+        "properties": {
+          "kb": {
+            "$ref": "#/components/schemas/SearchRequest/properties/kb"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SearchRequest/properties/mode"
+          },
+          "query": {
+            "$ref": "#/components/schemas/SearchRequest/properties/query"
+          },
+          "top_k": {
+            "$ref": "#/components/schemas/SearchRequest/properties/top_k"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "RequestId": {
+        "description": "UUIDv7 from the broker.",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "type": "string"
+      },
+      "SearchRequest": {
+        "additionalProperties": false,
+        "description": "The agent → server-search body only (the broker builds it from\n`PublicSearchRequest`). A public client never sends it.\n",
+        "properties": {
+          "deadline_ms": {
+            "description": "Absolute deadline, Unix epoch milliseconds. Work that starts after it gets 504.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kb": {
+            "default": "dtic_archive",
+            "description": "Must be on the allowlist (`search.public.kbs`).",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "text_only"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "description": "1–300 characters after NFKC and whitespace collapse (server side).",
+            "maxLength": 1200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "request_id": {
+            "$ref": "#/components/schemas/RequestId"
+          },
+          "top_k": {
+            "default": 5,
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "request_id",
+          "query"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "page_widths": [
+    256,
+    512,
+    1024
+  ],
+  "source": "openapi/search-v1.yaml",
+  "version": "1.0.0-draft.4"
+}
