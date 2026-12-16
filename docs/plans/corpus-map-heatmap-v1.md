@@ -811,15 +811,47 @@ Golden vector (document `0123abcd-…-00000000000a` with pages 1 and 2, document
 ffff00002a000000
 ```
 
+**Page positions CMPO, version 1.** The browser needs the map position of each neighbor of
+an edge by page index, and no public file gives it (the tiles are by area, `lookup.bin` is
+server side; found by worker B). `positions/{s}.bin`, the same shards as `pages/` and
+`edges/` (shard $s$ = page index $4096 s$ … $4096 s + 4095$).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMPO` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | record size, u16 = 8 |
+| 8 | 4 | first page index of the shard, u32 |
+| 12 | 4 | $n$, u32: pages in the shard |
+| 16 | $8n$ | per page, in page index order: x u16, y u16 (the `lookup.bin` fixed point, $x = u / 65535$), topic u16, reserved u16 = 0 |
+
+- 32,784 B per full shard; 229 shards, 7,482,336 B at g1. The values are the same as in
+  `lookup.bin` and `docpaths/` (the build reads them from the published `lookup.bin`).
+
+Golden vector (first page index 4096; pages (16384, 49151, topic 7) and (65535, 0, topic
+966)), 32 bytes:
+
+```text
+434d504f0100080000100000020000000040ffbf07000000ffff0000c6030000
+```
+
 **Relations manifest (public), `relations.json`.** `meta.json` of a generation is immutable
 (CloudFront serves `map/g1/*` with a one-year `immutable` cache), so it cannot announce the
 M7 files. The browser reads `relations.json` in the generation folder; **a 404 means "no
 relations for this generation"**, so older generations keep working. Built by
 `mapbuild relations` from `m7.json`.
 
+**Cache rule (coordinator, 2026-12-16, before any released client read it):**
+`relations.json` is a **mutable** manifest, because kinds can be added to a generation
+later (positions now, citations later). Serve it with `Cache-Control: no-cache`
+(revalidated by ETag) and invalidate it on each update. The data files it lists stay
+immutable (one-year `immutable` cache); a new kind adds new files and never changes old
+ones. The manifest carries `"cache_rule"` with this text.
+
 ```json
 {"format": "cmrelations", "version": 1, "generation": "g1",
  "hash_rule": "sha256 = of the file; for a folder: sha256 of the concatenated lower-case hex sha256 of its files in shard order",
+ "cache_rule": "this manifest is mutable (no-cache, ETag); the files it lists are immutable",
  "files": {
   "edges": {"format": "CMEG", "version": 1, "path": "edges/{shard}.bin", "shards": 229,
             "pages_per_shard": 4096, "k": 10, "lo": 0.5, "hi": 1.0, "bytes": 50486532, "sha256": "3c8450c1…"},
@@ -831,7 +863,9 @@ relations for this generation"**, so older generations keep working. Built by
                 "docs": 12163, "bytes": 1946096, "sha256": "b60447b0…"},
   "docpaths": {"format": "CMDP", "version": 1, "path": "docpaths/{xx}.bin", "shards": 256,
                "shard_key": "first byte of doc_id, 2 lower-case hex digits",
-               "bytes": 15253352, "sha256": "e64995d9…"}},
+               "bytes": 15253352, "sha256": "e64995d9…"},
+  "positions": {"format": "CMPO", "version": 1, "path": "positions/{shard}.bin", "shards": 229,
+                "pages_per_shard": 4096, "bytes": 7482336, "sha256": "e923d5e6…"}},
  "params": {"duplicate_cos": 0.99999, "common_group_docs": 20, "doc_min_edges": 2,
             "topic_top_per_topic": 5, "topic_min_w": 0.02}}
 ```
@@ -839,8 +873,8 @@ relations for this generation"**, so older generations keep working. Built by
 (The g1 values; the file has the full 64-digit hashes.)
 
 **M7 publish set** (the operator step adds it to the g1 folder and to S3 `map/g1/`):
-`relations.json`, `edges/`, `dup_groups.bin`, `topic_graph.json`, `doc_graph.bin`,
-`docpaths/`. All are public. `meta.json` is not rewritten (the generation stays
+`relations.json` (mutable), `edges/`, `dup_groups.bin`, `topic_graph.json`, `doc_graph.bin`,
+`docpaths/`, `positions/`. All are public. `meta.json` is not rewritten (the generation stays
 immutable). `m7.json` and the `*.stats.json` files are the build report: not published.
 
 ## 5. Front end (F, decided; the stack is a proposal)
