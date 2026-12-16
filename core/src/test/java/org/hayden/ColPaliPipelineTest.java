@@ -55,10 +55,10 @@ class ColPaliPipelineTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
         tmpRoot = Files.createTempDirectory("colpali-pipeline-");
-        pipeline = newPipeline(server.baseUrl(), tmpRoot.toString());
+        pipeline = newPipeline(("http://127.0.0.1:" + server.port()), tmpRoot.toString());
     }
 
     @AfterEach

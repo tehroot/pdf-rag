@@ -62,9 +62,9 @@ class QdrantBackendTest {
 
     @BeforeEach
     void start() throws Exception {
-        mock = new WireMockServer(options().dynamicPort());
+        mock = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         mock.start();
-        backend = newBackend(mock.baseUrl());
+        backend = newBackend(("http://127.0.0.1:" + mock.port()));
     }
 
     @AfterEach
@@ -272,7 +272,7 @@ class QdrantBackendTest {
     void deleteDocument_visualKb_deletesPagesAndImages() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-del-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
             // Seed two page images for the doc in the filesystem store.
             ColPaliPipeline pages = (ColPaliPipeline) getField(visualBackend, "pages");
             org.hayden.backend.qdrant.FilesystemPageImageStore store =
@@ -299,7 +299,7 @@ class QdrantBackendTest {
     void deleteKnowledgeBase_dropsCollectionsImagesAndQueuedJobs() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-kbdel-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
             ColPaliPipeline pages = (ColPaliPipeline) getField(visualBackend, "pages");
             org.hayden.backend.qdrant.FilesystemPageImageStore store =
                     (org.hayden.backend.qdrant.FilesystemPageImageStore) getField(pages, "imageStore");
@@ -471,7 +471,7 @@ class QdrantBackendTest {
     void ingest_visualEnabled_runsBothPipelinesAndAttachesPagesIngest() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-visual-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
 
             // Sidecar healthy.
             mock.stubFor(get(urlEqualTo("/healthz"))
@@ -536,7 +536,7 @@ class QdrantBackendTest {
     void ingest_visualEnabled_nonPdf_skipsVisualWithWarning() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-visual-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
 
             mock.stubFor(get(urlEqualTo("/healthz"))
                     .willReturn(aResponse().withStatus(200).withBody("{\"status\":\"ok\",\"ready\":true}")));
@@ -573,7 +573,7 @@ class QdrantBackendTest {
     void ingest_modeMismatch_existingVisualKb_throws() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-visual-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
 
             // KB already has both chunk and visual collections.
             mock.stubFor(get(urlEqualTo("/collections/existing"))
@@ -601,7 +601,7 @@ class QdrantBackendTest {
     void ingest_modeMismatch_existingTextOnlyKb_throws() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-visual-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
 
             // KB has chunks but no visual.
             mock.stubFor(get(urlEqualTo("/collections/text-only"))
@@ -628,7 +628,7 @@ class QdrantBackendTest {
     void ingest_visualRequested_sidecarDown_hardFails() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-visual-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
 
             // Sidecar unhealthy.
             mock.stubFor(get(urlEqualTo("/healthz"))
@@ -661,7 +661,7 @@ class QdrantBackendTest {
     void ingest_bigVisualPdf_ingestsTextSync_andQueuesVisualOnlyJob() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-split-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
             // 1-page PDF at threshold 1 → queue route.
             setField(visualBackend, "syncThresholdPages", 1);
 
@@ -716,7 +716,7 @@ class QdrantBackendTest {
     void ingest_noTextLayerPdf_visualRequested_queuesVisualWithZeroChunks() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-notext-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
             setField(visualBackend, "syncThresholdPages", 1);
 
             mock.stubFor(get(urlEqualTo("/healthz"))
@@ -772,7 +772,7 @@ class QdrantBackendTest {
     void ingestForWorker_visualJob_runsOnlyVisualSide() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-split-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
 
             mock.stubFor(get(urlEqualTo("/healthz"))
                     .willReturn(aResponse().withStatus(200).withBody("{\"status\":\"ok\",\"ready\":true}")));
@@ -819,7 +819,7 @@ class QdrantBackendTest {
     void ingestForWorker_legacyFullJob_runsBothPipelines() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-split-");
         try {
-            QdrantBackend visualBackend = newBackendWithVisual(mock.baseUrl(), tmpRoot);
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
 
             mock.stubFor(get(urlEqualTo("/healthz"))
                     .willReturn(aResponse().withStatus(200).withBody("{\"status\":\"ok\",\"ready\":true}")));

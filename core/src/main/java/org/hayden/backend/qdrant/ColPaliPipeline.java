@@ -407,17 +407,28 @@ public class ColPaliPipeline {
                 // Breaker open: the pooled instance failed recently; do not wait for the timeout again.
                 lastSplitFallbackNanos = System.nanoTime();
             } else {
+                boolean recorded = false;
                 try {
                     idLists = pooled.client().queryBatchIds(PooledQdrant.collectionName(req.kbName()),
                             prefetches, req.filter(), pooled.queryTimeout());
                     breakerResult(pass, false);
+                    recorded = true;
                 } catch (RuntimeException e) {
                     lastSplitFallbackNanos = System.nanoTime();
                     boolean fault = isInstanceFault(e);
                     breakerResult(pass, fault);
+                    recorded = true;
                     LOG.warnf("search visual kb=%s: split prefetch failed (%s); single-instance fallback%s",
                             req.kbName(), e.getMessage(),
                             fault ? "; split skipped for " + splitFallbackHoldSeconds + " s" : "");
+                } finally {
+                    // An Error (an OOM, for example) skips both calls above. A probe must still
+                    // release its slot, or the breaker stays open until a restart.
+                    if (!recorded && pass == BreakerPass.PROBE) {
+                        synchronized (breakerLock) {
+                            probeInFlight = false;
+                        }
+                    }
                 }
             }
             if (idLists != null) {

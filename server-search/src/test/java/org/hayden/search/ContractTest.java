@@ -58,7 +58,7 @@ class ContractTest {
 
     @BeforeEach
     void start() throws Exception {
-        mock = new WireMockServer(options().dynamicPort());
+        mock = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         mock.start();
         fx = new Fixture(mock, tmp);
     }
