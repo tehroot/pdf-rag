@@ -1,0 +1,107 @@
+{
+  "format": "cmtile",
+  "version": 1,
+  "generation": "t0",
+  "synthetic": true,
+  "map_space": "[0,1]^2, x to the right, y down; uniform scale, aspect kept, 1 % margin",
+  "n_points": 600,
+  "tiles": {
+    "path": "tiles/{z}/{x}/{y}.bin",
+    "index": "tiles/index.json",
+    "zmax": 3,
+    "cap": 64,
+    "header_bytes": 24,
+    "record_bytes": 12
+  },
+  "pages": {
+    "path": "pages/{shard}.bin",
+    "per_shard": 4096,
+    "shards": 1,
+    "header_bytes": 16,
+    "entry_bytes": 36
+  },
+  "docs": {
+    "path": "docs.bin",
+    "entries": 40,
+    "without_accession": 1
+  },
+  "topics": [
+    {
+      "id": 0,
+      "region": 0,
+      "size": 60,
+      "terms": ["infrared", "imagery"],
+      "center": [0.330131, 0.489679]
+    },
+    {
+      "id": 1,
+      "region": 0,
+      "size": 60,
+      "terms": ["radar", "aperture"],
+      "center": [0.75381, 0.170038]
+    },
+    {
+      "id": 2,
+      "region": 0,
+      "size": 78,
+      "terms": ["histogram", "contrast"],
+      "center": [0.396624, 0.593954]
+    },
+    {
+      "id": 3,
+      "region": 1,
+      "size": 87,
+      "terms": ["kalman", "navigation"],
+      "center": [0.208792, 0.275441]
+    },
+    {
+      "id": 4,
+      "region": 1,
+      "size": 71,
+      "terms": ["fpga", "pipeline"],
+      "center": [0.666507, 0.727285]
+    },
+    {
+      "id": 5,
+      "region": 1,
+      "size": 81,
+      "terms": ["focal", "array"],
+      "center": [0.604412, 0.35873]
+    },
+    {
+      "id": 6,
+      "region": 2,
+      "size": 74,
+      "terms": ["signal", "processor"],
+      "center": [0.228669, 0.574303]
+    },
+    {
+      "id": 7,
+      "region": 2,
+      "size": 89,
+      "terms": ["equalization", "detector"],
+      "center": [0.451035, 0.731781]
+    }
+  ],
+  "regions": [
+    {
+      "id": 0,
+      "size": 198,
+      "terms": ["infrared", "imagery"],
+      "topics": [0, 1, 2]
+    },
+    {
+      "id": 1,
+      "size": 239,
+      "terms": ["kalman", "navigation"],
+      "topics": [3, 4, 5]
+    },
+    {
+      "id": 2,
+      "size": 163,
+      "terms": ["signal", "processor"],
+      "topics": [6, 7]
+    }
+  ],
+  "publish_set": ["meta.json", "tiles/", "pages/", "docs.bin"]
+}

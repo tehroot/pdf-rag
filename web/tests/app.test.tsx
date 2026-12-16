@@ -15,7 +15,10 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 function renderAt(path: string, fetchImpl: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(fetchImpl)
+  // No map files here: jsdom has no WebGL; the map has its own unit tests and the e2e.
+  const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+    url.startsWith('/map/') ? Promise.resolve(new Response(null, { status: 404 })) : fetchImpl(url, init),
+  )
   vi.stubGlobal('fetch', fetchMock)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -46,7 +49,7 @@ describe('search view', () => {
     expect(screen.getByText('No text for this page.')).toBeTruthy()
     expect(screen.getByText(/weak match/)).toBeTruthy()
 
-    const [url, init] = fetchMock.mock.calls[0] ?? []
+    const [url, init] = fetchMock.mock.calls.find(([u]) => !String(u).startsWith('/map/')) ?? []
     expect(url).toBe('/api/search')
     expect(JSON.parse(String(init?.body))).toEqual({ query: 'infrared', mode: 'auto' })
   })
@@ -59,7 +62,7 @@ describe('search view', () => {
 
     expect(await screen.findByText('No results.')).toBeTruthy()
     expect(screen.getByText(/Page image matching is not available now/)).toBeTruthy()
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+    expect(JSON.parse(String(fetchMock.mock.calls.find(([u]) => u === '/api/search')?.[1]?.body))).toEqual({
       query: 'radar',
       mode: 'text_only',
     })
