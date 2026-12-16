@@ -240,9 +240,23 @@ add f32 reads; not measured.
 | H1 | `mdadm` 4.4 installed (`--no-install-recommends`: no MTA, so `mdmonitor` cannot send mail; open item). Guards by serial passed; ADATA `2L422LAE14UP` wiped (old `pftest` XFS); SN770 `24274K808533` had no signature. L2ARC drives not touched |
 | H2 | `/dev/md/pooled` (md127), RAID 1, metadata 1.2, internal bitmap, in `mdadm.conf`, initramfs updated. Resync about 100 min at about 158 MB/s (default md speed limits) |
 | H3 | XFS label `qdpooled` (an XFS label has 12 characters maximum: the first run stopped at `-L qdrant-pooled`), mounted at `/srv/qdrant-pooled` (`noatime,nofail`, fstab by UUID); udev rule `70-md-pooled-readahead.rules` sets read-ahead to 64 KiB (at 60 it ran before `63-md-raid-arrays.rules` sets `MD_NAME` and did not match); `mdcheck_start`/`mdcheck_continue` and `fstrim` timers active; 2 GiB direct read after a cache drop: 2.5 GB/s (during the resync) |
-| H4–H7 | not started |
+| H4 | host repo `c8b8e25`; `.env`: `COMPOSE_PROFILES=pooled`, `QDRANT_POOLED_DATA_DIR=/srv/qdrant-pooled`; `qdrant-pooled` v1.19.2 started alone (`--no-deps`), ports 127.0.0.1:6335/6336; no key 401, full key 200, read-only PUT 403; main Qdrant untouched |
+| H5 | image `pdf-rag-pdf-rag-http:3288e39` built on the Mac (`buildx`, linux/amd64; the build first failed: `server-http/Dockerfile` missed `server-search/pom.xml` since P2, fixed in PR #19), loaded on the C240 (host id `sha256:05a4e4ef…`); previous image tagged `pre-h5-2026-12-15` (`sha256:2b526202d572…`); `QDRANT_POOLED_URL=http://qdrant-pooled:6333`, `INGEST_COLPALI_POOLED_WRITE=true`; only `pdf-rag-http` recreated (18 s down). Check 10/10: a probe ingest landed 3 points in both instances, pooled layout correct, `DELETE /kb` cleared both |
+| H6 | resync ended 23:41 (the `md127` limit raised to 1 GB/s for the last 20 %, then back to the default). `create` + measurement: 86 points/s with one stream (≈ 3 h). Two bottlenecks removed: (1) `qdrant-pooled` built HNSW during the load (up to 22 cores): `indexing_threshold` 0 for the load; (2) the Python client was GIL-bound (8 threads = 100 % of one core): one process per UUID range (PRs #23, #24). 8 processes: 641 points/s; full run 00:26:45–00:50:01, 934,834 points; verify: exact counts equal, 1,000/1,000 sample points identical. Latency during the copy: warm 0.21 → 0.26 s. Then `indexing_threshold` 20,000 + `max_optimization_threads` 16; HNSW build 00:51–02:28 (≈ 98 min, 15–52 cores; a PATCH mid-build would cancel it, so no change) |
+| H7 | gates and decision: plan §4 ("H7 result and decision"). `.env`: `INGEST_COLPALI_SPLIT_QUERY=true`, `COLPALI_PREFETCH_HNSW_EF=384`; only `pdf-rag-http` recreated (02:57:30–02:57:42). Each MCP search makes one `points/query/batch` on the pooled instance and one rerank on the main one; 5 hits, no warnings. **Fallback test:** `qdrant-pooled` stopped: 3/3 searches answered (5 hits) with the warning `visual split query fell back to the single-instance path (pooled instance unavailable)`, 3.84–3.95 s each (normal 0.8–1.0 s; the extra ≈ 3 s is the split timeout); green again 11 s after `docker start`; then no warnings. RAM available 131 GB |
 
 ### Open items
+
+- The fallback costs the full 3 s split timeout on every search while the pooled instance is
+  down. Proposal: a circuit breaker (skip the split for some seconds after a fallback).
+- `COLPALI_PREFETCH_HNSW_EF=384` also applies to the fallback path on the main instance, and
+  server-search needs the same value when it runs as a C240 service (5b/5c).
+- Flaky test `ColPaliPipelineSplitTest.pooledWriteOff_ingestNeverCallsPooled` (one WireMock
+  404 in worker B's run, 2026-12-16): not reproducible (5 random-order runs passed). The 404
+  body was `not found`, which is not WireMock's unmatched-request text, so the request most
+  likely reached another listener on the same port (several agents' processes on one Mac;
+  Java resolves `localhost` to 127.0.0.1, then `::1`). Hardening later: WireMock bound to
+  127.0.0.1 and `127.0.0.1` URLs in the tests.
 
 - md alerts reach only the journal: no MTA on the C240, and none is installed. Planned:
   `PROGRAM` in `mdadm.conf` runs a script that logs each event (`logger -t mdadm-event`)
