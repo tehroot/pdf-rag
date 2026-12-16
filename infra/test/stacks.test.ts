@@ -1,7 +1,7 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import { ApiStack } from '../lib/api-stack';
+import { ApiStack, MAX_HELD_LAMBDAS, ROUTE_LIMITS } from '../lib/api-stack';
 import { BudgetStack } from '../lib/budget-stack';
 import { CertStack } from '../lib/cert-stack';
 import { DashboardStack } from '../lib/dashboard-stack';
@@ -300,9 +300,10 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
     });
   });
 
-  test('Lambda: Python 3.13 arm64, 15 s, origin check enforced, secrets from NoEcho parameters', () => {
+  test('Lambda: Python 3.13 arm64, 10 s, origin check enforced, secrets from NoEcho parameters', () => {
     const fn = (Object.values(ta.findResources('AWS::Lambda::Function'))[0] as any).Properties;
-    expect(fn).toMatchObject({ Runtime: 'python3.13', Architectures: ['arm64'], Timeout: 15, Handler: 'pdfrag_cloud.api.handler' });
+    expect(fn).toMatchObject({ Runtime: 'python3.13', Architectures: ['arm64'], Timeout: 10, Handler: 'pdfrag_cloud.api.handler' });
+    expect(fn.Environment.Variables).toMatchObject({ WAIT_S: '5', PAGE_WAIT_S: '0', OVERLAY_WAIT_S: '0' });
     expect(fn.Environment.Variables.ORIGIN_CHECK).toBe('enforce');
     expect(fn.Environment.Variables.ORIGIN_SECRET).toEqual({ Ref: 'OriginSecret' });
     expect(fn.Environment.Variables.ANON_KEY_SECRET).toEqual({ Ref: 'AnonKeySecret' });
@@ -311,7 +312,7 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
     expect(params.AnonKeySecret).toMatchObject({ NoEcho: true, MinLength: 32 });
   });
 
-  test('HTTP API: 5 routes, no authorizer, stage 10 rps / burst 20, health 2 / 5', () => {
+  test('HTTP API: 5 routes, no authorizer, a throttle on each route', () => {
     const keys = Object.values(ta.findResources('AWS::ApiGatewayV2::Route')).map((r: any) => r.Properties.RouteKey);
     expect(keys.sort()).toEqual(
       [
@@ -326,8 +327,24 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
     ta.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
       StageName: '$default',
       DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 },
-      RouteSettings: { 'GET /api/health': { ThrottlingBurstLimit: 5, ThrottlingRateLimit: 2 } },
     });
+  });
+
+  test('route throttles: every route limited; held Lambdas sum(burst + rate x hold) <= 7 (finding 16)', () => {
+    const stage = (Object.values(ta.findResources('AWS::ApiGatewayV2::Stage'))[0] as any).Properties;
+    const keys = Object.values(ta.findResources('AWS::ApiGatewayV2::Route')).map((r: any) => r.Properties.RouteKey);
+    expect(Object.keys(stage.RouteSettings).sort()).toEqual(keys.sort());
+    let held = 0;
+    for (const k of keys) {
+      const rs = stage.RouteSettings[k];
+      expect(rs).toEqual({ ThrottlingBurstLimit: ROUTE_LIMITS[k].burst, ThrottlingRateLimit: ROUTE_LIMITS[k].rate });
+      expect(rs.ThrottlingBurstLimit).toBeGreaterThanOrEqual(1);
+      held += rs.ThrottlingBurstLimit + rs.ThrottlingRateLimit * ROUTE_LIMITS[k].holdS;
+    }
+    expect(held).toBeLessThanOrEqual(MAX_HELD_LAMBDAS + 1e-9);
+    // the search hold time covers its wait: WAIT_S + 1 s
+    const fn = (Object.values(ta.findResources('AWS::Lambda::Function'))[0] as any).Properties;
+    expect(ROUTE_LIMITS['POST /api/search'].holdS).toBeGreaterThanOrEqual(Number(fn.Environment.Variables.WAIT_S) + 1);
   });
 
   test('worker user: table, its index, pages/ and log/ only; no access key; boundary', () => {

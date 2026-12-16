@@ -2,14 +2,19 @@
 
 Routes (CloudFront sends /api/* here; there is no JWT authorizer, so anonymous calls pass):
   POST /api/search                           PublicSearchRequest -> 200 SearchResponse or 202 job
-  GET  /api/page/{doc_id}/{page}?w=          302 to /pages/{doc_id}/{page}/{w}.png; 503 while it is made
-  GET  /api/overlay/{request_id}/{doc}/{page} the caller's own search job -> 200 Overlay or 202 job
+  GET  /api/page/{doc_id}/{page}?w=          302 to /pages/{doc_id}/{page}/{w}.png; 503 at once while it is made
+  GET  /api/overlay/{request_id}/{doc}/{page} the caller's own search job -> 200 Overlay or 202 job (at once)
   GET  /api/jobs/{id}                        the caller's own job
   GET  /api/health                           status, queue, the caller's tier, limits and use today
 
 Order per request: origin header (all routes) -> token, if one is sent (401 when not valid,
 never a fall-back to anonymous) -> tier -> checks -> home heartbeat (503 home_offline) -> one
 transaction (quota + queue slot + job). Refused = nothing written.
+
+Lambda time (finding 16): the account runs at most 10 Lambdas at once, shared with roman. A request
+holds one while it waits for its job, so only search waits (WAIT_S); page and overlay answer at once
+(503 + Retry-After 1, or 202) and the client asks again. The route throttles in infra/lib/api-stack.ts
+keep the sum of (burst + rate x hold time) at or below 7.
 """
 
 from __future__ import annotations
@@ -23,7 +28,10 @@ import time
 from . import jobs, schema
 from .jobs import ApiError
 
-WAIT_S = float(os.environ.get("WAIT_S", "12"))
+WAIT_S = float(os.environ.get("WAIT_S", "5"))                   # search: then 202 + job polling
+PAGE_WAIT_S = float(os.environ.get("PAGE_WAIT_S", "0"))         # page: then 503 busy + Retry-After
+OVERLAY_WAIT_S = float(os.environ.get("OVERLAY_WAIT_S", "0"))   # overlay: then 202 + job polling
+PAGE_RETRY_AFTER = "1"
 WAIT_STEP_S = 0.2
 OFFLINE_S = 90
 
@@ -164,8 +172,10 @@ def submit(c, kind: str, spec: dict, who: dict, unit: str, now: float, page_poin
     return "ok", item
 
 
-def wait(c, jid: str, context=None) -> dict | None:
-    """Read the job (strongly consistent) every 0.2 s until it is final or WAIT_S passed."""
+def wait(c, jid: str, context=None, limit_s: float | None = None) -> dict | None:
+    """Read the job (strongly consistent) every 0.2 s until it is final or limit_s (default WAIT_S)
+    passed. With limit_s 0: one read."""
+    limit_s = WAIT_S if limit_s is None else limit_s
     t0 = time.time()
     while True:
         item = c.get_job(jid)
@@ -175,7 +185,7 @@ def wait(c, jid: str, context=None) -> dict | None:
                 if item.get("started") and item.get("finished"):
                     metric("ClaimToDoneMs", round((item["finished"] - item["started"]) * 1000), "Milliseconds")
             return item
-        left = WAIT_S - (time.time() - t0)
+        left = limit_s - (time.time() - t0)
         if context is not None:
             left = min(left, context.get_remaining_time_in_millis() / 1000 - 1.5)
         if left <= 0:
@@ -236,28 +246,37 @@ def page(event: dict, who: dict, now: float, context, doc_id: str, page_s: str) 
     location = {"Location": "/" + key}
     c = cloud()
     unit_quota = (jobs.quota_key(who["tier"]["tier"], "p", who["owner"], now), limit(who["tier"]["tier"], "p"))
-    if c.page_exists(key):
+    pointer = f"pj#{doc_id}#{page_no}#{w}"
+
+    def pay(ptr: dict | None) -> None:
+        """One page unit, except for the caller that paid for the job that makes this page: its
+        retries (503 at once, then again until 302) are free while the pointer lives."""
+        if ptr is not None and ptr.get("owner") == who["owner"]:
+            return
         if not c.count_only(unit_quota, now):
             raise quota_error(who, "p", now)
+
+    if c.page_exists(key):
+        pay(c.page_pointer(pointer, now))
         return resp(302, headers={**location, "Cache-Control": "public, max-age=5"})
-    pointer = f"pj#{doc_id}#{page_no}#{w}"
-    jid = c.page_pointer(pointer, now)
-    if jid is None:
+    ptr = c.page_pointer(pointer, now)
+    if ptr is None:
         res, item = submit(c, "page", {"doc_id": doc_id, "page": page_no, "w": w}, who, "p", now, pointer)
         if res == "ok":
             jid = item["id"]
-        else:                        # another caller wrote the pointer first: count, then wait on that job
-            if not c.count_only(unit_quota, now):
-                raise quota_error(who, "p", now)
-            jid = c.page_pointer(pointer, now)
-    elif not c.count_only(unit_quota, now):      # another caller's job makes this page: count, then wait
-        raise quota_error(who, "p", now)
-    done = wait(c, jid, context) if jid else None
+        else:                        # another caller wrote the pointer first: pay, then use that job
+            ptr = c.page_pointer(pointer, now)
+            pay(ptr)
+            jid = ptr["job"] if ptr else None
+    else:                            # a job makes this page now (this caller's or another's)
+        pay(ptr)
+        jid = ptr["job"]
+    done = wait(c, jid, context, PAGE_WAIT_S) if jid else None
     if done is not None and done["status"] == "done":
         return resp(302, headers={**location, "Cache-Control": "public, max-age=5"})
     if done is not None and done["status"] == "error":
         raise job_error(done)
-    return resp(503, ApiError("busy").body(), {"Retry-After": "2"})
+    return resp(503, ApiError("busy").body(), {"Retry-After": PAGE_RETRY_AFTER})
 
 
 def overlay(event: dict, who: dict, now: float, context, rid: str, doc_id: str, page_s: str) -> dict:
@@ -273,7 +292,7 @@ def overlay(event: dict, who: dict, now: float, context, rid: str, doc_id: str, 
     if s is None or s.get("kind") != "search" or s.get("owner") != who["owner"] or s.get("status") != "done":
         raise ApiError("not_found")
     _, item = submit(c, "overlay", {"request_id": rid, "doc_id": doc_id, "page": page_no}, who, "p", now)
-    done = wait(c, item["id"], context)
+    done = wait(c, item["id"], context, OVERLAY_WAIT_S)
     if done is None or done["status"] not in jobs.FINAL:
         return accepted(done or item)
     if done["status"] == "error":
@@ -336,6 +355,9 @@ def handler(event: dict, context=None) -> dict:
         if e.code == "unauthorized":
             metric("Refused", 1, Reason="unauthorized")
         return err(e)
+    except jobs.Conflict:  # parallel writes on the same counter, still after the retries: never 500
+        metric("Refused", 1, Reason="conflict")
+        return err(ApiError("busy", headers={"Retry-After": "1"}))
     except Exception as e:  # noqa: BLE001 - the client gets the fixed internal text only
         print(f"ERROR {type(e).__name__}: {e}")
         return err(ApiError("internal"))

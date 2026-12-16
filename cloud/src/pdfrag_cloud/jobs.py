@@ -63,6 +63,10 @@ ERRORS = {
 }
 
 
+class Conflict(Exception):
+    """A DynamoDB write still met a transaction conflict after its retries; nothing was written."""
+
+
 class ApiError(Exception):
     """A refused request: HTTP status, contract code, the fixed text, optional extra fields."""
 
