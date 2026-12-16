@@ -1,0 +1,81 @@
+# Corpus map P3: web/ (run doc, in progress)
+
+Worker B, branch `corpus-map/p3-web` (from 1c1c9cf). Plan: corpus map §5, §6 (P3).
+App doc: [../../../web/README.md](../../../web/README.md).
+
+| Gate item (§6) | State |
+|---|---|
+| Vitest passes | PASS (Mac): 37 tests: overlay decode, components, dev proxy, fixtures vs the YAML, map format readers |
+| Playwright passes, mocked API (CI) | PASS (Mac, Chromium): 5 tests |
+| Playwright passes against the local stack | PASS (2026-12-15): `npm run e2e:live`, 1/1 (section 2) |
+| The user tries it | OPEN: the app ran at http://127.0.0.1:5175 for the user |
+| Map view, L4 marks, M6 click | OPEN: the format readers are done (§1b); the view waits for the `g1` publish set |
+
+## 1. What exists
+
+- Search view (`/`, URL state `?q`, `?mode`), result list with page thumbnails
+  (`GET /api/page?w=256`), weak-match note, fallback note for `visual_unavailable`.
+- Page view (`/page/:docId/:page?rid=&q=`): the page at 1024 px, the overlay from
+  `GET /api/overlay` as a canvas (one pixel per square, bilinear up-scale by the browser),
+  opacity slider, messages for an expired or missing highlight, previous / next page.
+  Without `rid` (for example a page opened from the map later), no overlay call.
+- Dev proxy `web/dev/brokerProxy.ts`: the broker stand-in (`PublicSearchRequest` in,
+  `request_id` + `deadline_ms` added, `internal` removed from every response).
+- Contract: `PublicSearchRequest` added to `openapi/search-v1.yaml` (draft 3, Q1);
+  the Java `ContractTest` checks it too.
+
+## 1b. Map format readers (before g1)
+
+`web/src/map/formats.ts` reads the CMTL tiles, the CMPG page shards and `docs.bin` (plan
+§4.1, worker A). The fixtures in `web/tests/fixtures/map/` were written by worker A's own
+encoders (`mapbuild/formats.py`, run read only with `python -B` from its venv; script in
+[scripts/make_map_fixtures.py](scripts/make_map_fixtures.py)); `expected.json` holds the
+INPUTS (six pages with real `UuidV5.forPage` keys). The readers decode them back to the
+inputs: positions within one tile cell, topics, page indices, the page table (shard size
+4,096 and 4), the accessions (also "no accession"). So the byte layout is proven on both
+sides. The map view itself waits for the `g1` publish set.
+
+## 2. Live run against the local stack
+
+**What.** server-search from this branch in one temporary unit `p3-search-dev` on the
+C240 (root because the page PNGs are root 0600; `MemoryMax=4G`, `-Xmx2g`, bind
+127.0.0.1:8085, Qdrant read only), an ssh tunnel from the Mac, `npm run e2e:live`, then
+the user tries the app at http://127.0.0.1:5175. The unit stops at the end of the work
+block.
+
+**Commands.** [scripts/dev-server.sh](scripts/dev-server.sh) and `web/README.md`.
+
+**State.** The first start was refused by this session's permission check: the go came
+through the coordinator session. The user then gave the go in this session, and the run
+took place on 2026-12-15.
+
+**Results.**
+
+- Unit `p3-search-dev` active; healthz 200 on the host and through the tunnel (`ready`,
+  tomoro @ bf790bd, bge-small-en-v1.5, `map_generation` null: no `/tank/map` yet).
+- `npm run e2e:live`: 1/1 pass. One benchmark query; the search response in the browser
+  has no `internal` and has a `request_id`; a hit with a thumbnail opens its page; the
+  overlay canvas draws.
+- Through the dev proxy (`/api/search`, "Kalman filter for inertial navigation error
+  estimation"): `fusion`, 5 hits, accessions `AD0851052`, `ADA117090`, `AD0851052`,
+  `ADA462963`, `AD0674526`; `total_ms` 923; no `internal`.
+- Effect on the host: reads only; the containers are recorded in
+  `~/p3-dev/containers-before.txt` for the check at the end of the work block.
+
+## 3. Notes for P5 (no P3 change)
+
+- **Bind a request_id to its client.** The broker should accept an overlay request only
+  from the client (session or key) that made the search. Otherwise a shared
+  `/page/…?rid=` URL lets another person fetch overlays for someone else's query for
+  10 minutes. server-search cannot check this; the broker can.
+- The dev proxy's 20 s deadline imitates the broker's low-capacity deadline
+  (public-search §4.4); production takes the broker's value.
+
+## 4. Decisions in this phase
+
+| # | Decision | Source |
+|---|---|---|
+| Q1 | `PublicSearchRequest` in the contract; the broker and the dev proxy add `request_id` + `deadline_ms` | coordinator, 2026-12-15 |
+| Q2 | TypeScript 5.9.3 (openapi-typescript needs the TS 5 API); reason in `web/README.md` | coordinator, 2026-12-15 |
+| — | Node ≥ 22.22: react-router 8.5, jsdom 31 and undici need it; the user's nvm default (22.17) is older, so local work uses the Homebrew Node 26 | worker B |
+| — | The map pane goes into `/`, beside the list (L4) | coordinator, 2026-12-15 |
