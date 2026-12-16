@@ -68,6 +68,16 @@ def test_cmdp_golden():
     assert d["records"]["page"].tolist() == [5, 9, 4096]
 
 
+CMPO_HEX = "434d504f0100080000100000020000000040ffbf07000000ffff0000c6030000"
+
+
+def test_cmpo_golden():
+    buf = F.encode_positions_shard(4096, [16384, 65535], [49151, 0], [7, 966])
+    assert buf.hex() == CMPO_HEX and len(buf) == 32
+    d = F.decode_positions_shard(buf)
+    assert d["first"] == 4096 and d["records"]["topic"].tolist() == [7, 966]
+
+
 def test_components():
     lab = m7.components(7, np.array([5, 1, 3]), np.array([3, 2, 0]))
     assert lab.tolist() == [0, 1, 1, 0, 4, 0, 6]
@@ -132,6 +142,7 @@ def m7run(tmp_path_factory):
     m7.topic_graph(gen, out)
     m7.doc_graph(gen, out, m=6, common=20)
     m7.docpaths(gen, out)
+    m7.positions(gen, out)
     rep = m7.report(gen, out)
     m7.relations(gen, out)
     return {"gen": gen, "out": out, "rep": rep, "n": n, "docs": docs}
@@ -217,6 +228,23 @@ def test_m7_relations(m7run):
     hs = "".join(hashlib.sha256(open(os.path.join(out, "docpaths", f"{i:02x}.bin"), "rb").read()).hexdigest()
                  for i in range(256))
     assert f["docpaths"]["sha256"] == hashlib.sha256(hs.encode()).hexdigest()
+    hs = "".join(hashlib.sha256(open(os.path.join(out, "positions", f"{i}.bin"), "rb").read()).hexdigest()
+                 for i in range(f["positions"]["shards"]))
+    assert f["positions"]["sha256"] == hashlib.sha256(hs.encode()).hexdigest()
+    assert f["positions"]["format"] == "CMPO" and "mutable" in man["cache_rule"]
     assert f["edges"]["k"] == 5 and f["doc_graph"]["m"] == 6 and f["docpaths"]["shards"] == 256
     assert man["params"] == {"duplicate_cos": 0.99999, "common_group_docs": 20, "doc_min_edges": 2,
                              "topic_top_per_topic": 5, "topic_min_w": 0.02}
+
+
+def test_m7_positions(m7run):
+    gen = m7.Gen(m7run["gen"])
+    n, seen = gen.n, 0
+    for sidx in range(-(-n // F.PAGES_PER_SHARD)):
+        d = F.decode_positions_shard(open(os.path.join(m7run["out"], "positions", f"{sidx}.bin"), "rb").read())
+        r = d["records"]
+        sl = slice(d["first"], d["first"] + len(r))
+        assert np.array_equal(r["x"], gen.x16[sl]) and np.array_equal(r["y"], gen.y16[sl])
+        assert np.array_equal(r["topic"], gen.topic[sl]) and not r["reserved"].any()
+        seen += len(r)
+    assert seen == n
