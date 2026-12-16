@@ -9,6 +9,10 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: /mocked\.spec\.ts$/,
   fullyParallel: true,
+  // The map tests render WebGL in software (SwiftShader), which is CPU-bound: more parallel
+  // browsers make each one slower than the default 5 s expect timeout. Fewer workers and 10 s.
+  workers: process.env.CI ? 2 : 3,
+  expect: { timeout: 10_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

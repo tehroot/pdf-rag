@@ -283,3 +283,39 @@ export class DocPathShard {
     return Array.from({ length: this.docs }, (_, i) => bytesToUuid(this.bytes, 16 + 24 * i))
   }
 }
+
+// ---- CMPO page positions (by page index; proposal accepted 2026-12-16, worker A writes the final table) --
+
+export class PositionShard {
+  readonly first: number
+  readonly count: number
+  private readonly view: DataView
+
+  private constructor(first: number, count: number, view: DataView) {
+    this.first = first
+    this.count = count
+    this.view = view
+  }
+
+  static parse(buf: ArrayBuffer): PositionShard {
+    const v = magic(buf, 'CMPO', 'positions')
+    const size = v.getUint16(6, true)
+    if (size !== 8) throw new FormatError(`positions: record size ${size}, expected 8`)
+    const first = v.getUint32(8, true)
+    const n = v.getUint32(12, true)
+    length(buf, 16 + 8 * n, 'positions')
+    return new PositionShard(first, n, v)
+  }
+
+  /** Map position (map space) and topic of a page index, or null when it is not in this shard. */
+  positionOf(pageIndex: number): { x: number; y: number; topic: number } | null {
+    const i = pageIndex - this.first
+    if (!Number.isInteger(i) || i < 0 || i >= this.count) return null
+    const o = 16 + 8 * i
+    return {
+      x: this.view.getUint16(o, true) / 65535,
+      y: this.view.getUint16(o + 2, true) / 65535,
+      topic: this.view.getUint16(o + 4, true),
+    }
+  }
+}

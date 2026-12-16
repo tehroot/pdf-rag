@@ -472,7 +472,10 @@ test('document path (M7 kind 2): selecting a dot or a hit draws its document in 
   await expect(page.getByTestId('selection-card')).toContainText('Document: 15 pages on the map', {
     timeout: 15_000,
   })
-  expect(requests).toEqual(['/map/t0/docpaths/0a.bin']) // one shard, one GET
+  // its own shard, plus the shards of at most 10 related documents (shown by default)
+  expect(requests).toContain('/map/t0/docpaths/0a.bin')
+  expect(new Set(requests).size).toBeLessThanOrEqual(11)
+  expect(requests.length).toBe(new Set(requests).size) // each shard once (cached)
 
   // a search mark: its hit's document (6f1c0c3e…)
   await page.goto('/?q=infrared&hit=1')
@@ -553,4 +556,109 @@ test('topic interest filter (M7 step 1b): words, all words, uncheck, region, rel
   await page.getByTestId('topics-panel').getByRole('button', { name: 'Clear the topic filter' }).click()
   await expect(page).not.toHaveURL(/topics=/)
   await expect(map).toHaveAttribute('data-emphasis', '2,5,7')
+})
+
+test('Relations (M7 step 3): panel kinds, page edges, hops, strength, scope, related documents, focus', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.goto('/?mx=0.6&my=0.35&mz=3&sel=489_0.60000_0.35000_5')
+  const map = page.getByTestId('map')
+  await expect(page.getByTestId('selection-card')).toContainText('ADB123456, page 1')
+
+  // the panel offers the kinds of relations.json; the topic links are off by default
+  await page.getByRole('button', { name: 'Relations' }).click()
+  const panel = page.getByTestId('relations-panel')
+  for (const k of ['Similar pages', 'Same document', 'Related documents'])
+    await expect(panel.getByRole('checkbox', { name: k })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: 'Topic links' })).not.toBeChecked()
+
+  // kind 1: the selected page's 10 neighbors; 2 hops adds theirs (capped at 200)
+  await expect(map).toHaveAttribute('data-edges', '10')
+  await panel.getByRole('radio', { name: /^2/ }).click()
+  await expect.poll(async () => Number(await map.getAttribute('data-edges'))).toBeGreaterThan(10)
+  expect(Number(await map.getAttribute('data-edges'))).toBeLessThanOrEqual(200)
+  await expect(page).toHaveURL(/hops=2/)
+  await panel.getByRole('radio', { name: /^1/ }).click()
+  await expect(map).toHaveAttribute('data-edges', '10')
+
+  // minimum strength: fewer lines
+  await panel.getByRole('slider').fill('0.95')
+  await expect.poll(async () => Number(await map.getAttribute('data-edges'))).toBeLessThan(10)
+  await panel.getByRole('slider').fill('0')
+  await expect(map).toHaveAttribute('data-edges', '10')
+
+  // scope: only neighbors in the selected topic
+  await panel.getByRole('combobox').selectOption('topic')
+  await expect.poll(async () => Number(await map.getAttribute('data-edges'))).toBeLessThanOrEqual(10)
+  await panel.getByRole('combobox').selectOption('all')
+
+  // kind D: related documents of the selected page's document
+  await expect.poll(async () => Number(await map.getAttribute('data-related'))).toBeGreaterThan(0)
+  await expect(page.getByTestId('selection-card')).toContainText(/Related: \S+ · \d+ %/)
+
+  // document focus: its pages (and its related documents' pages) keep their color
+  await page.getByTestId('selection-card').getByRole('button', { name: 'Focus this document' }).click()
+  await expect(page).toHaveURL(/[?&]doc=0a0b0c0d-1111-5222-8333-444455556666/)
+  await expect.poll(async () => Number(await map.getAttribute('data-focus'))).toBeGreaterThanOrEqual(15)
+  await expect(panel).toContainText('Document focus: ADB123456')
+  await panel.getByRole('button', { name: 'Clear focus' }).click()
+  await expect(map).toHaveAttribute('data-focus', '0')
+
+  // switching a kind off removes its lines
+  await panel.getByRole('checkbox', { name: 'Similar pages' }).click()
+  await expect(map).toHaveAttribute('data-edges', '0')
+  await expect(page).toHaveURL(/rel=/)
+})
+
+test('topic links (kind 3) show only when the map is zoomed out', async ({ page }) => {
+  await mockApi(page)
+  const tg = JSON.parse(fixture('map/t0/topic_graph.json').toString()) as { links: unknown[] }
+  await page.goto('/?mx=0.5&my=0.5&mz=0&rel=sim,doc,reldoc,topic')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-topic-links', String(tg.links.length))
+  await page.goto('/?mx=0.5&my=0.5&mz=3&rel=sim,doc,reldoc,topic')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  await expect(map).toHaveAttribute('data-topic-links', '0')
+})
+
+test('identical pages (CMDU): the card counts them; "Show identical pages" links them', async ({ page }) => {
+  const { DupGroups, DocPathShard } = await import('../src/map/m7formats')
+  const buf = (name: string) => {
+    const b = fixture(`map/t0/${name}`)
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
+  }
+  // the first duplicate group of t0 (3 pages of one document) and the position of its first page
+  const groups = DupGroups.parse(buf('dup_groups.bin'))
+  const { readdirSync } = await import('node:fs')
+  const dir = new URL('./fixtures/map/t0/docpaths/', import.meta.url)
+  let target: { pageIndex: number; x: number; y: number; topic: number; members: number[] } | null = null
+  for (const f of readdirSync(dir)) {
+    const shard = DocPathShard.parse(buf(`docpaths/${f}`))
+    for (const id of shard.docIds())
+      for (const p of shard.pathOf(id) ?? []) {
+        const m = groups.membersOf(p.pageIndex)
+        if (!target && m.length === 3) target = { ...p, members: m }
+      }
+  }
+  expect(target).not.toBeNull()
+  const t = target!
+  await mockApi(page)
+  await page.goto(
+    `/?mx=${t.x}&my=${t.y}&mz=3&sel=${t.pageIndex}_${t.x.toFixed(5)}_${t.y.toFixed(5)}_${t.topic}`,
+  )
+  const card = page.getByTestId('selection-card')
+  await expect(card).toContainText('2 identical pages elsewhere')
+  await card.getByRole('button', { name: 'Show identical pages' }).click()
+  await expect(page.getByTestId('map')).toHaveAttribute('data-dup-links', '2')
+  await expect(page).toHaveURL(/dups=1/)
+})
+
+test('a generation without relations.json: the panel says so and offers nothing', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/map/t0/relations.json', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/?mx=0.6&my=0.35&mz=3&sel=489_0.60000_0.35000_5')
+  await page.getByRole('button', { name: 'Relations' }).click()
+  await expect(page.getByTestId('relations-panel')).toContainText('This map has no relations yet.')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-edges', '0')
 })
