@@ -155,5 +155,13 @@ class ContractTest {
                 "{\"request_id\":\"" + Fixture.RID + "\",\"query\":\"q\",\"filter\":{}}"))).isNotEmpty();
         assertThat(schema("SearchRequest").validate(JSON.readTree(
                 "{\"request_id\":\"" + Fixture.RID + "\",\"query\":\"q\",\"mode\":\"colpali_only\"}"))).isNotEmpty();
+
+        // The public body (browser → broker): no request_id, no deadline.
+        assertThat(schema("PublicSearchRequest").validate(JSON.readTree(
+                "{\"query\":\"q\",\"top_k\":5,\"mode\":\"text_only\"}"))).isEmpty();
+        assertThat(schema("PublicSearchRequest").validate(JSON.readTree(
+                "{\"request_id\":\"" + Fixture.RID + "\",\"query\":\"q\"}"))).as("request_id is the broker's").isNotEmpty();
+        assertThat(schema("PublicSearchRequest").validate(JSON.readTree(
+                "{\"query\":\"q\",\"deadline_ms\":1}"))).isNotEmpty();
     }
 }
