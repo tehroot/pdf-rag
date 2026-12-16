@@ -178,19 +178,17 @@ and `Site` with the new value in the same session (requests fail with 403 betwee
 
 ### Search worker on the C240 (each step needs the user's go)
 
-```bash
-# 1. Access key (SSO, the operator): never in the repository, only in the env file.
-aws iam create-access-key --user-name pdf-rag-search-worker --profile pdf-rag
-# 2. On the C240, as the worker's user:
-install -m 600 /dev/null ~/.config/pdf-rag-search-worker.env     # then fill it (deploy/search-worker/*.env.example)
-python3 -m venv ~/pdf-rag-cloud/.venv && ~/pdf-rag-cloud/.venv/bin/pip install <repo>/cloud
-# 3. Foreground test, then the service (deploy/search-worker/pdf-rag-search-worker.service).
-~/pdf-rag-cloud/.venv/bin/pdf-rag-search-worker --name c240
-```
+The procedure is in [docs/runs/p5-api/README.md](../docs/runs/p5-api/README.md) "Step A7
+procedure": system user `pdf-rag-worker`, a root-owned venv in `/opt/pdf-rag-search-worker`
+with hash-pinned dependencies (`deploy/search-worker/requirements.txt`), the env file
+`/etc/pdf-rag/search-worker.env` (root:root 0600, read by systemd only), and the sandboxed unit
+`deploy/search-worker/pdf-rag-search-worker.service` (the model is roman's `roman-cloud-worker`).
 
-The worker needs outbound HTTPS to DynamoDB and S3 us-east-1 only (the LAB rule of
-2026-12-09 exists) and `server-search` on `127.0.0.1:8085`. Rotate the key as roman does
-(create the new key, update the env file, restart, delete the old key).
+The worker needs outbound HTTPS to DynamoDB and S3 us-east-1 only (roman's LAB egress
+rules for both exist) and `server-search` on `127.0.0.1:8085`.
+Each heartbeat reports whether `server-search` answers `/healthz`; the broker counts only a
+ready worker as online. Rotate the key as roman does (create the new key, update the env file,
+restart, delete the old key).
 
 ## Site deploy (GitHub Actions)
 

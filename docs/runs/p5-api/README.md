@@ -116,6 +116,18 @@ Findings of the deploy:
 8. The two secrets were generated into a mode-600 scratch file for A4/A5 and deleted after A5;
    CloudFormation keeps them (NoEcho) for later deploys.
 
+Findings of the A7 preparation (2026-12-16, code only):
+
+9. **The heartbeat did not check server-search.** With the worker up and server-search down (the
+   5b cutover, a Qdrant restart), the broker said "online" and took jobs; each job went back to
+   the queue every 2 s until it expired after 120 s (`deadline_expired`), and the caller's quota
+   was used. Now each heartbeat (30 s) reads `GET /healthz` (timeout 3 s) and writes `ready`; the
+   Lambda counts a worker as online only when `ready` is not false. Effect: server-search down →
+   503 `home_offline` within about 30 s. The Lambda part needs an Api deploy (A7b).
+10. **An answer that stopped in the body ended the job with `internal`.** `http.client.IncompleteRead`
+    is not an `OSError`, so the worker treated it as a failed job. Now it is "unavailable": the job
+    goes back to the queue with no attempt penalty, as for a 503 or a timeout.
+
 ## Steps that need the user's go (A7, A8 after 5b)
 
 `export AWS_PROFILE=pdf-rag AWS_REGION=us-east-1`. Values in angle brackets are read at run
@@ -129,5 +141,141 @@ time and never committed.
 | A4 | table, Lambda, HTTP API, worker user | `npx cdk deploy Api --exclusively --parameters OriginSecret=<hex> --parameters AnonKeySecret=<hex>` (done) |
 | A5 | `/api/*`, `/pages/*`, policies, lifecycle, SPA exclusions | `npx cdk deploy Site --exclusively --parameters OriginSecret=<the same hex>` (done) |
 | A6 | dashboard | `npx cdk deploy Dashboard --exclusively` |
-| A7 | worker key + env file + service on the C240 | infra/README.md "Search worker on the C240" |
+| A7 | worker user, venv, env file, service on the C240 | "Step A7 procedure" below |
+| A7b | Api: the readiness check (finding 9) and the limit-0 fix in the live Lambda | `npx cdk diff --method template Api`, then `npx cdk deploy Api --exclusively` (the NoEcho parameters keep their previous values) |
 | A8 | gate (plan §6, 5c) | owner and anonymous searches on dtic.…; 429 and 503 paths; worker stopped → 503 `home_offline` |
+
+## Step A7 procedure (prepared 2026-12-16; runs after 5b, each block with the user's go)
+
+```mermaid
+flowchart LR
+  subgraph Mac["Mac (operator, SSO profile pdf-rag)"]
+    K["create-access-key<br/>→ mode-600 file"] --> E[env file]
+    WH["uv build --wheel cloud<br/>pip download (hash-pinned)"]
+  end
+  subgraph C240["C240 10.40.0.167"]
+    ENV["/etc/pdf-rag/search-worker.env<br/>root:root 0600"]
+    V["/opt/pdf-rag-search-worker/.venv<br/>root-owned"]
+    U["pdf-rag-search-worker.service<br/>User=pdf-rag-worker, sandbox"]
+    SS["server-search 127.0.0.1:8085<br/>(worker D, 5b)"]
+  end
+  E -- scp, then install, shred --> ENV
+  WH -- scp --> V
+  ENV -- "read by systemd only" --> U
+  V --> U
+  U -- "/healthz each 30 s,<br/>/v1/search, page, overlay" --> SS
+  U -- "HTTPS: DynamoDB, S3 us-east-1<br/>(roman's LAB egress rules)" --> AWS[(pdf-rag-jobs, site bucket)]
+```
+
+| Part | Value | Why |
+|---|---|---|
+| Unix user | `pdf-rag-worker` (system, no login, no home files) | as roman's `roman-worker`: no access to the user's or roman's files |
+| code | `/opt/pdf-rag-search-worker/.venv`, root-owned | the worker cannot change its own code |
+| dependencies | `deploy/search-worker/requirements.txt` (boto3 1.45.1 and 6 more, `--require-hashes`) | the exact reviewed versions; no build backend on the host (the wheel is built on the Mac) |
+| env file | `/etc/pdf-rag/search-worker.env`, root:root 0600 | systemd reads it before it drops to `User=`; `InaccessiblePaths` hides it from the process |
+| unit | `deploy/search-worker/pdf-rag-search-worker.service` | `MemoryHigh` 256M, `MemoryMax` 384M (roman's worker peaks at 122 MB), `TasksMax` 64, `Restart=on-failure` 30 s, roman's sandbox; `/srv`, `/tank`, roman's files hidden |
+| egress | exists: DynamoDB us-east-1 (from the C240), S3 us-east-1 (from LAB) | roman's rules, read 2026-12-16; no firewall change |
+| idle cost (estimate) | 3 index queries per poll, about 1 poll/s: about 7.8 M queries/month, $0.5–1/month on-demand | the empty queue is the normal state |
+
+`J=root@10.30.0.1`, `H=<user>@10.40.0.167`, `PW=~/.config/cisco-utils/c240.pw`. Values in
+angle brackets are read at run time and never committed.
+
+**0. Checks, read only.**
+
+```bash
+ssh -J $J $H 'curl -4 -s -o /dev/null -w "ddb %{http_code}\n" https://dynamodb.us-east-1.amazonaws.com/;
+  curl -4 -s -o /dev/null -w "s3 %{http_code}\n" https://s3.amazonaws.com/;
+  curl -s 127.0.0.1:8085/healthz; echo; python3 --version'
+# expect: ddb 200, s3 any code but 000, healthz ready=true split_query=on (D's service, not the dev unit), Python >= 3.11
+```
+
+**1. On the Mac: the wheel and the hash-pinned wheels.**
+
+```bash
+W=$(mktemp -d) && uv build --wheel --out-dir $W cloud
+python3 -m pip download --require-hashes --only-binary :all: --platform manylinux2014_x86_64 \
+  --python-version 3.13 -r deploy/search-worker/requirements.txt -d $W/wheels
+shasum -a 256 $W/*.whl            # record it in the results
+scp -r -J $J $W $H:/home/<user>/pdf-rag-search-worker-dist
+scp -J $J deploy/search-worker/requirements.txt deploy/search-worker/pdf-rag-search-worker.service \
+  $H:/home/<user>/pdf-rag-search-worker-dist/
+```
+
+**2. On the C240 (root): user, venv, unit file.** Write the commands to a script file first
+(c240 skill: no script on sudo's stdin), then `sudo -S -p "" sh <file>`.
+
+```sh
+set -eu
+D=/home/<user>/pdf-rag-search-worker-dist
+id pdf-rag-worker 2>/dev/null || useradd --system --user-group --home-dir /var/lib/pdf-rag-search-worker \
+  --no-create-home --shell /usr/sbin/nologin pdf-rag-worker
+install -d -m 755 -o root -g root /opt/pdf-rag-search-worker
+python3 -m venv /opt/pdf-rag-search-worker/.venv
+/opt/pdf-rag-search-worker/.venv/bin/pip install --no-index --require-hashes --only-binary :all: \
+  --find-links $D/wheels -r $D/requirements.txt
+/opt/pdf-rag-search-worker/.venv/bin/pip install --no-index --no-deps $D/pdfrag_cloud-0.1.0-py3-none-any.whl
+install -m 644 -o root -g root $D/pdf-rag-search-worker.service /etc/systemd/system/
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/pdf-rag-search-worker.service
+```
+
+**3. The access key and the env file.** The secret never goes to the terminal, the transcript or
+the repository.
+
+```bash
+# Mac (SSO). umask 077: the files are mode 600.
+umask 077; S=$(mktemp -d)
+aws iam create-access-key --user-name pdf-rag-search-worker --profile pdf-rag \
+  --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text > $S/k
+A=$(aws sts get-caller-identity --profile pdf-rag --query Account --output text)
+{ read -r id sec < $S/k
+  printf 'PDF_RAG_JOBS_TABLE=pdf-rag-jobs\nPDF_RAG_SITE_BUCKET=pdf-rag-site-%s-us-east-1\nAWS_REGION=us-east-1\n' "$A"
+  printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$id" "$sec"; } > $S/search-worker.env
+scp -J $J $S/search-worker.env $H:/home/<user>/search-worker.env
+rm -P $S/k $S/search-worker.env && rmdir $S
+# C240 (root):
+#   install -d -m 700 -o root -g root /etc/pdf-rag
+#   install -m 600 -o root -g root /home/<user>/search-worker.env /etc/pdf-rag/search-worker.env
+#   shred -u /home/<user>/search-worker.env
+```
+
+`shred` on an SSD does not guarantee that the old blocks are gone. The copy exists for less
+than a minute, in a home that only the operator can read.
+
+**4. Start and check.**
+
+```bash
+sudo systemctl enable --now pdf-rag-search-worker
+journalctl -u pdf-rag-search-worker -n 20          # "waiting for jobs", no "not ready"
+systemd-analyze security pdf-rag-search-worker     # record the score
+aws dynamodb get-item --table-name pdf-rag-jobs --key '{"id":{"S":"workers"}}' --profile pdf-rag
+#   w.c240: ready true, seen within 30 s
+curl -s https://dtic.vampirevampirevampire.com/api/health    # status "online"
+```
+
+Then A8 (gate). After some searches: `systemctl show pdf-rag-search-worker -p MemoryPeak -p TasksCurrent`.
+
+**Rollback.** `systemctl disable --now pdf-rag-search-worker` (the broker answers 503
+`home_offline` within 90 s); `aws iam update-access-key --status Inactive` then
+`delete-access-key` for the key; remove `/etc/pdf-rag/search-worker.env`,
+`/opt/pdf-rag-search-worker`, the unit file (`daemon-reload`), and `userdel pdf-rag-worker`.
+
+**Key rotation** (as roman): create the second key (an IAM user has at most 2), write the new
+env file (step 3), `systemctl restart`, check the heartbeat, then delete the old key.
+
+### Tests for A7 (local)
+
+`cloud/tests/test_worker_stub.py`: the worker against a stub of server-search that checks each
+request of the worker and each body of the stub against `openapi/search-v1.yaml`
+(`SearchRequest`, `SearchResponseInternal`, `Overlay`, `Error`, `Health`).
+
+| Case | Expected | Result |
+|---|---|---|
+| 200 search, page, overlay | done; the stored result validates as `SearchResponse` / `Overlay`; no contract break | pass |
+| 503 `busy`, 503 `backend_unavailable` | back to the queue, attempts 0, slot kept, worker waits 2 s | pass |
+| 504 `deadline_expired`, 400 `query_too_many_rows` | job ends with that code, slot released | pass |
+| no answer, half a body then nothing, half a body then close (× search, page, overlay) | back to the queue before the stub answers; no `pages/` object | pass (the "close" case failed before finding 10) |
+| `/healthz` 200 ready, 503, 200 ready=false, no answer, nothing on the port | heartbeat `ready` true / false / false / false / false | pass |
+| Lambda: fresh heartbeat with ready=false | 503 `home_offline`, health "offline"; ready=true → "online" | pass |
+
+`cloud` pytest: 99 passed (77 before).
