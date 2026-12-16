@@ -24,9 +24,12 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: pdf-rag-boundary
+      # Description is IMMUTABLE on AWS::IAM::ManagedPolicy: a change forces a
+      # replacement, which fails on the fixed name (S1, 2026-12-15). Keep the text.
+      # Current content: the GitHub change-set role and the GitHub site deploy role.
       Description: >-
         Permissions boundary: the most that any role created by a pdf-rag stack
-        can do. Today: the GitHub change-set role and the GitHub site deploy role.
+        can do. Today: assume the pdf-rag CDK bootstrap roles (GitHub deploy role).
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -305,21 +308,37 @@ Resources:
         Version: "2012-10-17"
         Statement:
           # ---- ACM: certificates tagged project=pdf-rag (site + login domain) ----
-          - Sid: AcmRequestTagged
+          # CloudFormation requests the certificate WITHOUT tags, then tags it in
+          # a second call (S3, 2026-12-15). So the request is limited by its names,
+          # and the tag call by the tag it adds.
+          - Sid: AcmRequestSiteNames
             Effect: Allow
-            Action:
-              - acm:RequestCertificate
-              - acm:AddTagsToCertificate
+            Action: acm:RequestCertificate
+            Resource: "*"
+            Condition:
+              ForAllValues:StringEquals:
+                acm:DomainNames:
+                  - dtic.vampirevampirevampire.com
+                  - auth.dtic.vampirevampirevampire.com
+          - Sid: AcmTagWithProject
+            Effect: Allow
+            Action: acm:AddTagsToCertificate
             Resource: "*"
             Condition:
               StringEquals:
                 aws:RequestTag/project: pdf-rag
-          - Sid: AcmManageTagged
+          # Read without a tag condition: CloudFormation describes the new
+          # certificate before it adds the tags (S3, 2026-12-15).
+          - Sid: AcmRead
             Effect: Allow
             Action:
               - acm:DescribeCertificate
-              - acm:DeleteCertificate
               - acm:ListTagsForCertificate
+            Resource: !Sub arn:${AWS::Partition}:acm:${AWS::Region}:${AWS::AccountId}:certificate/*
+          - Sid: AcmManageTagged
+            Effect: Allow
+            Action:
+              - acm:DeleteCertificate
               - acm:AddTagsToCertificate
               - acm:RemoveTagsFromCertificate
             Resource: !Sub arn:${AWS::Partition}:acm:${AWS::Region}:${AWS::AccountId}:certificate/*
@@ -330,9 +349,7 @@ Resources:
           - Sid: AcmNotOtherStacksCertificates
             Effect: Deny
             Action:
-              - acm:DescribeCertificate
               - acm:DeleteCertificate
-              - acm:ListTagsForCertificate
               - acm:AddTagsToCertificate
               - acm:RemoveTagsFromCertificate
             Resource: "*"
