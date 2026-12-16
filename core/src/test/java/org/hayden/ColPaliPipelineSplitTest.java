@@ -185,6 +185,96 @@ class ColPaliPipelineSplitTest {
         assertFallback(pipeline.searchPagesDetailed(req(null), QV));
     }
 
+    private java.util.concurrent.atomic.AtomicLong fakeClock() throws Exception {
+        java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000_000_000L);
+        setField(pipeline, "nanoClock", (java.util.function.LongSupplier) now::get);
+        return now;
+    }
+
+    private void stubPooledBatch(int status) {
+        pooled.stubFor(post(urlEqualTo("/collections/docs_pages_pooled/points/query/batch"))
+                .willReturn(status == 200
+                        ? aResponse().withStatus(200).withBody("{\"result\":[{\"points\":[{\"id\":\"A\",\"score\":0.9}]},{\"points\":[]}]}")
+                        : aResponse().withStatus(status).withBody("err")));
+    }
+
+    private int pooledCalls() {
+        return pooled.findAll(postRequestedFor(urlEqualTo("/collections/docs_pages_pooled/points/query/batch"))).size();
+    }
+
+    @Test
+    void breaker_instanceFault_opens_skipsDuringHold_halfOpenProbe_closesOnSuccess() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 30L);
+        java.util.concurrent.atomic.AtomicLong now = fakeClock();
+        stubMainMultistage();
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"has_id\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "0.9", 3, 3) + "]}}")));
+        stubPooledBatch(503);
+
+        assertFallback(pipeline.searchPagesDetailed(req(null), QV));          // fault: opens
+        assertThat(pooledCalls()).isEqualTo(1);
+
+        now.addAndGet(29_000_000_000L);                                        // inside the hold
+        ColPaliPipeline.PageSearch held = pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(held.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_FALLBACK);
+        assertThat(held.warnings()).containsExactly(ColPaliPipeline.SPLIT_FALLBACK_WARNING);
+        assertThat(held.hits()).hasSize(1);
+        assertThat(pooledCalls()).isEqualTo(1);                                // skipped, no wait
+
+        now.addAndGet(2_000_000_000L);                                         // hold over: probe
+        pipeline.searchPagesDetailed(req(null), QV);                           // probe fails: open again
+        assertThat(pooledCalls()).isEqualTo(2);
+        pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(pooledCalls()).isEqualTo(2);                                // open again: skipped
+
+        now.addAndGet(31_000_000_000L);
+        stubPooledBatch(200);                                                  // the instance is back
+        ColPaliPipeline.PageSearch probe = pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(probe.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SPLIT);
+        assertThat(probe.warnings()).isEmpty();
+        pipeline.searchPagesDetailed(req(null), QV);                           // closed: split again
+        assertThat(pooledCalls()).isEqualTo(4);
+    }
+
+    @Test
+    void breaker_missingPooledCollection_doesNotOpen() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 30L);
+        fakeClock();
+        stubMainMultistage();
+        stubPooledBatch(404);
+
+        assertFallback(pipeline.searchPagesDetailed(req(null), QV));
+        pipeline.searchPagesDetailed(req(null), QV);
+
+        assertThat(pooledCalls()).isEqualTo(2);                                // tried both times
+    }
+
+    @Test
+    void breaker_holdZero_triesThePooledInstanceEveryTime() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 0L);
+        fakeClock();
+        stubMainMultistage();
+        stubPooledBatch(500);
+
+        pipeline.searchPagesDetailed(req(null), QV);
+        pipeline.searchPagesDetailed(req(null), QV);
+
+        assertThat(pooledCalls()).isEqualTo(2);
+    }
+
+    @Test
+    void isInstanceFault_ioAndTimeoutAnd5xx_butNot4xx() {
+        assertThat(ColPaliPipeline.isInstanceFault(new IngestException("I/O error calling Qdrant"))).isTrue();
+        assertThat(ColPaliPipeline.isInstanceFault(new org.hayden.backend.qdrant.QdrantHttpException("x", 503))).isTrue();
+        assertThat(ColPaliPipeline.isInstanceFault(new org.hayden.backend.qdrant.QdrantHttpException("x", 404))).isFalse();
+        assertThat(ColPaliPipeline.isInstanceFault(new org.hayden.backend.qdrant.QdrantHttpException("x", 400))).isFalse();
+    }
+
     @Test
     void split_pooledTimeout_fallsBack() throws Exception {
         setField(pipeline, "splitQuery", true);
