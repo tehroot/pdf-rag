@@ -38,6 +38,7 @@ work adds `mapbuild/`, `web/` and `infra/`.
 | `python` (matrix) | Python 3.11, `pip install -e ".[dev]"`, `pytest -q` | per entry, when `<dir>/pyproject.toml` exists; entries `sidecar`, `mapbuild` |
 | `infra` | Node 22, `npm ci`, `tsc`, `jest`, `cdk synth` with a fake account | always |
 | `web` | Node from `web/.nvmrc` (≥ 22.22), `npm ci`, `npm test`, Playwright chromium + `npm run e2e` (mocked API; never `e2e:live`) | when `web/package.json` exists (Playwright when `web/playwright.config.*` exists) |
+| `docker` (matrix) | Docker Buildx build of each image, never pushed, GitHub Actions cache per image (`docker/setup-buildx-action` v4.4.1 `f87e5991`, `docker/build-push-action` v7.4.0 `c3c9e263`); entries `server-http`, `server-search` (added 2026-12-16 after worker D found `server-http/Dockerfile` broken since P2) | per entry, when its Dockerfile exists |
 
 Security rules in the file:
 
