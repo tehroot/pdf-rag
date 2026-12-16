@@ -292,6 +292,98 @@ flowchart LR
   joins, so a heat update never rebuilds the tiles.
 - **M5.** See §4.2.
 
+**Implementation (P1, worker A, 2026-12-15):** `mapbuild/` at the repo root (its own
+venv, like `sidecar/`), CLI `mapbuild <step>`. Steps: `export-pages`, `export-chunks`
+(Qdrant read only), `cluster`, `layout` (`--backend cpu|gpu`), `labels`, `report`,
+`assemble`, `compare`. Labels: c-TF-IDF of the chunk text; a chunk counts for the topic of
+its (`doc_id`, `page_start`). The CPU layout (umap-learn) is not bit-repeatable: a fixed
+`random_state` forces 1 thread, which is too slow at 935 k, so it runs unseeded with
+`init="pca"` (the spectral init failed in P0). The saved layout keeps the generation
+immutable. cuML UMAP gets the seed.
+
+**Map space.** The UMAP output is scaled uniformly (aspect kept) into $[0, 1]^2$,
+centered, with a 1 % margin on the long axis, and y is flipped so that y is down. This is
+the space of `lookup.bin` and of the tiles.
+
+**Folder of one generation** (`/tank/map/<generation>/`, immutable; the build writes it
+under a `.tmp` name, then renames it):
+
+| Path | Public | Content |
+|---|---|---|
+| `meta.json` | yes | generation, source counts, build (backend, versions, seed, k1, k2, UMAP params), tiles, pages, docs, topics, regions, lookup hash, `publish_set`, report summary |
+| `tiles/{z}/{x}/{y}.bin`, `tiles/index.json` | yes | M4 tiles; the index lists the non-empty tiles per z as `[tx, ty, count, total]` |
+| `pages/{shard}.bin` | yes | M6 page table |
+| `docs.bin` | yes | doc_id → accession |
+| `lookup.bin` | no (server side) | M5, §4.2 |
+| `build_report.json`, `.md` | no | the P1 gate report |
+
+`meta.json` `publish_set` = `meta.json`, `tiles/`, `pages/`, `docs.bin`. The build does not
+write `/tank/map/current`.
+
+**Tile format CMTL, version 1 (M4; P1 writes it, P3 `web/` reads it).** All numbers are
+little-endian. Tile $(z, t_x, t_y)$ covers $x \in [t_x / 2^z, (t_x + 1) / 2^z)$ and the
+same for y. Empty tiles are not written.
+
+| Offset | Size | Header field (24 B) |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMTL` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | record size in bytes, u16 = 12 |
+| 8 | 2 | z, u16 |
+| 10 | 2 | $t_x$, u16 |
+| 12 | 2 | $t_y$, u16 |
+| 14 | 2 | reserved = 0 |
+| 16 | 4 | count, u32: records in this file |
+| 20 | 4 | total, u32: pages in the area of the tile (count < total: the tile is a sample) |
+
+| Offset | Size | Record field (12 B) |
+|---|---|---|
+| 0 | 2 | x local, u16: $\lfloor (x \cdot 2^z - t_x) \cdot 65536 \rfloor$, clamped to 65535 |
+| 2 | 2 | y local, u16: the same for y |
+| 4 | 2 | topic id, u16 (the same id as `lookup.bin` and `meta.json`) |
+| 6 | 2 | reserved = 0 |
+| 8 | 4 | page index, u32 (the M6 page table) |
+
+- Level of detail: each page has a fixed priority, the first 8 bytes of
+  SHA-256(point UUID bytes) as a big-endian u64; larger is drawn first. A tile holds the
+  `cap` (8,192) pages of its area with the highest priority, in priority order, so a client
+  can draw a prefix. A child tile is a subset of its parent, so a page shown at z also shows
+  at z + 1 (no popping). `zmax` = the smallest z where no tile has more than `cap` pages:
+  level `zmax` holds all pages. Back to map space: $x = (t_x + (u + 0.5)/65536) / 2^z$.
+- Serve the tiles with gzip content encoding.
+
+**Page table CMPG, version 1 (M6, public).** Page index = the rank of the page in
+Hilbert-curve order (order 16) of its (u16 x, u16 y) of `lookup.bin`, ties by key, so
+pages that are near on the map have near indices. Shard $s$ = `pages/{s}.bin` holds page
+indices $4096 s$ to $4096 s + 4095$.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMPG` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | entry size, u16 = 36 |
+| 8 | 4 | first page index of the shard, u32 |
+| 12 | 4 | entry count, u32 |
+| 16 | 36 n | entries in page index order: point UUID 16 B (byte order as `lookup.bin`), `doc_id` UUID 16 B, page number u32 |
+
+A click on a dot: page index → shard → `doc_id` + page number → `GET /v1/page` (M6).
+
+**Doc table CMDC, version 1 (public).** One file, `docs.bin`, about 390 KB at g1.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMDC` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | entry size, u16 = 32 |
+| 8 | 4 | entry count, u32 |
+| 12 | 4 | reserved = 0 |
+| 16 | 32 n | entries sorted by `doc_id` bytes (binary search): `doc_id` UUID 16 B, accession ASCII 16 B, zero-padded |
+
+Accession rule (the same as `PublicHitMapper.accession` in `server-search`): the basename of
+the payload `filename`, upper-case, without a trailing `.PDF` and a leading `DTIC_`; it
+must match `^[A-Z]{2,4}[0-9]{4,8}$`, else 16 zero bytes (no accession). Never other
+filename text. The build report counts the documents without an accession.
+
 ### 4.2 M5: the page → map lookup for the live footprint (decided)
 
 The live footprint (§4.3) needs (x, y, cluster) for each hit of a search.
