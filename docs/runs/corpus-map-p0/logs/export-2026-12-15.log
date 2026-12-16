@@ -1,0 +1,10 @@
+10240 points, 47 s
+20480 points, 93 s
+30720 points, 140 s
+40960 points, 186 s
+51200 points, 232 s
+61440 points, 277 s
+71680 points, 324 s
+81920 points, 371 s
+92160 points, 419 s
+done: 100000 summaries in 456 s -> summaries_100k.npy
