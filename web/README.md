@@ -60,12 +60,52 @@ ssh -N -o BatchMode=yes -o HostKeyAlias=192.168.1.166 -o ExitOnForwardFailure=ye
   -L 8085:127.0.0.1:8085 -J root@10.30.0.1 <user>@10.40.0.167
 ```
 
+## Map files
+
+Same origin, the production layout (plan §4.1, M6): `/map/current.json` =
+`{"generation": "g1"}` (no-cache) and `/map/<generation>/` with `meta.json`,
+`tiles/index.json`, `tiles/{z}/{x}/{y}.bin`, `pages/{shard}.bin`, `docs.bin`.
+
+- Which generation is drawn (L3): before a search, the one in `current.json`; after a
+  search, the response's `map_generation` (its `meta.json` loads when it differs). Marks
+  are drawn only when the response's generation is the drawn one, so marks and tiles agree.
+- The map fetches whole files with plain GETs (tiles through deck.gl `TileLayer`
+  `getTileData` → `fetch`, page shards, `meta.json`, `tiles/index.json`), never HTTP Range:
+  in production the `.bin` files are stored pre-gzipped (`Content-Encoding: gzip`), and a
+  range would address the compressed bytes.
+- Only tiles listed in `tiles/index.json` are requested.
+- Dev and preview serve `/map/*` from `MAP_DATA_DIR` (default `web/public-data/map`, a copy
+  of a real publish set: never `lookup.bin`; git-ignored). Without it, they serve the
+  SYNTHETIC generation `t0` of `e2e/fixtures/map` (600 pages, made with worker A's encoders:
+  `docs/runs/corpus-map-p3/scripts/make_map_generation.py`).
+- The map view (deck.gl `OrthographicView` + `TileLayer`) loads lazily, after the search
+  page (deck.gl is about 1 MB of the bundle).
+
+## Content-Security-Policy
+
+`csp.txt` (one line) is the CSP the built app needs; it is the source for the production
+security headers. `vite preview` sends it, so the mocked e2e runs the built app under it
+and fails on any violation (a test also proves that the policy is active):
+
+```
+default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://cognito-idp.us-east-1.amazonaws.com https://auth.dtic.vampirevampirevampire.com; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+```
+
+No inline script, no `eval`, no worker, no `blob:` or `data:` URL is needed (deck.gl draws
+with WebGL on the page thread). The Cognito origins in `connect-src` are for the owner
+sign-in (P5). `vite dev` cannot run under this CSP (its client uses inline scripts).
+
+The Cognito dev callback is `http://localhost:5175/`; the dev server listens on
+127.0.0.1:5175, which `localhost` reaches.
+
 ## Tests and fixtures
 
 - `e2e/fixtures/*.json` are the mocked API bodies. `e2e/fixtures.test.ts` validates them
   against `../openapi/search-v1.yaml` (ajv, JSON Schema 2020-12).
-- `e2e/mocked.spec.ts` (CI): search → list → page → overlay pixels → opacity; error and
-  expiry messages; no overlay call without a request id; unknown routes.
+- `e2e/mocked.spec.ts` (CI, under the production CSP): search → list → page → overlay pixels
+  → opacity; error and expiry messages; no overlay call without a request id; unknown routes;
+  the map before a search, numbered marks, list ↔ map hover, a mark opens its hit, a dot
+  opens its page (M6), the generation follows the response (L3); the CSP is active.
 - `tests/mapFormats.test.ts`: the map readers against fixtures that WORKER A's encoders
   (`mapbuild/formats.py`) wrote, so the byte layout is proven on both sides of P1/P3.
 - `e2e/live.spec.ts` (local): one benchmark query end to end; checks that no search
@@ -79,10 +119,12 @@ src/app/    App (routes), Layout, tokens.css (light + dark from the system setti
 src/api/    schema.gen.ts (generated), types, client (fetch + errors), queries (TanStack)
 src/search/ SearchPage, SearchBox, HitRow, URL state (?q, ?mode)
 src/overlay PageView (/page/:docId/:page?rid=&q=), OverlayCanvas, decode
-src/map/    formats.ts: readers of the CMTL tiles, CMPG page shards, CMDC docs.bin (plan §4.1)
+src/map/    formats.ts (CMTL / CMPG / CMDC readers), data.ts (fetches, generation rule),
+            MapPane, MapView (deck.gl), marks.ts, view.ts, colors.ts
+dev/        mapStatic.ts (+ test): /map/* for dev and preview
 tests/      Vitest (jsdom for components)
 e2e/        Playwright specs + fixtures
 ```
 
-Routes: `/` (search; the map pane joins here after `g1`), `/page/:docId/:page`, and a
+Routes: `/` (search list + map pane side by side; view in the URL as `?mx&my&mz`), `/page/:docId/:page`, and a
 plain "Page not found." for anything else. No owner routes (P5).
