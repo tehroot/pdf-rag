@@ -16,7 +16,7 @@ const API = '/api'
 /** A failed API call: the contract error code when the body had one, else a code from the client. */
 export class ApiFailure extends Error {
   readonly status: number
-  readonly code: ErrorCode | 'network' | 'timeout' | 'unexpected'
+  readonly code: ErrorCode | 'network' | 'timeout' | 'throttled' | 'unexpected'
   /** quota_exceeded: the daily limit of the caller's tier */
   readonly limit: number | null
   /** quota_exceeded: the reset time, Unix epoch seconds */
@@ -56,7 +56,16 @@ export async function failure(res: Response): Promise<ApiFailure> {
   } catch {
     // no JSON body (for example an empty 404, or a proxy page)
   }
+  // API Gateway's own throttle: {"message":"Too Many Requests"}, no error.code, no Retry-After.
+  // The request never reached the broker, so it used no quota: a short retry is safe.
+  if (res.status === 429)
+    return new ApiFailure(429, 'throttled', 'Too many requests at this moment.', { retryAfter })
   return new ApiFailure(res.status, 'unexpected', `HTTP ${res.status}`, { retryAfter })
+}
+
+/** The wait before a retry of a throttled request: Retry-After or 1 s, plus up to 1 s of jitter. */
+export function throttleDelayMs(f: ApiFailure, random: () => number = Math.random): number {
+  return (f.retryAfter ?? 1) * 1000 + Math.floor(random() * 1000)
 }
 
 const networkFailure = () => new ApiFailure(0, 'network', 'The search service did not answer.')
@@ -85,6 +94,7 @@ const jobDeps = {
   jobError: (e: { code: ErrorCode; message: string }) => new ApiFailure(500, e.code, e.message),
   network: networkFailure,
   timeout: () => new ApiFailure(0, 'timeout', `No answer after ${JOB_TIME_CAP_MS / 1000} s.`),
+  retryWait: (e: Error) => (e instanceof ApiFailure && e.code === 'throttled' ? throttleDelayMs(e) : null),
 }
 
 export interface CallOptions {
@@ -123,15 +133,17 @@ export async function health(signal?: AbortSignal): Promise<BrokerHealth> {
 }
 
 /**
- * Why a page image did not load: one GET of the same URL that does not follow the redirect.
- * A 302 (an opaque redirect here) means the image is there now; else the error body. Sent
- * without the token, as the <img> was (Option A: page views count on the anonymous key).
+ * Load a page image (GET /api/page/... → 302 → the immutable /pages/... copy) and read its body,
+ * so that the browser cache holds it. Returns the final URL for the <img>, or why it failed. The
+ * caller holds a page-request slot until this ends (pageSlots): the broker works on the request
+ * until it answers, even when the person scrolls the thumbnail away.
  */
-export async function pageProbe(src: string): Promise<ApiFailure | null> {
+export async function pageFetch(src: string): Promise<{ url: string } | ApiFailure> {
   try {
-    const res = await fetch(src, { redirect: 'manual' })
-    if (res.type === 'opaqueredirect' || res.ok) return null
-    return await failure(res)
+    const res = await fetch(src)
+    if (!res.ok) return await failure(res)
+    await res.blob()
+    return { url: res.url || src }
   } catch {
     return networkFailure()
   }

@@ -27,6 +27,8 @@ export interface JobDeps {
   /** the error for a network fault and for the time cap */
   network: () => Error
   timeout: () => Error
+  /** the wait before a poll is repeated after this error, or null: not repeated (throw it) */
+  retryWait?: (error: Error) => number | null
   now?: () => number
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
 }
@@ -73,11 +75,20 @@ export async function settle<T>(
   const accepted = (await first.json()) as JobAccepted
   opts.onStatus?.(accepted.status)
   let delay = Math.max(POLL_MS, retryAfterMs(first) ?? 0)
+  let repeats = 0
   for (;;) {
     if (now() + delay - opts.startedAt > JOB_TIME_CAP_MS) throw deps.timeout()
     await wait(delay, opts.signal)
     const res = await pollOnce(accepted.job_id, deps, opts.signal, wait)
-    if (!res.ok) throw await deps.failure(res)
+    if (!res.ok) {
+      const error = await deps.failure(res)
+      // a throttled poll (API Gateway 429): poll again after a short wait, a few times
+      const again = repeats < POLL_NETWORK_RETRY_MS.length ? deps.retryWait?.(error) : null
+      if (again == null) throw error
+      repeats++
+      delay = again
+      continue
+    }
     const job = (await res.json()) as JobView
     if (job.status === 'done') return job.result as T
     if (job.status === 'error')

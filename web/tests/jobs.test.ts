@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiFailure, failure } from '../src/api/client'
+import { ApiFailure, failure, throttleDelayMs } from '../src/api/client'
 import { JOB_TIME_CAP_MS, settle, type JobDeps } from '../src/api/jobs'
 import accepted from '../e2e/fixtures/job-accepted.json'
 import queued from '../e2e/fixtures/job-queued.json'
@@ -109,5 +109,35 @@ describe('broker jobs: 200 or 202 + poll (5d)', () => {
       1797465600,
       3600,
     ])
+  })
+
+  it("API Gateway's 429 (no error code) is 'throttled', never the daily limit", async () => {
+    const f = await failure(json({ message: 'Too Many Requests' }, 429))
+    expect([f.code, f.status, f.retryAfter, f.limit]).toEqual(['throttled', 429, null, null])
+    expect(throttleDelayMs(f, () => 0)).toBe(1000)
+    expect(throttleDelayMs(f, () => 0.999)).toBe(1999)
+    // the broker's quota answer keeps its contract code
+    expect((await failure(json(quota, 429))).code).toBe('quota_exceeded')
+  })
+
+  it('a throttled poll is polled again after the retry wait, at most 3 times', async () => {
+    const gw = () => json({ message: 'Too Many Requests' }, 429)
+    const retryWait = (e: Error) => (e instanceof ApiFailure && e.code === 'throttled' ? 1500 : null)
+    const ok = deps([gw, gw, () => json(done)])
+    const r = await settle(json(accepted, 202), { ...ok.d, retryWait }, { startedAt: 0 })
+    expect(r).toEqual(done.result)
+    expect(ok.slept).toEqual([1000, 1500, 1500])
+    const bad = deps([gw, gw, gw, gw])
+    const e = (await settle(json(accepted, 202), { ...bad.d, retryWait }, { startedAt: 0 }).catch(
+      (x: unknown) => x,
+    )) as ApiFailure
+    expect(e.code).toBe('throttled')
+    expect(bad.gets).toHaveLength(4)
+    // without retryWait (or for another error) the poll error is thrown at once
+    const once = deps([() => json(quota, 429)])
+    const q = (await settle(json(accepted, 202), { ...once.d, retryWait }, { startedAt: 0 }).catch(
+      (x: unknown) => x,
+    )) as ApiFailure
+    expect(q.code).toBe('quota_exceeded')
   })
 })

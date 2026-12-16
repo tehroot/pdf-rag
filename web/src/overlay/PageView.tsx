@@ -64,7 +64,12 @@ export function PageView() {
       )}
 
       <div className={styles.sheet}>
-        <RetryImage className={styles.image} src={pageUrl(docId, page, 1024)} alt={`Page ${page}`} />
+        <RetryImage
+          className={styles.image}
+          src={pageUrl(docId, page, 1024)}
+          alt={`Page ${page}`}
+          priority={1}
+        />
         {values && overlay.data && (
           <OverlayCanvas values={values} h={overlay.data.h} w={overlay.data.w} opacity={opacity} />
         )}
