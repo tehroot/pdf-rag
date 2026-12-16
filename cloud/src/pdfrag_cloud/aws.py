@@ -13,7 +13,8 @@ Table layout (public-search-v2 §2):
 - quota counters: id = "q#<tier>#<s|p>#<who>#<YYYY-MM-DD>", attribute n, ttl.
 - queue counters: "a#queue" (members + anonymous, cap 20) and "a#owner" (owner reserve, 10).
   Raised in the submit transaction; lowered in the transaction that ends the job.
-- page de-duplication: "pj#<doc>#<page>#<w>" -> the job that makes that page (short ttl).
+- page de-duplication: "pj#<doc>#<page>#<w>" -> the job that makes that page and the caller
+  that paid for it ("owner"; short ttl). That caller does not pay again for its retries.
 - worker heartbeats: id = "workers", map attribute w: {name: {...}}.
 - TTL ("ttl") only on final jobs and counters: a waiting job never expires.
 """
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import time
 from decimal import Decimal
 
@@ -35,6 +37,14 @@ DISPATCH_INDEX = "dispatch-lease"
 LEASE_S = 60
 MAX_ATTEMPTS = 3
 PAGE_POINTER_S = 60
+# Parallel requests of one caller change the same counter items. DynamoDB then cancels a
+# transaction with TransactionConflict (or refuses an UpdateItem with TransactionConflictException).
+# Retry with a short jitter; after the last try the API answers 503 busy (finding 16).
+CONFLICT_TRIES = 3
+CONFLICT_JITTER_S = (0.05, 0.2)
+
+
+Conflict = jobs.Conflict  # raised after CONFLICT_TRIES tries; nothing was written
 
 
 def _dec(v):
@@ -67,6 +77,13 @@ def _tx_codes(e: ClientError) -> list:
     return [r.get("Code") for r in e.response.get("CancellationReasons") or []]
 
 
+def _conflict_pause(attempt: int) -> None:
+    """After a conflict: sleep and return when another try is left, else raise Conflict."""
+    if attempt + 1 >= CONFLICT_TRIES:
+        raise Conflict()
+    time.sleep(random.uniform(*CONFLICT_JITTER_S))
+
+
 class Cloud:
     def __init__(self, table: str | None = None, bucket: str | None = None, region: str | None = None,
                  session: boto3.Session | None = None, client_config=None):
@@ -96,41 +113,52 @@ class Cloud:
         return {"Update": u}
 
     def count_only(self, quota: tuple[str, int], now: float) -> bool:
-        """Count one unit on a quota counter without a job (a page that is already in S3)."""
-        try:
-            u = self._count(quota[0], quota[1], int(now + jobs.COUNTER_TTL_S))["Update"]
-            self.table.update_item(**{k: v for k, v in u.items() if k != "TableName"})
-            return True
-        except ClientError as e:
-            if _cond_failed(e):
-                return False
-            raise
+        """Count one unit on a quota counter without a job (a page that is already in S3).
+        False: the limit is reached. Conflict: still a transaction conflict after the retries."""
+        u = self._count(quota[0], quota[1], int(now + jobs.COUNTER_TTL_S))["Update"]
+        for attempt in range(CONFLICT_TRIES):
+            try:
+                self.table.update_item(**{k: v for k, v in u.items() if k != "TableName"})
+                return True
+            except ClientError as e:
+                if _cond_failed(e):
+                    return False
+                if e.response.get("Error", {}).get("Code") != "TransactionConflictException":
+                    raise
+                _conflict_pause(attempt)
+        raise Conflict()  # not reached: _conflict_pause raises at the last try
 
     def submit(self, item: dict, quota: tuple[str, int], queue: tuple[str, int], now: float,
                page_pointer: str | None = None) -> str:
         """In one transaction: one unit on the quota counter, one slot on the queue counter, the job,
-        and (page jobs) the de-duplication pointer. Returns "ok", "quota", "queue" or "pointer";
-        nothing is written unless "ok"."""
+        and (page jobs) the de-duplication pointer with the paying caller (item["owner"]).
+        Returns "ok", "quota", "queue" or "pointer"; nothing is written unless "ok". Conflict:
+        still a transaction conflict after the retries (nothing written)."""
         tx = [self._count(quota[0], quota[1], int(now + jobs.COUNTER_TTL_S)),
               self._count(queue[0], queue[1], None),
               {"Put": {"TableName": self.table_name, "Item": _dec(item), "ConditionExpression": "attribute_not_exists(id)"}}]
         if page_pointer:
             tx.append({"Put": {"TableName": self.table_name,
-                               "Item": {"id": page_pointer, "job": item["id"], "ttl": int(now + PAGE_POINTER_S)},
+                               "Item": {"id": page_pointer, "job": item["id"], "owner": item["owner"],
+                                        "ttl": int(now + PAGE_POINTER_S)},
                                "ConditionExpression": "attribute_not_exists(id) OR #ttl < :now",
                                "ExpressionAttributeNames": {"#ttl": "ttl"},
                                "ExpressionAttributeValues": {":now": int(now)}}})
-        try:
-            self.ddb.transact_write_items(TransactItems=tx)
-            return "ok"
-        except ClientError as e:
-            codes = _tx_codes(e)
-            for i, name in enumerate(("quota", "queue", "job", "pointer")):
-                if len(codes) > i and codes[i] == "ConditionalCheckFailed":
-                    if name == "job":
-                        raise
-                    return name
-            raise
+        for attempt in range(CONFLICT_TRIES):
+            try:
+                self.ddb.transact_write_items(TransactItems=tx)
+                return "ok"
+            except ClientError as e:
+                codes = _tx_codes(e)
+                for i, name in enumerate(("quota", "queue", "job", "pointer")):
+                    if len(codes) > i and codes[i] == "ConditionalCheckFailed":
+                        if name == "job":
+                            raise
+                        return name
+                if "TransactionConflict" not in codes:
+                    raise
+                _conflict_pause(attempt)
+        raise Conflict()  # not reached: _conflict_pause raises at the last try
 
     def counter(self, key: str) -> int:
         r = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item") or {}
@@ -140,10 +168,11 @@ class Cloud:
         r = self.table.get_item(Key={"id": jid}, ConsistentRead=True).get("Item")
         return _undec(r) if r else None
 
-    def page_pointer(self, key: str, now: float) -> str | None:
+    def page_pointer(self, key: str, now: float) -> dict | None:
+        """The live pointer {"job", "owner"} (owner: the caller that paid; absent on old items)."""
         r = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item")
         if r and int(r.get("ttl", 0)) >= now:
-            return r.get("job")
+            return {"job": r.get("job"), "owner": r.get("owner")}
         return None
 
     def workers(self) -> dict:

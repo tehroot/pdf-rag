@@ -193,15 +193,41 @@ def test_page_existing_302_and_counted(lam):
 
 def test_page_missing_job_then_302_and_dedupe(lam):
     doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    t0 = time.time()
     code, body, h = call(ev("GET", f"/api/page/{doc}/3"))
-    assert code == 503 and body["error"]["code"] == "busy" and h["Retry-After"] == "2"
-    # the second request waits on the same job (pointer), no second job
+    # finding 16: no wait in the Lambda, 503 at once
+    assert code == 503 and body["error"]["code"] == "busy" and h["Retry-After"] == "1"
+    assert time.time() - t0 < 0.5
+    # the second request uses the same job (pointer), no second job
     call(ev("GET", f"/api/page/{doc}/3"))
     assert len(lam.poll(time.time() + 1)) == 1
-    t = finish_soon(lam, '{"key":"x"}')
+    finish_soon(lam, '{"key":"x"}', delay=0).join()
     code, _, h = call(ev("GET", f"/api/page/{doc}/3"))
-    t.join()
     assert code == 302 and h["Location"] == f"/pages/{doc}/3/1024.png"
+
+
+def test_page_retries_of_the_paying_caller_are_free(lam):
+    """503 at once, retries until 302, then the copy is in S3: the caller pays one page unit.
+    Another caller pays for each of its own requests."""
+    doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    for _ in range(3):
+        assert call(ev("GET", f"/api/page/{doc}/4", query={"w": "512"}))[0] == 503
+    assert call(ev("GET", f"/api/page/{doc}/4", query={"w": "512"}, ip="203.0.113.9:1"))[0] == 503  # other: pays
+    finish_soon(lam, '{"key":"x"}', delay=0).join()
+    assert call(ev("GET", f"/api/page/{doc}/4", query={"w": "512"}))[0] == 302       # job done: free
+    lam.put_page(f"pages/{doc}/4/512.png", b"png")
+    assert call(ev("GET", f"/api/page/{doc}/4", query={"w": "512"}))[0] == 302       # in S3, pointer: free
+    assert call(ev("GET", "/api/health"))[1]["used"]["pages"] == 1
+    assert call(ev("GET", f"/api/page/{doc}/4", query={"w": "512"}, ip="203.0.113.9:1"))[0] == 302
+    assert call(ev("GET", "/api/health", ip="203.0.113.9:1"))[1]["used"]["pages"] == 2
+
+
+def test_page_job_error_passes_through_at_once(lam):
+    doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    assert call(ev("GET", f"/api/page/{doc}/5"))[0] == 503
+    finish_soon(lam, status="error", code="not_found", delay=0).join()
+    code, body, _ = call(ev("GET", f"/api/page/{doc}/5"))
+    assert code == 404 and body["error"]["code"] == "not_found"
 
 
 def test_page_bad_input(lam):
@@ -216,10 +242,95 @@ def test_overlay_only_for_own_done_search(lam):
     rid = next(i["id"] for i in lam.table.scan()["Items"] if i.get("kind") == "search")
     doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
     assert call(ev("GET", f"/api/overlay/{rid}/{doc}/2", ip="203.0.113.9:1"))[0] == 404   # other caller
-    t = finish_soon(lam, '{"h":1}')
-    code, body, _ = call(ev("GET", f"/api/overlay/{rid}/{doc}/2"))
+    # finding 16: no wait in the Lambda; 202 at once, then the client polls the job
+    code, body, h = call(ev("GET", f"/api/overlay/{rid}/{doc}/2"))
+    assert code == 202 and h["Retry-After"] == "1"
+    finish_soon(lam, '{"h":1}', delay=0).join()
+    code, view, _ = call(ev("GET", f"/api/jobs/{body['job_id']}"))
+    assert code == 200 and view["kind"] == "overlay" and view["status"] == "done" and view["result"] == {"h": 1}
+
+
+def test_overlay_with_a_wait_answers_200(lam, monkeypatch):
+    monkeypatch.setattr(api, "OVERLAY_WAIT_S", 0.6)
+    t = finish_soon(lam)
+    call(ev("POST", "/api/search", {"query": "radar"}))
     t.join()
-    assert code == 200 and body == {"h": 1}
+    rid = next(i["id"] for i in lam.table.scan()["Items"] if i.get("kind") == "search")
+    t = finish_soon(lam, '{"h":2}')
+    code, body, _ = call(ev("GET", f"/api/overlay/{rid}/0f0e0d0c-0b0a-4909-8807-060504030201/2"))
+    t.join()
+    assert code == 200 and body == {"h": 2}
+
+
+# --- finding 16: transaction conflicts on the counters -----------------------------------------
+def tx_conflict(reasons=("TransactionConflict", "TransactionConflict", "None", "None")):
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "Transaction cancelled"},
+                        "CancellationReasons": [{"Code": r} for r in reasons]}, "TransactWriteItems")
+
+
+def update_conflict():
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": "TransactionConflictException",
+                                  "Message": "Transaction is ongoing for the item"}}, "UpdateItem")
+
+
+def flaky(monkeypatch, obj, name, fails: int, exc):
+    """obj.name raises exc for the first n["fails"] calls, then calls the real method. A test sets
+    n["calls"] and n["fails"] again for its next step (no monkeypatch.undo: it also undoes the fixture)."""
+    real, n = getattr(obj, name), {"calls": 0, "fails": fails}
+
+    def f(*a, **kw):
+        n["calls"] += 1
+        if n["calls"] <= n["fails"]:
+            raise exc()
+        return real(*a, **kw)
+
+    monkeypatch.setattr(obj, name, f)
+    return n
+
+
+@pytest.fixture
+def no_jitter(monkeypatch):
+    from pdfrag_cloud import aws as aws_mod
+
+    monkeypatch.setattr(aws_mod, "CONFLICT_JITTER_S", (0.0, 0.0))
+
+
+def test_submit_retries_a_conflict(lam, monkeypatch, no_jitter):
+    n = flaky(monkeypatch, lam.ddb, "transact_write_items", 2, tx_conflict)
+    code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 202 and n["calls"] == 3                    # 2 conflicts, the 3rd try writes
+    assert call(ev("GET", "/api/health"))[1]["used"]["searches"] == 1
+
+
+def test_submit_conflict_after_all_tries_is_503_not_500(lam, monkeypatch, no_jitter):
+    n = flaky(monkeypatch, lam.ddb, "transact_write_items", 99, tx_conflict)
+    code, body, h = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 503 and body["error"]["code"] == "busy" and h["Retry-After"] == "1"
+    assert n["calls"] == 3
+    assert not [i for i in lam.table.scan()["Items"] if i.get("kind")]  # no job written
+    assert call(ev("GET", "/api/health"))[1]["used"]["searches"] == 0
+
+
+def test_conflict_with_a_failed_condition_is_still_the_quota(lam, monkeypatch, no_jitter):
+    """A cancelled transaction with ConditionalCheckFailed on the quota counter stays 429."""
+    flaky(monkeypatch, lam.ddb, "transact_write_items", 99,
+          lambda: tx_conflict(("ConditionalCheckFailed", "TransactionConflict", "None", "None")))
+    code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 429 and body["error"]["code"] == "quota_exceeded"
+
+
+def test_count_only_retries_a_conflict_then_503(lam, monkeypatch, no_jitter):
+    doc = "0f0e0d0c-0b0a-4909-8807-060504030201"
+    lam.put_page(f"pages/{doc}/3/512.png", b"png")
+    n = flaky(monkeypatch, lam.table, "update_item", 2, update_conflict)
+    assert call(ev("GET", f"/api/page/{doc}/3", query={"w": "512"}))[0] == 302 and n["calls"] == 3
+    n.update(calls=0, fails=99)
+    code, body, h = call(ev("GET", f"/api/page/{doc}/3", query={"w": "512"}))
+    assert code == 503 and body["error"]["code"] == "busy" and h["Retry-After"] == "1" and n["calls"] == 3
 
 
 def test_worker_error_code_passes_through(lam):
