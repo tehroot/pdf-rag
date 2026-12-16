@@ -196,7 +196,16 @@ flowchart TD
 ```
 
 A failure of the rerank (main instance) propagates as today; there is no
-second try. The fixed warning text never contains "sidecar" (that maps to
+second try.
+
+**Circuit breaker** (`ingest.colpali.split-fallback-hold-seconds`, default 30): an
+instance fault of the pooled Qdrant (an I/O error, a timeout, an HTTP 5xx) opens it. While
+it is open, searches skip the pooled instance and take the single-instance path at once,
+still with the fallback warning; without it, each search during an outage first waits the
+3 s split timeout (H7 fallback test). After the hold, one probe search tries the split
+(half-open): success closes the breaker, a fault opens it again. A 404 (missing pooled
+collection) or another 4xx does not open it. `QdrantClient` throws `QdrantHttpException`
+(with the status code) for non-2xx answers, so the two cases can be told apart. The fixed warning text never contains "sidecar" (that maps to
 `visual_unavailable`); server-search maps it to `visual_split_fallback`.
 
 **Dual write** (`ingest.colpali.pooled-write`, with a configured pooled

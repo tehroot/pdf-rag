@@ -134,6 +134,62 @@ public class ColPaliPipeline {
     private volatile long lastSplitFallbackNanos;
 
     /**
+     * Circuit breaker for the split prefetch. An instance fault of the pooled Qdrant (an
+     * I/O error, a timeout, an HTTP 5xx) opens it: for this many seconds, searches skip the
+     * pooled instance and take the single-instance path at once, with the fallback warning.
+     * Without it, every search during an outage first waits the full split timeout (H7
+     * fallback test, 2026-12-16: about 3 s extra per search). After the hold, one probe
+     * search tries the split (half-open): success closes the breaker, an instance fault
+     * opens it again. A missing pooled collection (404) or another 4xx does not open it:
+     * those fail fast. 0 = no hold (every search tries the split).
+     */
+    @ConfigProperty(name = "ingest.colpali.split-fallback-hold-seconds", defaultValue = "30")
+    long splitFallbackHoldSeconds;
+
+    /** Monotonic clock in nanoseconds; tests replace it. */
+    java.util.function.LongSupplier nanoClock = System::nanoTime;
+
+    private final Object breakerLock = new Object();
+    private boolean breakerOpen;          // guarded by breakerLock
+    private long breakerRetryAfterNanos;  // guarded by breakerLock
+    private boolean probeInFlight;        // guarded by breakerLock
+
+    /** Breaker decision for one search: SPLIT (closed), PROBE (half-open, this search tests), SKIP (open). */
+    private enum BreakerPass { SPLIT, PROBE, SKIP }
+
+    private BreakerPass breakerPass() {
+        synchronized (breakerLock) {
+            if (!breakerOpen) {
+                return BreakerPass.SPLIT;
+            }
+            if (probeInFlight || nanoClock.getAsLong() - breakerRetryAfterNanos < 0) {
+                return BreakerPass.SKIP;
+            }
+            probeInFlight = true;
+            return BreakerPass.PROBE;
+        }
+    }
+
+    private void breakerResult(BreakerPass pass, boolean instanceFault) {
+        synchronized (breakerLock) {
+            if (pass == BreakerPass.PROBE) {
+                probeInFlight = false;
+            }
+            if (instanceFault) {
+                breakerOpen = true;
+                breakerRetryAfterNanos = nanoClock.getAsLong() + splitFallbackHoldSeconds * 1_000_000_000L;
+            } else {
+                breakerOpen = false;
+            }
+        }
+    }
+
+    /** An I/O error, a timeout or an HTTP 5xx; not a 404 or another 4xx answer. */
+    public static boolean isInstanceFault(RuntimeException e) {
+        return !(e instanceof QdrantHttpException h) || h.statusCode() >= 500;
+    }
+
+    /**
      * True iff this KB has a visual index attached. Used by the orchestrator
      * to gate per-KB whether to also call {@link #ingestPages} at ingest time
      * and {@link #searchPages} at query time.
@@ -346,13 +402,23 @@ public class ColPaliPipeline {
 
         if (splitQueryOn() && filterFitsPooled(req.filter())) {
             List<List<String>> idLists = null;
-            try {
-                idLists = pooled.client().queryBatchIds(PooledQdrant.collectionName(req.kbName()),
-                        prefetches, req.filter(), pooled.queryTimeout());
-            } catch (RuntimeException e) {
+            BreakerPass pass = breakerPass();
+            if (pass == BreakerPass.SKIP) {
+                // Breaker open: the pooled instance failed recently; do not wait for the timeout again.
                 lastSplitFallbackNanos = System.nanoTime();
-                LOG.warnf("search visual kb=%s: split prefetch failed (%s); single-instance fallback",
-                        req.kbName(), e.getMessage());
+            } else {
+                try {
+                    idLists = pooled.client().queryBatchIds(PooledQdrant.collectionName(req.kbName()),
+                            prefetches, req.filter(), pooled.queryTimeout());
+                    breakerResult(pass, false);
+                } catch (RuntimeException e) {
+                    lastSplitFallbackNanos = System.nanoTime();
+                    boolean fault = isInstanceFault(e);
+                    breakerResult(pass, fault);
+                    LOG.warnf("search visual kb=%s: split prefetch failed (%s); single-instance fallback%s",
+                            req.kbName(), e.getMessage(),
+                            fault ? "; split skipped for " + splitFallbackHoldSeconds + " s" : "");
+                }
             }
             if (idLists != null) {
                 Set<String> union = new LinkedHashSet<>();

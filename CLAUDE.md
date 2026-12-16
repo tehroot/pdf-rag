@@ -474,6 +474,7 @@ Env vars (consumed via `@ConfigProperty`, see
 | `QDRANT_POOLED_QUERY_TIMEOUT_MS` | split prefetch timeout; past it the query falls back to one instance | `3000` |
 | `INGEST_COLPALI_POOLED_WRITE` | dual write of new pages to `<kb>_pages_pooled` | `false` |
 | `INGEST_COLPALI_SPLIT_QUERY` | split read: prefetch on the pooled instance, rerank on the main one | `false` |
+| `INGEST_COLPALI_SPLIT_FALLBACK_HOLD_SECONDS` | circuit breaker: after a pooled instance fault (I/O, timeout, 5xx) skip the split for N s, then one probe; 0 = no hold | `30` |
 | `INGEST_SEARCH_DEBUG_CANDIDATES` | log candidate lists + scores at INFO | `false` |
 | `INGEST_SEARCH_DEDUP` | collapse overlapping chunks in results | `true` |
 | `COLPALI_SIDECAR_URL` | sidecar root | `http://localhost:8090` |

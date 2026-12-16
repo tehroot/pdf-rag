@@ -891,9 +891,9 @@ public class QdrantClient {
     private <T> T sendForJson(HttpRequest req, TypeReference<T> type) {
         HttpResponse<byte[]> resp = sendRaw(req);
         if (resp.statusCode() / 100 != 2) {
-            throw new IngestException("Qdrant " + req.method() + " " + req.uri()
+            throw new QdrantHttpException("Qdrant " + req.method() + " " + req.uri()
                     + " returned HTTP " + resp.statusCode() + ": "
-                    + new String(resp.body(), StandardCharsets.UTF_8));
+                    + new String(resp.body(), StandardCharsets.UTF_8), resp.statusCode());
         }
         return readJson(resp.body(), type);
     }
