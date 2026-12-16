@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: pdf-rag public search
-  version: 1.0.0-draft.4
+  version: 1.0.0-draft.5
   summary: Public search contract (C1). The one source for server-search, the broker and web/.
   description: |
     DRAFT 2 (2026-12-15, worker B, phase P2). Draft 1 accepted by the coordinator
@@ -491,6 +491,89 @@ components:
             failed or timed out); results stay correct, latency is higher.
           type: string
           enum: ['off', 'on', 'fallback']
+
+    # --- Broker-only bodies (the pdf-rag-api Lambda, public-search-v2 §2–§3; worker C).
+    # server-search never sends them. cloud/tests/test_contract.py validates the Lambda's
+    # real outputs (jobs.view(), api.health(), the 202 body) against these schemas.
+    JobAccepted:
+      x-broker-only: true
+      description: |
+        202 body of `POST /api/search` and `GET /api/overlay/...` when the job did not end
+        within 12 s. Poll `GET /api/jobs/{job_id}` (about every 1 s; Retry-After: 1).
+      type: object
+      additionalProperties: false
+      required: [job_id, status]
+      properties:
+        job_id: { $ref: '#/components/schemas/RequestId' }
+        status: { type: string, enum: [queued, running] }
+    JobView:
+      x-broker-only: true
+      description: |
+        `GET /api/jobs/{job_id}`: the caller's own job (another caller's job is the same
+        404 `not_found` as an unknown id). `result` only when `status` is `done`: the
+        `SearchResponse` (search), the `Overlay` (overlay) or `PageCopy` (page). `error`
+        only when `status` is `error`.
+      type: object
+      additionalProperties: false
+      required: [job_id, kind, status, created]
+      properties:
+        job_id: { $ref: '#/components/schemas/RequestId' }
+        kind: { type: string, enum: [search, page, overlay] }
+        status: { type: string, enum: [queued, running, done, error] }
+        created: { type: number, description: 'Unix epoch seconds (fraction allowed).' }
+        finished: { type: number, description: 'Unix epoch seconds; final jobs only.' }
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/SearchResponse'
+            - $ref: '#/components/schemas/Overlay'
+            - $ref: '#/components/schemas/PageCopy'
+        error: { $ref: '#/components/schemas/Error/properties/error' }
+    PageCopy:
+      x-broker-only: true
+      description: The result of a `page` job. `GET /api/page/...` answers 302 to `/{key}`.
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key:
+          type: string
+          pattern: '^pages/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[1-9][0-9]{0,5}/(256|512|1024)\.png$'
+    BrokerHealth:
+      x-broker-only: true
+      description: |
+        `GET /api/health` (public): the home search worker's state and the caller's tier,
+        limits and use today. Not the server-search `Health` (`/healthz`, not on the broker).
+      type: object
+      additionalProperties: false
+      required: [status, queue, tier, limits, used, reset_at]
+      properties:
+        status:
+          description: '`offline`: no worker heartbeat for 90 s; searches then get 503 `home_offline`.'
+          type: string
+          enum: [online, offline]
+        queue:
+          type: object
+          additionalProperties: false
+          required: [jobs, cap]
+          properties:
+            jobs: { type: integer, minimum: 0, description: 'Queued + running jobs of members and anonymous callers.' }
+            cap: { type: integer, minimum: 1 }
+        tier: { type: string, enum: [owner, member, anonymous] }
+        limits:
+          type: object
+          additionalProperties: false
+          required: [searches, pages]
+          properties:
+            searches: { type: integer, minimum: 0, description: 'Per UTC day.' }
+            pages: { type: integer, minimum: 0, description: 'Per UTC day; page images and overlays together.' }
+        used:
+          type: object
+          additionalProperties: false
+          required: [searches, pages]
+          properties:
+            searches: { type: integer, minimum: 0 }
+            pages: { type: integer, minimum: 0 }
+        reset_at: { type: integer, minimum: 0, description: 'Next 00:00 UTC, Unix epoch seconds.' }
 
     Error:
       type: object
