@@ -2,7 +2,22 @@ import type { OrthographicViewState } from '@deck.gl/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { SearchResponse } from '../api/types'
-import { pickGeneration, useCurrentGeneration, useGeneration } from './data'
+import {
+  pageOf,
+  pickGeneration,
+  topicLabel,
+  useCurrentGeneration,
+  useDocPath,
+  useDocTable,
+  useGeneration,
+  usePageEntry,
+  useRelations,
+} from './data'
+import { parseSelection, withSelection, type Selection } from './selection'
+import { SelectionCard } from './SelectionCard'
+import { parseTopicFilter, withTopicFilter } from './topicFilter'
+import { TopicsPanel } from './TopicsPanel'
+import { hitName, matchLabel } from '../search/labels'
 import { marksOf } from './marks'
 import { MapView } from './MapView'
 import { fitView, WORLD } from './view'
@@ -29,6 +44,56 @@ export function MapPane(props: {
   const generation = pickGeneration(current.data ?? null, props.response?.map_generation)
   const gen = useGeneration(generation)
   const marks = useMemo(() => marksOf(props.response, generation), [props.response, generation])
+
+  // ---- selection (M7 step 1) -------------------------------------------------------------
+  const selection = parseSelection(params)
+  const selPage = selection?.kind === 'page' ? selection : null
+  const selHit =
+    selection?.kind === 'hit' ? (props.response?.hits.find((h) => h.rank === selection.rank) ?? null) : null
+  const perShard = gen.data?.meta.pages.per_shard ?? 4096
+  const entry = usePageEntry(gen.data ? generation : null, selPage?.pageIndex ?? null, perShard)
+  const docs = useDocTable(generation, selPage != null && gen.data != null)
+  // keyed on numbers: the parsed selection is a new object on every render
+  const selX = selPage?.x ?? null
+  const selY = selPage?.y ?? null
+  const ring = useMemo(() => {
+    if (selX != null && selY != null) return { x: selX, y: selY }
+    const m = selHit ? marks.find((k) => k.rank === selHit.rank) : undefined
+    return m ? { x: m.x, y: m.y } : null
+  }, [selX, selY, selHit, marks])
+
+  // kind 2: the selected document's path, when this generation has docpaths (relations.json)
+  const relations = useRelations(gen.data ? generation : null)
+  const hasPaths = relations.data?.files.docpaths != null
+  const selDocId = selPage ? (entry.data?.docId ?? null) : (selHit?.doc_id ?? null)
+  const docPath = useDocPath(generation, selDocId, hasPaths)
+  const pathLine =
+    hasPaths && selDocId
+      ? docPath.path
+        ? `Document: ${docPath.path.length} ${docPath.path.length === 1 ? 'page' : 'pages'} on the map`
+        : docPath.isPending
+          ? 'Document: loading its pages…'
+          : 'Document: not on the map'
+      : null
+
+  // ---- topic interest filter (M7 step 1b) ------------------------------------------------
+  const topicFilter = parseTopicFilter(params)
+  const [topicsOpen, setTopicsOpen] = useState(topicFilter.chosen != null)
+
+  const select = (s: Selection | null) => setParams(withSelection(params, s), { replace: true })
+
+  async function openSelection(s: Selection | null = selection) {
+    if (s?.kind === 'hit') {
+      const to = props.hitLink(s.rank)
+      if (to) navigate(to)
+    } else if (s?.kind === 'page' && generation) {
+      const e =
+        entry.data && selPage?.pageIndex === s.pageIndex
+          ? entry.data
+          : await pageOf(generation, s.pageIndex, perShard)
+      if (e) navigate(`/page/${e.docId}/${e.page}`)
+    }
+  }
 
   const [size, setSize] = useState<[number, number] | null>(null)
   const observer = useRef<ResizeObserver | null>(null)
@@ -82,6 +147,14 @@ export function MapPane(props: {
             ? 'These results are not on the map.'
             : `${notOnMap} of ${total} results are not on the map.`}
         </p>
+        <button
+          type="button"
+          className={styles.expand}
+          aria-expanded={topicsOpen}
+          onClick={() => setTopicsOpen(!topicsOpen)}
+        >
+          {topicFilter.chosen != null ? `Topics (${topicFilter.chosen.length})` : 'Topics'}
+        </button>
         <button type="button" className={styles.expand} onClick={() => props.onFull(!props.full)}>
           {props.full ? (total > 0 ? 'Show results' : 'Exit full map') : 'Expand map'}
         </button>
@@ -91,18 +164,61 @@ export function MapPane(props: {
           <MapView
             generation={gen.data.meta.generation}
             zmax={gen.data.index.zmax}
-            perShard={gen.data.meta.pages.per_shard}
             present={gen.data.present}
             marks={marks}
-            activeRank={props.activeRank}
+            activeRank={props.activeRank ?? (selection?.kind === 'hit' ? selection.rank : null)}
             onActiveRank={props.onActiveRank}
-            onOpenMark={(rank) => {
-              const to = props.hitLink(rank)
-              if (to) navigate(to)
+            ring={ring}
+            chosenTopics={topicFilter.chosen}
+            path={hasPaths ? docPath.path : null}
+            onSelectPage={(s, open) => {
+              const next: Selection = { kind: 'page', ...s }
+              select(next)
+              if (open) void openSelection(next)
             }}
-            onOpenPage={(docId, page) => navigate(`/page/${docId}/${page}`)}
+            onSelectMark={(rank, open) => {
+              const next: Selection = { kind: 'hit', rank }
+              select(next)
+              if (open) void openSelection(next)
+            }}
+            onClear={() => selection && select(null)}
+            onOpen={() => void openSelection()}
+            labelOf={(t) => topicLabel(gen.data?.meta, t)}
             viewState={viewState}
             onViewState={setViewState}
+          />
+        )}
+        {gen.data && topicsOpen && (
+          <TopicsPanel
+            meta={gen.data.meta}
+            filter={topicFilter}
+            onChange={(f) => setParams(withTopicFilter(params, f), { replace: true })}
+            onClose={() => setTopicsOpen(false)}
+          />
+        )}
+        {gen.data && selPage && (
+          <SelectionCard
+            title={
+              entry.data
+                ? `${docs.data?.accession(entry.data.docId) ?? 'Untitled document'}, page ${entry.data.page}`
+                : 'Selected page'
+            }
+            lines={[`Topic: ${topicLabel(gen.data.meta, selPage.topic)}`, ...(pathLine ? [pathLine] : [])]}
+            openLabel="Open page"
+            onOpen={entry.data ? () => void openSelection() : null}
+            onClear={() => select(null)}
+          />
+        )}
+        {gen.data && selHit && (
+          <SelectionCard
+            title={`${selHit.rank}. ${hitName(selHit)}`}
+            lines={[
+              `page ${selHit.page}${matchLabel(selHit.confidence) ? ` · ${matchLabel(selHit.confidence)}` : ''}`,
+              ...(pathLine ? [pathLine] : []),
+            ]}
+            openLabel="Open"
+            onOpen={() => void openSelection()}
+            onClear={() => select(null)}
           />
         )}
       </div>
