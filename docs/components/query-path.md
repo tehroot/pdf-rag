@@ -197,7 +197,7 @@ was 1–4 %. The segments doc labels the service-shaped row
 | 3 | `hnsw_ef` set on the prefetch stages | 2026-09-21 | recovers the recall from #2 at no latency cost |
 | 4 | Binary `original` in RAM, f32 on disk, rerank without rescore | collection design (rescore off by the 1.13.4 default) | rerank 0.02 s; top-1 identical, top-5 overlap 0.988 against rescore |
 | 5 | int8 pooled copies `always_ram` + oversampling 2.0 | 2026-09-23 | 8 clients: 0.33 q/s, p50 18 s → 9.6 q/s, p50 0.74 s; top-1 1.00 |
-| 6 | L2ARC on the 970 EVO | 2026-09-22 | cold f32 reads served from NVMe; **not present on the C240** |
+| 6 | L2ARC on the 970 EVO | 2026-09-22 | cold f32 reads served from NVMe; on the C240 since 2026-10-19 (970 EVO + 2 ADATA, cache only: no residency guarantee) |
 | 7 | C1: rerank rescore pinned to `false` | 2026-10-13, not merged | keeps #4 after 1.16.1, where the default becomes `true` |
 
 \#5 is the reason the prefetch walk does not depend on the page cache.
@@ -249,13 +249,39 @@ The service is not built. Candidate engines:
 | Run the text side and the visual side in parallel | in no plan | fusion latency = the slower side, not the sum |
 | Larger `prefetch-multiplier` (20) | blocked on a gold query set | more rerank candidates; 0.25 → 0.5 s alone. Overlap with a reference does not measure quality here, so the eval harness must decide |
 
+### 7.4 The split query (P5 step 5f, code merged with both flags off)
+
+The pooled vectors get a second Qdrant instance on NVMe (`qdrant-pooled`,
+collection `<kb>_pages_pooled`); the main instance keeps all vectors.
+
+```mermaid
+sequenceDiagram
+  participant CP as ColPaliPipeline
+  participant PQ as qdrant-pooled (NVMe)
+  participant MQ as qdrant (tank)
+  CP->>PQ: 1 POST points/query/batch: pooled_rows + pooled_cols, limit topK x 10, hnsw_ef 128, rescore true, oversampling 2.0
+  PQ-->>CP: ids per search
+  Note over CP: 2 union of the ids, in order
+  CP->>MQ: 3 POST points/query: using original, filter has_id(union) AND request filter, limit topK, rescore false
+  MQ-->>CP: hits with payload
+  Note over CP,MQ: on an error, a timeout (3 s) or a missing pooled collection in step 1:<br/>today's multistage query on qdrant + warning visual_split_fallback
+```
+
+Flags: `ingest.colpali.pooled-write` (dual write, host step H5) and
+`ingest.colpali.split-query` (split read, host step H7), both default off.
+A request filter on a key outside `doc_id`, `filename`, `page_number`
+takes the single-instance path. Details:
+[colpali-pipeline.md](colpali-pipeline.md),
+[pooled-nvme-split-code-v1.md](../plans/pooled-nvme-split-code-v1.md).
+
 ## 8. Open items and conflicts
 
 1. **The f32 pooled rescore volume.** The 1.13.4 source gives 18 × 200
    pages per prefetch, about 295 MB per query. The segments doc (§7.7)
    says about 4 MB. If the source reading is correct, the 78 GB of f32
-   pooled files must stay in the page cache. The C240 has no L2ARC, so
-   a cold page goes to the mirrors. Measure the disk bytes per query at
+   pooled files must stay in the page cache. On the C240 a cold page
+   goes to the L2ARC or, on a miss, to the mirrors. The split query (P5
+   step 5f, below) moves these files to an NVMe-only Qdrant instance. Measure the disk bytes per query at
    step 0.
 2. **The contract and C1 disagree.** The prefetch contract reranks with
    rescoring on. On the HDD mirrors that is up to 200 × 1.6 MB per query.

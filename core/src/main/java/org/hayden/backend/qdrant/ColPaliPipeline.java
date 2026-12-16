@@ -13,8 +13,10 @@ import org.hayden.ingest.SearchRequest;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The visual side of the Qdrant backend. Renders each PDF page, sends the
@@ -98,6 +100,39 @@ public class ColPaliPipeline {
     @Inject
     PageImageStore imageStore;
 
+    /** The pooled-vector instance of the split query; null or not configured = off. */
+    @Inject
+    PooledQdrant pooled;
+
+    /** Write every page also to {@code <kb>_pages_pooled} on the pooled instance (P5 5f, H5). */
+    @ConfigProperty(name = "ingest.colpali.pooled-write", defaultValue = "false")
+    boolean pooledWrite;
+
+    /** Run the visual prefetch on the pooled instance and rerank on the main one (P5 5f, H7). */
+    @ConfigProperty(name = "ingest.colpali.split-query", defaultValue = "false")
+    boolean splitQuery;
+
+    /** The pooled collection holds only these payload fields; a filter on any other key
+     *  cannot run in the split prefetch and takes the single-instance path. */
+    static final Set<String> POOLED_PAYLOAD_FIELDS = Set.of("doc_id", "filename", "page_number");
+
+    /** Optimizer settings of {@code <kb>_pages_pooled}: the values of {@code dtic_archive_pages}
+     *  (18 segments, segment cap 100 GB in KB). TF2 measured the split with 18 segments. */
+    static final Map<String, Object> POOLED_OPTIMIZERS = Map.of(
+            "default_segment_number", 18,
+            "max_segment_size", 100_000_000);
+
+    /** Fixed warning text of a split-query fallback. server-search maps it to the public
+     *  code {@code visual_split_fallback}; it must not contain "sidecar" (that maps to
+     *  {@code visual_unavailable}). The cause goes only to the log. */
+    public static final String SPLIT_FALLBACK_WARNING =
+            "visual split query fell back to the single-instance path (pooled instance unavailable)";
+
+    /** A fallback within this window makes {@link #splitStatus()} report {@code fallback}. */
+    private static final long FALLBACK_STATUS_WINDOW_NANOS = 60L * 1_000_000_000L;
+
+    private volatile long lastSplitFallbackNanos;
+
     /**
      * True iff this KB has a visual index attached. Used by the orchestrator
      * to gate per-KB whether to also call {@link #ingestPages} at ingest time
@@ -179,9 +214,10 @@ public class ColPaliPipeline {
         }
         int vectorDim = inferVectorDim(embeddings);
 
-        // Ensure the <kb>_pages collection exists with the expected three named vectors.
+        // Ensure the <kb>_pages collection exists with the expected three named vectors
+        // (and <kb>_pages_pooled on the pooled instance when the dual write is on).
         String pagesCollection = pagesCollectionName(req.kbName());
-        ensureCollection(pagesCollection, vectorDim);
+        ensureCollection(req.kbName(), vectorDim);
 
         // Build multivector points.
         Map<String, Object> userMeta = req.metadata() == null ? Map.of() : req.metadata();
@@ -221,9 +257,17 @@ public class ColPaliPipeline {
             throw new IngestException("ingest.qdrant.multivector-upsert-batch-size must be > 0 (got "
                     + multivectorUpsertBatchSize + ")");
         }
+        boolean dual = pooledWriteOn();
+        String pooledCollection = PooledQdrant.collectionName(req.kbName());
         for (int i = 0; i < points.size(); i += multivectorUpsertBatchSize) {
             int end = Math.min(i + multivectorUpsertBatchSize, points.size());
-            qdrant.upsertMultivectorPoints(pagesCollection, points.subList(i, end));
+            List<QdrantClient.MultiVectorPoint> batch = points.subList(i, end);
+            qdrant.upsertMultivectorPoints(pagesCollection, batch);
+            if (dual) {
+                // Same ids, pooled vectors + 3 payload fields only. A failure fails the
+                // job; the retry rewrites both (upserts are idempotent by point id).
+                pooled.client().upsertMultivectorPoints(pooledCollection, toPooledPoints(batch));
+            }
         }
 
         LOG.infof("ingest visual kb=%s doc=%s file=%s pages=%d dim=%d "
@@ -260,10 +304,32 @@ public class ColPaliPipeline {
     }
 
     /**
-     * Run the multistage prefetch + rerank query with a query multivector that
-     * the caller already computed ({@link #embedQuery}). Read only.
+     * Run the visual query with a query multivector that the caller already
+     * computed ({@link #embedQuery}). Read only. The hits of
+     * {@link #searchPagesDetailed}; its warnings are dropped.
      */
     public List<PageHit> searchPages(SearchRequest req, float[][] queryVectors) {
+        return searchPagesDetailed(req, queryVectors).hits();
+    }
+
+    /** Result of a visual query: hits, warnings for the response, and the path taken. */
+    public record PageSearch(List<PageHit> hits, List<String> warnings, String path) {
+        public static final String PATH_SINGLE = "single";
+        public static final String PATH_SPLIT = "split";
+        public static final String PATH_FALLBACK = "fallback";
+    }
+
+    /**
+     * The visual query. With {@code ingest.colpali.split-query} on, a configured
+     * pooled instance, and a filter only on the pooled payload fields: the split
+     * query (1) batch prefetch of {@code pooled_rows} + {@code pooled_cols} on
+     * {@code <kb>_pages_pooled}, (2) union of the ids, (3) rerank on
+     * {@code original} in {@code <kb>_pages} restricted to those ids. Otherwise,
+     * or when step 1 fails (error, timeout, missing collection): today's
+     * multistage query on {@code <kb>_pages}, plus {@link #SPLIT_FALLBACK_WARNING}
+     * on a failure. A failure of step 3 (main instance) propagates as today.
+     */
+    public PageSearch searchPagesDetailed(SearchRequest req, float[][] queryVectors) {
         validateSearch(req);
         int topK = req.topK() <= 0 ? DEFAULT_SEARCH_TOP_K : req.topK();
         if (prefetchMultiplier <= 0) {
@@ -271,19 +337,76 @@ public class ColPaliPipeline {
                     + prefetchMultiplier + ")");
         }
         int prefetchLimit = topK * prefetchMultiplier;
-
         Integer hnswEf = prefetchHnswEf > 0 ? prefetchHnswEf : null;
         Double oversampling = prefetchOversampling > 0 ? prefetchOversampling : null;
         List<QdrantClient.PrefetchSpec> prefetches = List.of(
                 new QdrantClient.PrefetchSpec("pooled_rows", queryVectors, prefetchLimit, hnswEf, oversampling),
                 new QdrantClient.PrefetchSpec("pooled_cols", queryVectors, prefetchLimit, hnswEf, oversampling));
-
         String pagesCollection = pagesCollectionName(req.kbName());
+
+        if (splitQueryOn() && filterFitsPooled(req.filter())) {
+            List<List<String>> idLists = null;
+            try {
+                idLists = pooled.client().queryBatchIds(PooledQdrant.collectionName(req.kbName()),
+                        prefetches, req.filter(), pooled.queryTimeout());
+            } catch (RuntimeException e) {
+                lastSplitFallbackNanos = System.nanoTime();
+                LOG.warnf("search visual kb=%s: split prefetch failed (%s); single-instance fallback",
+                        req.kbName(), e.getMessage());
+            }
+            if (idLists != null) {
+                Set<String> union = new LinkedHashSet<>();
+                for (List<String> ids : idLists) {
+                    union.addAll(ids);
+                }
+                List<QdrantClient.SearchHitRaw> raw = union.isEmpty() ? List.of()
+                        : qdrant.queryByIds(pagesCollection, "original", queryVectors, union,
+                                req.filter(), topK, rerankRescore);
+                LOG.debugf("search visual kb=%s path=split topK=%d prefetchLimit=%d candidates=%d hits=%d",
+                        req.kbName(), topK, prefetchLimit, union.size(), raw.size());
+                return new PageSearch(toPageHits(raw), List.of(), PageSearch.PATH_SPLIT);
+            }
+            List<PageHit> hits = toPageHits(qdrant.queryMultistage(
+                    pagesCollection, prefetches, "original", queryVectors, topK, req.filter(), rerankRescore));
+            return new PageSearch(hits, List.of(SPLIT_FALLBACK_WARNING), PageSearch.PATH_FALLBACK);
+        }
+
         List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(
                 pagesCollection, prefetches, "original", queryVectors, topK, req.filter(), rerankRescore);
         LOG.debugf("search visual kb=%s topK=%d prefetchLimit=%d hits=%d",
                 req.kbName(), topK, prefetchLimit, raw.size());
+        return new PageSearch(toPageHits(raw), List.of(), PageSearch.PATH_SINGLE);
+    }
 
+    /** {@code off}, {@code on}, or {@code fallback} (a split fallback in the last 60 s). */
+    public String splitStatus() {
+        if (!splitQueryOn()) {
+            return "off";
+        }
+        long last = lastSplitFallbackNanos;
+        if (last != 0 && System.nanoTime() - last < FALLBACK_STATUS_WINDOW_NANOS) {
+            return "fallback";
+        }
+        return "on";
+    }
+
+    private boolean pooledConfigured() {
+        return pooled != null && pooled.configured();
+    }
+
+    private boolean pooledWriteOn() {
+        return pooledWrite && pooledConfigured();
+    }
+
+    private boolean splitQueryOn() {
+        return splitQuery && pooledConfigured();
+    }
+
+    static boolean filterFitsPooled(Map<String, Object> filter) {
+        return filter == null || POOLED_PAYLOAD_FIELDS.containsAll(filter.keySet());
+    }
+
+    private static List<PageHit> toPageHits(List<QdrantClient.SearchHitRaw> raw) {
         List<PageHit> out = new ArrayList<>(raw.size());
         for (QdrantClient.SearchHitRaw r : raw) {
             Map<String, Object> p = r.payload() == null ? Map.of() : r.payload();
@@ -296,6 +419,22 @@ public class ColPaliPipeline {
                     asInt(p.get("text_quality")),
                     asString(p.get("page_image_key")),
                     p));
+        }
+        return out;
+    }
+
+    /** The pooled projection of page points: same id, the two pooled vectors, 3 payload fields. */
+    static List<QdrantClient.MultiVectorPoint> toPooledPoints(List<QdrantClient.MultiVectorPoint> points) {
+        List<QdrantClient.MultiVectorPoint> out = new ArrayList<>(points.size());
+        for (QdrantClient.MultiVectorPoint p : points) {
+            Map<String, float[][]> vectors = new LinkedHashMap<>();
+            vectors.put("pooled_rows", p.vectors().get("pooled_rows"));
+            vectors.put("pooled_cols", p.vectors().get("pooled_cols"));
+            Map<String, Object> payload = new LinkedHashMap<>();
+            for (String f : List.of("doc_id", "filename", "page_number")) {
+                payload.put(f, p.payload().get(f));
+            }
+            out.add(new QdrantClient.MultiVectorPoint(p.id(), vectors, payload));
         }
         return out;
     }
@@ -323,17 +462,26 @@ public class ColPaliPipeline {
             throw new IngestException("ColPali sidecar /info did not report vector_dim; "
                     + "cannot create the visual collection for KB '" + kbName + "'");
         }
-        ensureCollection(pagesCollectionName(kbName), info.vector_dim);
+        ensureCollection(kbName, info.vector_dim);
     }
 
-    /** Idempotently create the pages collection + payload indexes. */
-    private void ensureCollection(String pagesCollection, int vectorDim) {
+    /** Idempotently create the pages collection + payload indexes (and the pooled one, with the dual write). */
+    private void ensureCollection(String kbName, int vectorDim) {
+        String pagesCollection = pagesCollectionName(kbName);
         Map<String, QdrantClient.MultiVectorConfig> namedVectors = new LinkedHashMap<>();
         namedVectors.put("original", QdrantClient.MultiVectorConfig.originalRerankOnly(vectorDim));
         namedVectors.put("pooled_rows", QdrantClient.MultiVectorConfig.pooled(vectorDim));
         namedVectors.put("pooled_cols", QdrantClient.MultiVectorConfig.pooled(vectorDim));
         qdrant.ensureMultivectorCollection(pagesCollection, namedVectors);
         qdrant.ensurePayloadIndexes(pagesCollection, INDEXED_PAYLOAD_FIELDS);
+        if (pooledWriteOn()) {
+            String pooledCollection = PooledQdrant.collectionName(kbName);
+            Map<String, QdrantClient.MultiVectorConfig> pooledVectors = new LinkedHashMap<>();
+            pooledVectors.put("pooled_rows", QdrantClient.MultiVectorConfig.pooledOnDiskInt8(vectorDim));
+            pooledVectors.put("pooled_cols", QdrantClient.MultiVectorConfig.pooledOnDiskInt8(vectorDim));
+            pooled.client().ensureMultivectorCollection(pooledCollection, pooledVectors, POOLED_OPTIMIZERS);
+            pooled.client().ensurePayloadIndexes(pooledCollection, INDEXED_PAYLOAD_FIELDS);
+        }
     }
 
     /** Outcome of deleting a single document's pages: whether the {@code <kb>_pages}
@@ -351,6 +499,11 @@ public class ColPaliPipeline {
             return new DeleteDocResult(false, 0);
         }
         boolean pointsDeleted = qdrant.deleteByDocId(pagesCollectionName(kbName), docId);
+        if (pooledConfigured()) {
+            // Not gated by pooled-write: the backfill can have written this doc.
+            // A missing pooled collection is a no-op (404 -> false).
+            pooled.client().deleteByDocId(PooledQdrant.collectionName(kbName), docId);
+        }
         int imagesRemoved = pointsDeleted ? imageStore.deleteForDoc(kbName, docId) : 0;
         return new DeleteDocResult(pointsDeleted, imagesRemoved);
     }
@@ -366,6 +519,10 @@ public class ColPaliPipeline {
         if (qdrant.getCollection(pagesCollection) != null) {
             qdrant.deleteCollection(pagesCollection);
             collectionDropped = true;
+        }
+        if (pooledConfigured()) {
+            // deleteCollection is idempotent on 404.
+            pooled.client().deleteCollection(PooledQdrant.collectionName(kbName));
         }
         int filesRemoved = imageStore.deleteForKb(kbName);
         return new DropResult(collectionDropped, filesRemoved);

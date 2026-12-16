@@ -19,10 +19,15 @@
 # `api-key` header) and on its gRPC upserts; a refused gRPC upsert fails the
 # batch (QdrantAuthException) and never falls back to REST.
 #
-# The second instance `qdrant-pooled` (P5 step 5f) gets its two variables here
-# when that service exists in docker-compose.yml.
+# The second instance `qdrant-pooled` (P5 step 5f, profile "pooled") uses the
+# same two keys; pdf-rag-http and server-search send the main key to it unless
+# QDRANT_POOLED_API_KEY / SEARCH_QDRANT_POOLED_API_KEY say otherwise.
 services:
   qdrant:
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY must be set with docker-compose.auth.yml}
+      QDRANT__SERVICE__READ_ONLY_API_KEY: ${QDRANT_READ_ONLY_API_KEY:?QDRANT_READ_ONLY_API_KEY must be set with docker-compose.auth.yml}
+  qdrant-pooled:
     environment:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY must be set with docker-compose.auth.yml}
       QDRANT__SERVICE__READ_ONLY_API_KEY: ${QDRANT_READ_ONLY_API_KEY:?QDRANT_READ_ONLY_API_KEY must be set with docker-compose.auth.yml}
