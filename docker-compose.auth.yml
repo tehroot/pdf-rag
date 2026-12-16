@@ -1,0 +1,28 @@
+# Qdrant API keys (D12, P5 step 5a). Add this file to COMPOSE_FILE on a host
+# that runs Qdrant with keys, for example in .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml
+#   QDRANT_API_KEY=<full key>                 # also read by pdf-rag-http
+#   QDRANT_READ_ONLY_API_KEY=<read-only key>  # server-search and read-only tools
+#
+# Keep .env at mode 600 and the keys out of the repo, command lines and logs.
+# Generate each key with `openssl rand -hex 32`.
+#
+# Why an overlay and not the base file: hosts without keys keep today's
+# behavior, and Qdrant never sees an empty key variable. The `:?` form makes
+# `docker compose` refuse to start when a key is missing, instead of starting
+# Qdrant with no auth.
+#
+# Without a key, Qdrant answers only /healthz, /livez and /readyz. The
+# read-only key can read (scroll, query, count, facet, collection info) and
+# gets 403 on every write. pdf-rag-http sends QDRANT_API_KEY on REST (the
+# `api-key` header) and on its gRPC upserts; a refused gRPC upsert fails the
+# batch (QdrantAuthException) and never falls back to REST.
+#
+# The second instance `qdrant-pooled` (P5 step 5f) gets its two variables here
+# when that service exists in docker-compose.yml.
+services:
+  qdrant:
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY must be set with docker-compose.auth.yml}
+      QDRANT__SERVICE__READ_ONLY_API_KEY: ${QDRANT_READ_ONLY_API_KEY:?QDRANT_READ_ONLY_API_KEY must be set with docker-compose.auth.yml}
