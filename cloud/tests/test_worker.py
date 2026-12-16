@@ -94,7 +94,7 @@ def test_search_done_log_written_internal_removed(aws, w):
     assert body["deadline_ms"] == int((it["created"] + worker.SEARCH_DEADLINE_S) * 1000)
     done = aws.get_job(it["id"])
     assert done["status"] == "done" and "dispatch" not in done and done["ttl"] > time.time()
-    assert "internal" not in json.loads(done["result"])
+    assert "internal" not in json.loads(jobs.result_text(done))
     assert aws.counter(jobs.QUEUE_SHARED[0]) == 0              # the slot is released
     s3 = boto3.client("s3", region_name=REGION)
     keys = [o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET, Prefix="log/")["Contents"]]
@@ -210,3 +210,57 @@ def test_log_record_has_no_raw_owner():
     item = {"id": "x", "created": 1.0, "tier": "member", "owner": "u#secret-sub"}
     rec = worker.log_record(item, {"query": "q"}, {"hits": []}, None)
     assert "secret-sub" not in json.dumps(rec)
+
+
+def hits(n: int, text: str) -> list:
+    return [{"doc_id": DOC, "page": i + 1, "score": 0.5, "text": text} for i in range(n)]
+
+
+def test_large_result_is_stored_packed_and_returned_whole(aws, w):
+    """100 hits whose JSON is over the 400 KB item limit: the item holds only result_gz, and the job
+    view returns the same JSON."""
+    w.fake.search = (200, {"hits": hits(100, "Radar σ-Querschnitt Δf über Zeit ΑΒΓ " * 120), "generation": "g1"})
+    it = enqueue(aws, "search", {"query": "radar", "top_k": 100})
+    assert w.run(claim(aws, w, it["id"])) == "done"
+    item = aws.get_job(it["id"])
+    assert "result" not in item
+    stored = bytes(item["result_gz"].value)
+    text = jobs.result_text(item)
+    assert len(text.encode()) > 400_000 and len(stored) < len(text.encode()) / 3
+    assert json.loads(text)["hits"][99]["page"] == 100
+
+
+@pytest.mark.parametrize("limit", ["packed", "text"])
+def test_result_over_a_limit_ends_the_job(aws, w, monkeypatch, limit):
+    import base64
+    import os
+    if limit == "packed":
+        text = base64.b64encode(os.urandom(330_000)).decode()   # 440 KB, packed about 335 KB > 300 KB
+    else:
+        monkeypatch.setattr(worker, "MAX_RESULT_TEXT_BYTES", 100_000)
+        text = "a" * 200_000                         # compresses well, but the text is over the limit
+    w.fake.search = (200, {"hits": hits(1, text), "generation": "g1"})
+    it = enqueue(aws, "search", {"query": "radar"})
+    assert w.run(claim(aws, w, it["id"])) == "error"
+    j = aws.get_job(it["id"])
+    assert j["error_code"] == "internal" and "result_gz" not in j
+    assert aws.counter(jobs.QUEUE_SHARED[0]) == 0
+
+
+def test_job_view_from_result_gz_equals_view_from_result():
+    """The same result written as result_gz (now) and as `result` (before): byte-equal views."""
+    text = json.dumps({"hits": hits(3, "Radar ÄÖÜ"), "generation": "g1"}, separators=(",", ":"))
+    base = {"id": "x", "kind": "search", "status": "done", "created": 1.0, "finished": 2.0}
+    old = jobs.view({**base, "result": text})
+    new = jobs.view({**base, "result_gz": jobs.pack_result(text)})
+    assert json.dumps(old, sort_keys=True).encode() == json.dumps(new, sort_keys=True).encode()
+    assert jobs.result_text({**base, "result_gz": jobs.pack_result(text)}) == text
+
+
+def test_non_ascii_text_is_stored_as_utf8_not_escaped(aws, w):
+    w.fake.search = (200, {"hits": hits(1, "Querschnitt über σ ΑΒΓ 雷达"), "generation": "g1"})
+    it = enqueue(aws, "search", {"query": "radar"})
+    assert w.run(claim(aws, w, it["id"])) == "done"
+    text = jobs.result_text(aws.get_job(it["id"]))
+    assert "über σ ΑΒΓ 雷达" in text and "\\u" not in text
+    assert json.loads(text.encode("utf-8").decode("utf-8"))["hits"][0]["text"] == "Querschnitt über σ ΑΒΓ 雷达"

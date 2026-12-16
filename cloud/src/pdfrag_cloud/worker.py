@@ -41,7 +41,8 @@ HEARTBEAT_S = 30
 BACKOFF_MIN_S, BACKOFF_MAX_S = 5, 300
 MAX_JOB_AGE_S = 120           # a job older than this is not run (the caller has gone): deadline_expired
 SEARCH_DEADLINE_S = 60        # deadline_ms for server-search = created + this
-MAX_RESULT_BYTES = 350_000    # DynamoDB item limit is 400 KB
+MAX_RESULT_PACKED_BYTES = 300_000    # result_gz in the item (DynamoDB item limit 400 KB)
+MAX_RESULT_TEXT_BYTES = 4_000_000    # the JSON text the Lambda returns (Lambda response limit 6 MB)
 REQUEUE_S = 2                 # server-search busy: back to the queue after this
 SEARCH_TIMEOUT_S = SEARCH_DEADLINE_S + 10   # socket timeout of POST /v1/search
 FETCH_TIMEOUT_S = 30          # socket timeout of the page and overlay GETs
@@ -221,9 +222,13 @@ class Worker:
         try:
             spec = json.loads(item["spec"])
             result = RUNNERS[item["kind"]](self, item, spec)
+            packed = jobs.pack_result(result)
+            if len(result.encode()) > MAX_RESULT_TEXT_BYTES or len(packed) > MAX_RESULT_PACKED_BYTES:
+                log.error("job %s: result too large (%d bytes, %d packed)", jid, len(result.encode()), len(packed))
+                raise JobFailed("internal")
             if lost.is_set():
                 return "lost"
-            if not self.cloud.finish(item, self.name, attempt, "done", time.time(), result=result):
+            if not self.cloud.finish(item, self.name, attempt, "done", time.time(), result=packed):
                 return "lost"
             return "done"
         except Unavailable as e:
@@ -248,9 +253,8 @@ def run_search(w: Worker, item: dict, spec: dict) -> str:
     raw, _ = w.server.call("POST", "/v1/search", body, timeout=SEARCH_TIMEOUT_S)
     resp = json.loads(raw)
     internal = resp.pop("internal", None)         # query vectors: the log only, never the browser
-    text = json.dumps(resp, separators=(",", ":"))
-    if len(text) > MAX_RESULT_BYTES:
-        raise JobFailed("internal")
+    # ensure_ascii=False: non-ASCII text costs 2-3 UTF-8 bytes a character, not 6 (\uXXXX).
+    text = json.dumps(resp, ensure_ascii=False, separators=(",", ":"))
     w.cloud.put_log(log_key(item), log_record(item, spec, resp, internal))   # before the finish
     return text
 

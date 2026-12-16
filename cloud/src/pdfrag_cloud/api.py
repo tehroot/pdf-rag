@@ -220,7 +220,7 @@ def search(event: dict, who: dict, now: float, context) -> dict:
         return accepted(done or item)
     if done["status"] == "error":
         raise job_error(done)
-    return resp(200, raw=done["result"])
+    return resp(200, raw=jobs.result_text(done))
 
 
 def page(event: dict, who: dict, now: float, context, doc_id: str, page_s: str) -> dict:
@@ -278,7 +278,7 @@ def overlay(event: dict, who: dict, now: float, context, rid: str, doc_id: str, 
         return accepted(done or item)
     if done["status"] == "error":
         raise job_error(done)
-    return resp(200, raw=done["result"])
+    return resp(200, raw=jobs.result_text(done))
 
 
 def job(who: dict, jid: str) -> dict:

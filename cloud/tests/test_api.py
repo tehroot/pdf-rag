@@ -77,6 +77,19 @@ def test_anonymous_search_inline_result(lam):
     assert h["Cache-Control"] == "no-store"
 
 
+def test_inline_result_with_non_ascii_text_is_valid_utf8_json(lam):
+    """The worker stores UTF-8 text (ensure_ascii=False) packed; the Lambda answer is the same text,
+    valid UTF-8 JSON with the characters unescaped."""
+    from pdfrag_cloud import jobs as j
+
+    text = '{"hits":[{"rank":1,"text":"über σ ΑΒΓ 雷达"}]}'
+    t = finish_soon(lam, j.pack_result(text))
+    r = api.handler(ev("POST", "/api/search", {"query": "radar"}))
+    t.join()
+    assert r["statusCode"] == 200 and r["body"] == text
+    assert json.loads(r["body"].encode("utf-8"))["hits"][0]["text"] == "über σ ΑΒΓ 雷达"
+
+
 def test_search_202_when_not_done_and_job_view(lam):
     code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}))
     assert code == 202 and body["status"] == "queued"

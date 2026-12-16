@@ -5,6 +5,7 @@ Standard library only: the API Lambda and the worker both import it.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import hmac
 import ipaddress
@@ -133,13 +134,29 @@ def new_job(kind: str, spec: dict, tier: dict, owner: str, now: float, job_id: s
             "lease_until": now, "queue": queue, "attempts": 0}
 
 
+def pack_result(text: str) -> bytes:
+    """A job result as stored in the item (attribute result_gz): gzip (no name, mtime 0) in a Binary
+    attribute. JSON with chunk text gets about 3-4x smaller; Binary counts its raw bytes (no base64)."""
+    return gzip.compress(text.encode(), compresslevel=6, mtime=0)
+
+
+def result_text(item: dict) -> str | None:
+    """The result JSON text of a job item: result_gz (gzip Binary), else `result` (text, written
+    before compression)."""
+    gz = item.get("result_gz")
+    if gz is not None:
+        return gzip.decompress(bytes(getattr(gz, "value", gz))).decode()
+    return item.get("result")
+
+
 def view(item: dict) -> dict:
     """The caller's view of a job: no owner, worker or queue fields."""
     v = {"job_id": item["id"], "kind": item["kind"], "status": item["status"], "created": item.get("created")}
     if item.get("finished") is not None:
         v["finished"] = item["finished"]
-    if item.get("status") == "done" and item.get("result"):
-        v["result"] = json.loads(item["result"])
+    text = result_text(item) if item.get("status") == "done" else None
+    if text:
+        v["result"] = json.loads(text)
     if item.get("status") == "error":
         code = item.get("error_code") or "internal"
         v["error"] = {"code": code, "message": ERRORS.get(code, ERRORS["internal"])[1]}
