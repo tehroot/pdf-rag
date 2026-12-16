@@ -120,6 +120,13 @@ def test_quota_429_with_limit_reset_and_nothing_written(lam, monkeypatch):
     assert call(ev("POST", "/api/search", {"query": "x"}, ip="2001:db8:1:2:ffff::1:443"))[0] == 429
 
 
+def test_limit_zero_refuses_the_first_request(lam, monkeypatch):
+    monkeypatch.setenv("LIMIT_ANONYMOUS_SEARCHES", "0")
+    code, body, _ = call(ev("POST", "/api/search", {"query": "radar"}))
+    assert code == 429 and body["error"]["limit"] == 0
+    assert lam.counter(jobs.QUEUE_SHARED[0]) == 0
+
+
 def test_queue_cap_shared_and_owner_reserve(lam, monkeypatch):
     lam.table.put_item(Item={"id": jobs.QUEUE_SHARED[0], "n": jobs.QUEUE_SHARED[1]})
     code, body, h = call(ev("POST", "/api/search", {"query": "radar"}))

@@ -82,13 +82,15 @@ class Cloud:
 
     # --- API side ---------------------------------------------------------------------------
     def _count(self, key: str, limit: int, ttl: int | None) -> dict:
-        expr, names, vals = "ADD n :one", {}, {":one": 1, ":lim": limit}
+        expr, names, vals = "ADD n :one", {}, {":one": 1, ":lim": limit, ":zero": 0}
         if ttl is not None:
             expr += " SET #ttl = :ttl"
             names["#ttl"] = "ttl"
             vals[":ttl"] = ttl
         u = {"TableName": self.table_name, "Key": {"id": key}, "UpdateExpression": expr,
-             "ConditionExpression": "attribute_not_exists(n) OR n < :lim", "ExpressionAttributeValues": vals}
+             # A limit of 0 refuses the first unit too (no counter item yet).
+             "ConditionExpression": "(attribute_not_exists(n) AND :lim > :zero) OR n < :lim",
+             "ExpressionAttributeValues": vals}
         if names:
             u["ExpressionAttributeNames"] = names
         return {"Update": u}
