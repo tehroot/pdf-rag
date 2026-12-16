@@ -183,4 +183,43 @@ qualified producer) and `searchPagesDetailed` returning `PageSearch(hits, warnin
 | public surface | `PublicHitMapper` → `visual_split_fallback`; `/healthz` `split_query`; `openapi/search-v1.yaml` | `PublicHitMapperTest`, `ServiceTest.search_splitPrefetchDown_*`, `ContractTest` |
 | compose | service `qdrant-pooled` (profile `pooled`, ports 127.0.0.1:6335/6336), its keys in `docker-compose.auth.yml`, `pdf-rag-http` env | `docker compose config` with and without the profile |
 
+### Local validation on real Qdrant (2026-12-15, Mac, not production)
+
+What: two Qdrant v1.19.2 containers with keys (main + pooled), a test collection with the
+production layout of `dtic_archive_pages` (binary `original` m 0 on disk, f32 pooled on
+disk, int8 quantile 0.99 `always_ram`), 3,000 points, dim 8, 30 docs. Why: WireMock checks
+only request shapes; this checks the semantics. No effect on production.
+
+| Check | Result |
+|---|---|
+| no key: `GET /collections` / `GET /readyz` | 401 / 200 |
+| read-only key: `PUT /collections/ro_probe` / exact count | 403 / 200 |
+| `scripts/pooled_backfill.py create` | collection + 3 indexes; config read back = `pooledOnDiskInt8` + 18 segments + 100 GB cap |
+| `copy --limit 1000`, then resume from `--state` | 1,024 then 3,000 points; resume continued at the saved offset |
+| `verify --sample 500` | counts 3,000 = 3,000; 0 mismatches (vectors bit for bit, payload) |
+| split vs single, 40 queries (half with a `doc_id` filter), top_k 10, the Java request shapes | candidate sets identical; **score sequences identical in 40/40**; top-1 id agreement 0.90–0.95, top-10 id overlap 0.915 |
+
+**Finding: ties.** The rerank uses the binary-quantized `original` with `rescore` false, so
+its scores are coarse (integers at dim 8, for example 40, 38, 36). Points with the same
+score come back in a different order in the two paths: the multistage query and the
+`has_id` query visit the points in a different order. Every difference in the 40
+queries was a tie: the same score at each rank, and the same ids strictly above the
+10th score. With `rescore` true, both paths gave identical lists.
+
+Effect on the §4 quality gate of the plan: "top-1 agreement ≥ 0.98, top-10 overlap ≥ 0.95"
+counts a tie swap as a fault. At dim 320 with about 20 query tokens, ties are rarer than at
+dim 8, but they can occur at the top-10 cut. **Proposal (decision for the coordinator and
+the user):** the gate passes when, for each query, the score sequences are equal (to
+1e-4) and the set of ids with a score strictly above the k-th score is equal; report the
+raw id agreement next to it for information.
+
+**Follow-up (coordinator, 2026-12-15): a stable order in all paths.** `ColPaliPipeline` asks
+the rerank for `top_k + 16` (`TIE_HEADROOM`), sorts by score (descending) and point id
+(ascending), and cuts to `top_k`, in the single, split and fallback paths. The prefetch
+limits do not change. Local result on the same container pair, 100 queries (half
+filtered): identical lists 100/100 (top-1 1.000, top-10 overlap 1.000); mean single query
+2.10 ms at limit 10, 2.22 ms at limit 26. A tie group larger than 16 at the cut can still
+differ. With `rerank-rescore` true (not the production setting), the 16 extra results can
+add f32 reads; not measured.
+
 Host steps H1–H7: not started.
