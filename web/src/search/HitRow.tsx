@@ -1,6 +1,9 @@
+import type { CSSProperties, Ref } from 'react'
 import { Link } from 'react-router'
 import { pageUrl } from '../api/client'
+import { RetryImage } from '../app/RetryImage'
 import type { Hit } from '../api/types'
+import { hitName } from './labels'
 import { hitLink } from './links'
 import styles from './SearchPage.module.css'
 
@@ -16,12 +19,21 @@ export function HitRow(props: {
   query: string
   active: boolean
   onActive: (rank: number | null) => void
+  ref?: Ref<HTMLLIElement>
+  style?: CSSProperties
+  dataIndex?: number
+  setSize?: number
 }) {
   const { hit } = props
-  const name = hit.title ?? hit.accession ?? 'Untitled document'
+  const name = hitName(hit)
   const to = hitLink(hit, props.requestId, props.query)
   return (
     <li
+      ref={props.ref}
+      style={props.style}
+      data-index={props.dataIndex}
+      aria-setsize={props.setSize}
+      aria-posinset={hit.rank}
       className={props.active ? `${styles.hit} ${styles.active}` : styles.hit}
       onMouseEnter={() => props.onActive(hit.rank)}
       onMouseLeave={() => props.onActive(null)}
@@ -34,7 +46,7 @@ export function HitRow(props: {
       </span>
       <Link to={to} className={styles.thumbLink} tabIndex={-1} aria-hidden={hit.page_image == null}>
         {hit.page_image && (
-          <img
+          <RetryImage
             className={styles.thumb}
             src={pageUrl(hit.page_image.doc_id, hit.page_image.page, 256)}
             alt=""

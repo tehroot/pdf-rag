@@ -16,6 +16,8 @@ function viewFromUrl(params: URLSearchParams): OrthographicViewState | null {
 }
 
 export function MapPane(props: {
+  full: boolean
+  onFull: (full: boolean) => void
   response: SearchResponse | undefined
   activeRank: number | null
   onActiveRank: (rank: number | null) => void
@@ -74,13 +76,16 @@ export function MapPane(props: {
   const notOnMap = total - marks.length
   return (
     <div className={styles.pane}>
-      {notOnMap > 0 && (
-        <p className={styles.note} data-testid="not-on-map">
+      <div className={styles.bar}>
+        <p className={styles.note} data-testid="not-on-map" hidden={notOnMap === 0}>
           {notOnMap === total
             ? 'These results are not on the map.'
             : `${notOnMap} of ${total} results are not on the map.`}
         </p>
-      )}
+        <button type="button" className={styles.expand} onClick={() => props.onFull(!props.full)}>
+          {props.full ? (total > 0 ? 'Show results' : 'Exit full map') : 'Expand map'}
+        </button>
+      </div>
       <div ref={box} className={styles.box} aria-busy={!gen.data}>
         {gen.data && viewState && (
           <MapView
