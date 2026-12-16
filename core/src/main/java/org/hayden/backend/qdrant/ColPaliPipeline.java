@@ -361,21 +361,42 @@ public class ColPaliPipeline {
                 }
                 List<QdrantClient.SearchHitRaw> raw = union.isEmpty() ? List.of()
                         : qdrant.queryByIds(pagesCollection, "original", queryVectors, union,
-                                req.filter(), topK, rerankRescore);
+                                req.filter(), topK + TIE_HEADROOM, rerankRescore);
                 LOG.debugf("search visual kb=%s path=split topK=%d prefetchLimit=%d candidates=%d hits=%d",
                         req.kbName(), topK, prefetchLimit, union.size(), raw.size());
-                return new PageSearch(toPageHits(raw), List.of(), PageSearch.PATH_SPLIT);
+                return new PageSearch(toPageHits(stableTop(raw, topK)), List.of(), PageSearch.PATH_SPLIT);
             }
-            List<PageHit> hits = toPageHits(qdrant.queryMultistage(
-                    pagesCollection, prefetches, "original", queryVectors, topK, req.filter(), rerankRescore));
+            List<PageHit> hits = toPageHits(stableTop(qdrant.queryMultistage(pagesCollection, prefetches,
+                    "original", queryVectors, topK + TIE_HEADROOM, req.filter(), rerankRescore), topK));
             return new PageSearch(hits, List.of(SPLIT_FALLBACK_WARNING), PageSearch.PATH_FALLBACK);
         }
 
-        List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(
-                pagesCollection, prefetches, "original", queryVectors, topK, req.filter(), rerankRescore);
+        List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(pagesCollection, prefetches,
+                "original", queryVectors, topK + TIE_HEADROOM, req.filter(), rerankRescore);
         LOG.debugf("search visual kb=%s topK=%d prefetchLimit=%d hits=%d",
                 req.kbName(), topK, prefetchLimit, raw.size());
-        return new PageSearch(toPageHits(raw), List.of(), PageSearch.PATH_SINGLE);
+        return new PageSearch(toPageHits(stableTop(raw, topK)), List.of(), PageSearch.PATH_SINGLE);
+    }
+
+    /**
+     * Extra rerank results asked from Qdrant, so that a tie group at the cut is
+     * complete before the stable sort. The binary rerank ({@code rescore} false)
+     * gives coarse scores, and Qdrant returns tied points in an order that
+     * depends on the query path (multistage vs {@code has_id}) and the segment
+     * layout. A tie group larger than this at the cut can still differ.
+     */
+    static final int TIE_HEADROOM = 16;
+
+    /**
+     * Sort by score (descending), then point id (ascending), and keep {@code limit}:
+     * the same order in the single-instance, split and fallback paths, and in
+     * every run (stable keys for a result cache). The prefetch limits do not change.
+     */
+    static List<QdrantClient.SearchHitRaw> stableTop(List<QdrantClient.SearchHitRaw> raw, int limit) {
+        List<QdrantClient.SearchHitRaw> sorted = new ArrayList<>(raw);
+        sorted.sort(java.util.Comparator.comparingDouble(QdrantClient.SearchHitRaw::score).reversed()
+                .thenComparing(QdrantClient.SearchHitRaw::id));
+        return sorted.size() > limit ? sorted.subList(0, limit) : sorted;
     }
 
     /** {@code off}, {@code on}, or {@code fallback} (a split fallback in the last 60 s). */

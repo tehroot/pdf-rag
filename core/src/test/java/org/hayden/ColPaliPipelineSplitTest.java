@@ -150,7 +150,7 @@ class ColPaliPipelineSplitTest {
         JsonNode rerank = JSON.readTree(main.getAllServeEvents().get(0).getRequest().getBody());
         assertThat(rerank.has("prefetch")).isFalse();
         assertThat(rerank.path("using").asText()).isEqualTo("original");
-        assertThat(rerank.path("limit").asInt()).isEqualTo(5);
+        assertThat(rerank.path("limit").asInt()).isEqualTo(5 + 16);   // topK + TIE_HEADROOM
         assertThat(rerank.path("params").path("quantization").path("rescore").isBoolean()).isTrue();
         assertThat(rerank.path("params").path("quantization").path("rescore").asBoolean()).isFalse();
         JsonNode must = rerank.path("filter").path("must");
@@ -247,6 +247,35 @@ class ColPaliPipelineSplitTest {
         assertThat(pipeline.searchPagesDetailed(req(null), QV).path())
                 .isEqualTo(ColPaliPipeline.PageSearch.PATH_SINGLE);
         assertThat(pipeline.splitStatus()).isEqualTo("off");
+    }
+
+    @Test
+    void tiedScores_sameOrderInSingleAndSplitPaths_scoreThenIdAscending() throws Exception {
+        // Qdrant returns the tied points in a different order per path; both come out B < C < D.
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"prefetch\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "40.0", 1, 1) + "," + HIT.formatted("D", "38.0", 4, 4) + ","
+                        + HIT.formatted("C", "38.0", 3, 3) + "," + HIT.formatted("B", "38.0", 2, 2) + "]}}")));
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"has_id\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "40.0", 1, 1) + "," + HIT.formatted("C", "38.0", 3, 3) + ","
+                        + HIT.formatted("B", "38.0", 2, 2) + "," + HIT.formatted("D", "38.0", 4, 4) + "]}}")));
+        pooled.stubFor(post(urlEqualTo("/collections/docs_pages_pooled/points/query/batch"))
+                .willReturn(aResponse().withStatus(200).withBody("""
+                        {"result":[{"points":[{"id":"A","score":1},{"id":"B","score":1}]},
+                                   {"points":[{"id":"C","score":1},{"id":"D","score":1}]}]}""")));
+        SearchRequest top3 = new SearchRequest("qdrant", "docs", "q", 3, null);
+
+        List<Integer> single = pipeline.searchPagesDetailed(top3, QV).hits().stream()
+                .map(h -> h.pageNumber()).toList();
+        setField(pipeline, "splitQuery", true);
+        ColPaliPipeline.PageSearch split = pipeline.searchPagesDetailed(top3, QV);
+
+        assertThat(split.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SPLIT);
+        assertThat(single).containsExactly(1, 2, 3);   // A, then the tie B, C (D cut)
+        assertThat(split.hits().stream().map(h -> h.pageNumber()).toList()).isEqualTo(single);
     }
 
     // ---- write path ---------------------------------------------------------
