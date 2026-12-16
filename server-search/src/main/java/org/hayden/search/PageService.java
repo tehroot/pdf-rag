@@ -22,6 +22,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 /**
  * {@code GET /v1/page/{doc_id}/{page}?w=}: the stored page PNG, scaled down to
@@ -48,6 +50,15 @@ public class PageService {
     @ConfigProperty(name = "search.public.kbs")
     List<String> publicKbs;
 
+    /**
+     * How long a page request waits for a free page slot before it answers 503 busy. A result
+     * list asks for several thumbnails at once; a short wait serves them instead of refusing.
+     */
+    @ConfigProperty(name = "search.page.slot-wait-ms", defaultValue = "2500")
+    long slotWaitMs;
+
+    LongSupplier clock = System::currentTimeMillis;
+
     String kb;
 
     @PostConstruct
@@ -56,12 +67,21 @@ public class PageService {
     }
 
     public PageResult page(String docId, int page, Integer width) {
+        return page(docId, page, width, null);
+    }
+
+    /**
+     * @param deadlineMs absolute deadline (epoch ms) or null. The slot wait counts against it:
+     *        the wait is min(slot-wait-ms, deadline − now); a passed deadline answers 504.
+     *        The page route has no deadline today (public-search P5 may add one).
+     */
+    public PageResult page(String docId, int page, Integer width, Long deadlineMs) {
         if (docId == null || !RequestLimits.UUID_ANY.matcher(docId).matches() || page < 1) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
         int w = width == null ? DEFAULT_WIDTH : width;
         if (!WIDTHS.contains(w)) throw new ApiException(ErrorCode.BAD_REQUEST, "w");
-        if (!state.pageSlots().tryAcquire()) throw new ApiException(ErrorCode.BUSY);
+        acquireSlot(deadlineMs);
         try {
             byte[] stored;
             try {
@@ -113,6 +133,24 @@ public class PageService {
             return "\"" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)) + "\"";
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /** Wait up to the slot wait (and the deadline) for a page slot; else 503 busy (Retry-After). */
+    void acquireSlot(Long deadlineMs) {
+        long wait = slotWaitMs;
+        if (deadlineMs != null) {
+            long left = deadlineMs - clock.getAsLong();
+            if (left <= 0) throw new ApiException(ErrorCode.DEADLINE_EXPIRED);
+            wait = Math.min(wait, left);
+        }
+        try {
+            if (!state.pageSlots().tryAcquire(Math.max(0, wait), TimeUnit.MILLISECONDS)) {
+                throw new ApiException(ErrorCode.BUSY);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiException(ErrorCode.BUSY);
         }
     }
 }
