@@ -380,3 +380,49 @@ Options (decision for the user): (a) an int8 scalar copy of the text vectors `al
 (about 0.75 GB; f32 rescore only for the top candidates, the pooled-vector pattern; a collection
 change on production that re-optimizes 2M points); (b) the text collection on the NVMe instance;
 (c) a periodic warm read (no guarantee); (d) accept. The user chose (a), measured on a copy first.
+
+## Text side: int8 test result and the page-cache watcher (2026-12-16)
+
+### int8 on a copy (plan docs/plans/text-int8-v1.md): not adopted
+
+A copy of `dtic_archive` (2,012,201 points, scroll copy at about 5,100 points/s with 4
+processes, production warm latency +5–10 % meanwhile) on a test instance on
+`tank/qdrant-texttest` (ARC and L2ARC off for its data). To force the evictions seen on
+production, the test container ran under a 4 GiB memory limit (its anonymous memory was
+2.15 GiB; `memory.stat` confirmed that the mapped pages count against the limit). This is
+the worst case: the copy is under constant pressure, production only after big IO jobs.
+
+| Run (4 GiB limit, cold first pass p50) | limit 40 | limit 400 | recall @40 / @400 vs exact f32 |
+|---|---|---|---|
+| f32, as production (no params) | 92 ms | 126 ms | 0.984 / 0.967 |
+| int8 `always_ram`, no params | 613 ms | 1,780 ms | 0.886 / 0.912 |
+| int8, rescore + oversampling 2.0 | 1,524 ms | 3,240 ms | 0.983 / 0.990 |
+| int8, no rescore | 1,039 ms | 1,596 ms | 0.886 / 0.912 |
+
+Findings:
+- int8 was slower under memory pressure in every variant, and lost recall without rescore.
+  Adding the quantization rebuilt 7 of 8 segments (new HNSW graphs); how much of the
+  slowdown comes from the rebuild was not isolated (after removing the quantization again,
+  the copy stayed `grey` under the limit). The test was stopped and the copy deleted.
+- Both storage layouts are evictable mapped files: production's older segments use
+  `InRamChunkedMmap`, segments built by 1.19.2 use `InRamMmap`; the collection configs are
+  identical. (A first report that the copy held its vectors in anonymous memory was wrong.)
+- Production's text files were 3.04 of 3.09 GiB resident again after the IO jobs ended: the
+  cold cost appears only after big IO jobs.
+
+Decision (user, 2026-12-16): keep f32; keep the files warm automatically.
+
+### qdrant-warm: a page-cache watcher
+
+`deploy/qdrant-warm/` (script, systemd service + timer, env example). Every 5 min the timer
+measures with `fincore` how much of the HNSW files of `dtic_archive` (vectors
+`chunk_*.mmap` / `matrix.dat` and `links_compressed.bin`, about 3.7 GB) is in the page cache.
+Below 98 % it touches every page through `mmap` at idle IO priority. A plain `read()` does
+not work on ZFS: it is served from the ARC and leaves the page cache as it is (first test:
+`cat` left the residency at 91.9 %). Log: `journalctl -t qdrant-warm`. The service has no
+`MemoryMax`: page-cache pages are charged to the reader's cgroup.
+
+Test on the C240 (run by hand, before the install): residency 91.9 % → 100.0 % in 1 s (blocks
+from the ARC); then 10 new text queries at limit 40: first touch p50 8.4 ms (max 52), repeat
+6.7 ms; before the warm-up a first touch cost about 124 ms. Threshold and interval can be
+tuned later (`/etc/default/qdrant-warm`, the timer).
