@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "The login token is not valid. Sign in again."
+  }
+}

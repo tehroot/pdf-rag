@@ -157,3 +157,10 @@
   margin: var(--space-2) 0 0;
   overflow-wrap: anywhere;
 }
+
+.notice,
+.statusLine {
+  margin: var(--space-1) 0 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
