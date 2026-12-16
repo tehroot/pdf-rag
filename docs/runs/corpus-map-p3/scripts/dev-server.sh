@@ -1,4 +1,5 @@
 #!/bin/sh
+# HISTORICAL (2026-12-16): replaced by the pdf-rag-server-search container (docker-compose.public.yml, docs/runs/split-query/README.md part 5b). Do not start this unit again: the service owns 127.0.0.1:8085.
 # P3 dev work block: server-search for web/ dev, on the C240. ONE temporary root unit:
 #   sudo systemd-run --unit=p3-search-dev --collect -p MemoryMax=4G \
 #       -p EnvironmentFile=-/root/p3-search-ro.env sh /home/markcardish/p3-dev/dev-server.sh
