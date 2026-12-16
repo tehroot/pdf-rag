@@ -1,4 +1,5 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { Construct } from 'constructs';
 import { PREFIX } from './config';
@@ -6,11 +7,17 @@ import { PREFIX } from './config';
 export interface OwnerAuthStackProps extends StackProps {
   /**
    * OAuth redirect URLs: the query page of the web app (the web/ root). The
-   * Vite dev server (http://localhost:5173/) is always in the list; the
+   * Vite dev server (http://localhost:5175/, web/vite.config.ts) is always in the list; the
    * production https page is added with `-c appUrls=` when its subdomain exists.
    */
   readonly callbackUrls: string[];
   readonly logoutUrls: string[];
+  /**
+   * The Cognito login domain (for example auth.dtic.example.com) and its us-east-1
+   * certificate. Set only after the site name resolves: Cognito refuses a custom
+   * domain whose parent does not resolve to an IP address (roman infra §4a step 3).
+   */
+  readonly authDomain?: { domainName: string; certificate: acm.ICertificate };
 }
 
 /**
@@ -20,7 +27,7 @@ export interface OwnerAuthStackProps extends StackProps {
  * - TOTP MFA required; no SMS.
  * - Public app client (no secret) for the authorization code grant with PKCE
  *   (`oidc-client-ts` in web/). Access and ID tokens last 15 min.
- * - No hosted domain until decision D1 (edge and domain).
+ * - Login domain: the custom domain only (no Cognito prefix domain, decision Q3).
  */
 export class OwnerAuthStack extends Stack {
   public readonly userPool: cognito.UserPool;
@@ -76,6 +83,22 @@ export class OwnerAuthStack extends Stack {
       enableTokenRevocation: true,
       preventUserExistenceErrors: true,
     });
+
+    if (props.authDomain) {
+      const domain = this.userPool.addDomain('AuthDomain', {
+        customDomain: {
+          domainName: props.authDomain.domainName,
+          certificate: props.authDomain.certificate,
+        },
+      });
+      new CfnOutput(this, 'AuthCnameTarget', {
+        // The CloudFormation attribute, not domain.cloudFrontEndpoint: that one adds a
+        // custom resource (a Lambda function and a role) for a describe call.
+        value: (domain.node.defaultChild as cognito.CfnUserPoolDomain).attrCloudFrontDistribution,
+        description: `Cloudflare: CNAME ${props.authDomain.domainName} -> this name, DNS only (grey cloud)`,
+      });
+      new CfnOutput(this, 'LoginUrl', { value: `https://${props.authDomain.domainName}` });
+    }
 
     new CfnOutput(this, 'UserPoolId', { value: this.userPool.userPoolId });
     new CfnOutput(this, 'WebClientId', { value: this.client.userPoolClientId });

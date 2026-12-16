@@ -2,10 +2,12 @@
 import { App, Environment, Stack, Tags } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { BudgetStack } from '../lib/budget-stack';
-import { BOUNDARY_POLICY_NAME, PREFIX, PROJECT_TAG, REGION } from '../lib/config';
+import { CertStack } from '../lib/cert-stack';
+import { BOUNDARY_POLICY_NAME, PREFIX, PROJECT_TAG, REGION, siteCsp } from '../lib/config';
 import { GithubDeployStack } from '../lib/github-deploy-stack';
 import { OwnerAuthStack } from '../lib/owner-auth-stack';
 import { QueryLogStack } from '../lib/query-log-stack';
+import { SiteStack } from '../lib/site-stack';
 
 const app = new App();
 
@@ -17,36 +19,60 @@ function ctx(key: string): string | undefined {
   const v = app.node.tryGetContext(key);
   return v === undefined || v === '' ? undefined : String(v);
 }
+function required(key: string): string {
+  const v = ctx(key);
+  if (v === undefined) throw new Error(`cdk.json context '${key}' is missing`);
+  return v;
+}
 
 Tags.of(app).add(PROJECT_TAG.key, PROJECT_TAG.value);
 
-new GithubDeployStack(app, 'GithubDeploy', {
-  stackName: `${PREFIX}-github`,
-  env,
-  githubEnvironment: ctx('githubEnvironment'),
-});
+// Public names (cdk.json context, decided 2026-12-15).
+const siteDomain = required('pdf-rag:siteDomain');
+const authDomain = required('pdf-rag:authDomain');
+const enableAuthDomain = ctx('pdf-rag:enableAuthDomain') === 'true';
+const noindex = ctx('pdf-rag:noindex') !== 'false';
 
 new QueryLogStack(app, 'QueryLog', { stackName: `${PREFIX}-query-log`, env });
 
-// Owner sign-in lands on the query page (the web/ root). The dev server is always
-// allowed. Add the production page when its subdomain exists (not chosen yet):
-//   cdk deploy OwnerAuth -c appUrls=https://<subdomain>/
-// The same list is used for the callback and the logout URLs.
-const devAppUrl = 'http://localhost:5173/';
-const prodAppUrls = (ctx('appUrls') ?? '').split(',').map((u) => u.trim()).filter((u) => u !== '');
-for (const u of prodAppUrls) {
+const cert = new CertStack(app, 'Cert', { stackName: `${PREFIX}-cert`, env, siteDomain, authDomain });
+
+const site = new SiteStack(app, 'Site', {
+  stackName: `${PREFIX}-site`,
+  env,
+  siteDomain,
+  certificate: cert.certificate,
+  contentSecurityPolicy: siteCsp(REGION, authDomain),
+  noindex,
+});
+
+// Owner sign-in lands on the query page (the web/ root): the production page and
+// the Vite dev server. More https pages: -c appUrls=https://a/,https://b/
+const devAppUrl = 'http://localhost:5175/'; // web/vite.config.ts DEV_PORT
+const extraAppUrls = (ctx('appUrls') ?? '').split(',').map((u) => u.trim()).filter((u) => u !== '');
+for (const u of extraAppUrls) {
   if (!u.startsWith('https://')) throw new Error(`appUrls entries must be https URLs, got '${u}'`);
 }
-const appUrls = [...prodAppUrls, devAppUrl];
+const appUrls = [...new Set([`https://${siteDomain}/`, ...extraAppUrls, devAppUrl])];
 new OwnerAuthStack(app, 'OwnerAuth', {
   stackName: `${PREFIX}-owner-auth`,
   env,
   callbackUrls: appUrls,
   logoutUrls: appUrls,
+  // Only after siteDomain resolves (Cognito checks the parent): set
+  // pdf-rag:enableAuthDomain to true in cdk.json (deploy order step 4).
+  authDomain: enableAuthDomain ? { domainName: authDomain, certificate: cert.certificate } : undefined,
+});
+
+new GithubDeployStack(app, 'GithubDeploy', {
+  stackName: `${PREFIX}-github`,
+  env,
+  githubEnvironment: ctx('githubEnvironment'),
+  site: { bucketName: site.bucket.bucketName, distributionId: site.distribution.distributionId },
 });
 
 // The budget stack exists only when both values are given on the command line:
-//   cdk deploy pdf-rag-budget -c budgetUsd=NN -c budgetEmail=ADDRESS
+//   cdk deploy Budget -c budgetUsd=NN -c budgetEmail=ADDRESS
 const budgetUsd = ctx('budgetUsd');
 const budgetEmail = ctx('budgetEmail');
 if (budgetUsd !== undefined && budgetEmail !== undefined) {

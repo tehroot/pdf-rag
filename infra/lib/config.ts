@@ -29,3 +29,26 @@ export const GITHUB_SUB_PREFIX = 'repo:tehroot@1651982/pdf-rag@1245363012';
 
 /** The GitHub environment that gates every AWS deploy (decision D-a, 2026-12-15). */
 export const GITHUB_DEPLOY_ENVIRONMENT = 'aws-production';
+
+/**
+ * Content-Security-Policy of the public site (roman's set, adapted).
+ * connect-src: the app itself, the Cognito issuer (discovery, JWKS) and the
+ * login domain (token endpoint). Map files are same-origin under /map/*.
+ * The web/ session tests this string against the production build; change it
+ * here only, then redeploy pdf-rag-site.
+ */
+export function siteCsp(region: string, authDomain: string): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "worker-src 'self' blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    "img-src 'self' data: blob:",
+    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com https://${authDomain}`,
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "form-action 'self'",
+  ].join('; ');
+}
