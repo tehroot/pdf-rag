@@ -1012,3 +1012,74 @@ test("API Gateway's 429 (no error code): the search and the page images are retr
     .toBe(120)
   await expect(page.getByTestId('image-failed')).toHaveCount(0)
 })
+
+/** A token bucket like API Gateway's route throttle: `rate` requests/s, `burst` at once. */
+function bucket(rate: number, burst = 1) {
+  let tokens = burst
+  let last = Date.now()
+  return () => {
+    const now = Date.now()
+    tokens = Math.min(burst, tokens + ((now - last) / 1000) * rate)
+    last = now
+    if (tokens < 1) return false
+    tokens -= 1
+    return true
+  }
+}
+
+test('site-wide route limits (search 0.1/s, page 1/s, health 0.2/s): retried, no fault shown', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await mockApi(page)
+  const gw = { status: 429, contentType: 'application/json', body: '{"message":"Too Many Requests"}' }
+  const [searchOk, pageOk, healthOk] = [bucket(0.1), bucket(1), bucket(0.2)]
+  const searches: number[] = []
+  let healthRefused = 0
+  let refuseHealth = false
+  await page.route('**/api/health', (route) => {
+    if (!refuseHealth && healthOk())
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: fixture('health-online.json'),
+      })
+    healthRefused++
+    return route.fulfill(gw)
+  })
+  await page.route('**/api/search', (route) => {
+    const ok = searchOk()
+    searches.push(ok ? 200 : 429)
+    return ok
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: fixture('search.json') })
+      : route.fulfill(gw)
+  })
+  await page.route('**/api/page/**', (route) =>
+    route.request().resourceType() !== 'fetch' || pageOk()
+      ? route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
+      : route.fulfill(gw),
+  )
+
+  await page.goto('/?q=infrared')
+  await expect(page.locator('ol li[data-rank]').first()).toBeVisible()
+  await expect(page.getByTestId('status-line')).toBeVisible()
+  // 3 thumbnails at 1 page request/s: all load, no placeholder
+  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 20_000 }).toBe(0)
+  await expect(page.getByTestId('image-failed')).toHaveCount(0)
+
+  // a second search inside the 10 s window: refused, retried after the window, then shown;
+  // the health refetch after it meets the limit (refused from now on)
+  refuseHealth = true
+  await page.getByRole('searchbox').fill('radar')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page).toHaveURL(/q=radar/)
+  await expect.poll(() => searches.length).toBeGreaterThanOrEqual(2)
+  await expect.poll(() => searches.at(-1), { timeout: 20_000 }).toBe(200)
+  expect(searches[0]).toBe(200)
+  expect(searches.slice(1, -1)).toContain(429)
+  await expect(page.locator('ol li[data-rank]').first()).toBeVisible()
+  await expect(page.getByText(/went wrong|failed/i)).toHaveCount(0)
+  // the status line keeps its last value
+  await expect.poll(() => healthRefused, { timeout: 10_000 }).toBeGreaterThan(0)
+  await expect(page.getByTestId('status-line')).toBeVisible()
+})

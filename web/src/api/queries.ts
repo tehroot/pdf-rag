@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiFailure, health, overlay, search, throttleDelayMs } from './client'
+import { ApiFailure, health, overlay, search } from './client'
 import { setJobStatus } from './jobs'
 import type { SearchMode } from './types'
 
@@ -11,12 +11,21 @@ import type { SearchMode } from './types'
  */
 function retry(count: number, error: unknown): boolean {
   if (!(error instanceof ApiFailure)) return false
-  if (error.code === 'throttled') return count < 2
+  if (error.code === 'throttled') return count < THROTTLE_RETRY_MS.length
   return error.code === 'network' && count < 1
 }
 
+/**
+ * Waits before the retries of a throttled search or overlay. The site-wide search limit is one
+ * request in 10 s (API Gateway, burst 1): the second retry comes after that window.
+ */
+const THROTTLE_RETRY_MS = [4000, 8000]
+
 function retryDelay(attempt: number, error: unknown): number {
-  if (error instanceof ApiFailure && error.code === 'throttled') return throttleDelayMs(error)
+  if (error instanceof ApiFailure && error.code === 'throttled') {
+    const step = THROTTLE_RETRY_MS[attempt] ?? 8000
+    return Math.max(step, (error.retryAfter ?? 0) * 1000) + Math.floor(Math.random() * 1000)
+  }
   return Math.min(1000 * 2 ** attempt, 30_000)
 }
 

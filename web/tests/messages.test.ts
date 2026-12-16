@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiFailure } from '../src/api/client'
 import { depthChoices, parseDepth } from '../src/search/depth'
-import { failureText, localTime } from '../src/search/messages'
+import { busy, failureText, localTime } from '../src/search/messages'
 
 const f = (code: ApiFailure['code'], extra = {}, message = 'contract text') =>
   new ApiFailure(503, code, message, extra)
@@ -44,5 +44,15 @@ describe('result depth (top_k, URL k)', () => {
     expect(parseDepth('7')).toBe(5)
     expect(parseDepth('x')).toBe(5)
     expect(parseDepth('1')).toBe(5)
+  })
+})
+
+describe('busy answers (site-wide route limits)', () => {
+  it('a throttled or busy answer is a busy state with a "try again" text', () => {
+    const t = new ApiFailure(429, 'throttled', 'x')
+    expect(busy(t)).toBe(true)
+    expect(busy(new ApiFailure(503, 'busy', 'x'))).toBe(true)
+    expect(busy(new ApiFailure(429, 'quota_exceeded', 'x'))).toBe(false)
+    expect(failureText(t)).toBe('The search service is busy. Try again in a few seconds.')
   })
 })

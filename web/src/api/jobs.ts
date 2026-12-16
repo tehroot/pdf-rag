@@ -75,17 +75,16 @@ export async function settle<T>(
   const accepted = (await first.json()) as JobAccepted
   opts.onStatus?.(accepted.status)
   let delay = Math.max(POLL_MS, retryAfterMs(first) ?? 0)
-  let repeats = 0
   for (;;) {
     if (now() + delay - opts.startedAt > JOB_TIME_CAP_MS) throw deps.timeout()
     await wait(delay, opts.signal)
     const res = await pollOnce(accepted.job_id, deps, opts.signal, wait)
     if (!res.ok) {
       const error = await deps.failure(res)
-      // a throttled poll (API Gateway 429): poll again after a short wait, a few times
-      const again = repeats < POLL_NETWORK_RETRY_MS.length ? deps.retryWait?.(error) : null
+      // a throttled poll (API Gateway 429, site-wide 1 poll/s): poll again after a short wait;
+      // only the time cap ends it, so a busy minute does not fail a running job
+      const again = deps.retryWait?.(error)
       if (again == null) throw error
-      repeats++
       delay = again
       continue
     }
