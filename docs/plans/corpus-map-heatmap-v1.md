@@ -26,6 +26,7 @@ the Claude Docs doc "Vector-space map and Xeon Phi search strategies" (Strategie
 | M4 | Tile format | A quadtree of small binary tiles + `meta.json`, immutable per generation. Reconsider PMTiles at 17 M. | 2026-12-15 |
 | M5 | Page → map lookup | A file per generation (`lookup.bin`, next to the tiles), loaded into `server-search` RAM. Not in the Qdrant payload. See §4.2. | 2026-12-15 |
 | M6 | Dot → page (map browse) | The page table of a generation (page index → point id, doc_id, page number) is public, published with the tiles. A click on any dot opens its page through `GET /v1/page`; no new `server-search` route. Possible because all documents are public (D10 closed). | 2026-12-15 |
+| M7 | Relationships on the map | Three edge kinds per generation: page similarity (k nearest in the 320-dim space), document paths (page order), topic graph; plus document-level relations derived from them, and a filter panel. Citations (from text) and co-search (from traffic) wait. See §4.5. | 2026-12-16 |
 | L1 | The page of a hit | The best matching page hit from fusion, else `page_start`. `SearchHit` carries the page number (core change). See §4.3. | 2026-12-15 |
 | L2 | Coordinates per hit | The public mapper in `server-search` adds `map: {x, y, topic}` per hit, or `null` ("not on map"). | 2026-12-15 |
 | L3 | Map generation | A `map_generation` field, separate from the index `generation`. The broker result cache key includes it. | 2026-12-15 |
@@ -473,6 +474,53 @@ their prefetch vectors depend on the other pages in the ingest batch. They also 
 rerank work. Proposed later ticket: strip the padding rows in the sidecar at ingest,
 and measure the effect on recall with the 50 benchmark queries. M1 is not affected
 (zero rows do not change the direction of the mean).
+
+### 4.5 Relationships between pages and documents (M7, decided 2026-12-16)
+
+The user wants lines between the dots, and a way to filter the map view by the
+relationships between documents. Kinds 1–3 now; 4 and 5 later.
+
+```mermaid
+flowchart LR
+  S["page summaries g1 (935k × 320)"] -- "FAISS GPU kNN, k = 10 (A4500)" --> E1["1 page edges<br/>page → 10 nearest pages + similarity"]
+  PT["page table (public, M6)"] --> E2["2 document paths<br/>page order inside a document"]
+  E1 -- "aggregate per topic pair" --> E3["3 topic graph<br/>967 nodes, weighted links"]
+  E1 -- "aggregate per document pair" --> ED["document relations<br/>doc → top related docs + strength"]
+  E1 & E2 & E3 & ED --> UI["web/: edge layers + filter panel"]
+  TX["chunk text"] -. "later: kind 4, citations (text extraction, no user data)" .-> UI
+  QL["query log"] -. "later: kind 5, co-search (needs traffic, P4)" .-> UI
+```
+
+| # | A line means | Built by | Public file (immutable per generation) | Size at g1 (estimate) |
+|---|---|---|---|---|
+| 1 | the two pages are near in the real 320-dim space (cosine), not only on the 2-D map | `mapbuild edges` (FAISS GPU, exact or IVF with recall ≥ 0.99, measured) | `edges/{shard}.bin`, by page index like `pages/` | k = 10: 9.3 M edges, about 47 MB (u32 page index + u8 similarity) |
+| 2 | next page of the same document | nothing new: the page table has `doc_id` + page number | — | 0 |
+| 3 | two topics are related: the share of kind-1 edges between them | `mapbuild topic-graph` | `topic_graph.json` | 967 nodes, a few thousand weighted links, < 1 MB |
+| D | two documents are related: the number of kind-1 edges between their pages, normalized by their page counts | `mapbuild doc-graph` | `doc_graph.bin` (per document: the top 20 related documents + strength) | 12,163 × 20, about 1.5 MB |
+
+Display rules (all edges at once are an unreadable blot of 9 M lines):
+
+- On selection: a selected dot shows its 10 page edges; a selected document shows its page
+  path and its related documents (their pages highlighted, their centers linked).
+- At low zoom: the topic graph between topic centers (line width = strength).
+- For a search: the edges among the current hits only.
+- A page edge that crosses the map shows where the 2-D layout misleads (the layout keeps
+  only about 19.5 % of the true 15 nearest neighbours).
+
+Filter panel (web/, URL state as U1):
+
+| Filter | Effect |
+|---|---|
+| relation kinds | show or hide: similar pages, same document, related documents, topic links |
+| minimum strength | a slider on the similarity (kind 1) or the relation strength (D, 3) |
+| hops | 1 or 2 hops from the selection (2 hops = neighbors of neighbors, capped) |
+| scope | all, the selected topic, the selected region, the current search hits |
+| document focus | a selected document: its pages, its path, its related documents; others fade |
+
+Formats: worker A writes the byte layouts into this section before the code, as for
+CMTL/CMPG/CMDC; the build runs on the A4500 for g1 (a g1 extension, no new layout or
+topics). Publish: the same operator step as the tiles, `map/g1/` gets the new files,
+then nothing else changes (`current.json` stays g1).
 
 ## 5. Front end (F, decided; the stack is a proposal)
 
