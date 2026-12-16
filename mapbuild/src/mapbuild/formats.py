@@ -269,3 +269,144 @@ def decode_docs(buf):
     if (ver, size) != (1, 32):
         raise ValueError(f"docs version/entry size {ver}/{size}")
     return np.frombuffer(buf, dtype=DOC_ENTRY, count=count, offset=16)
+
+
+# ---------------------------------------------------------------- M7 relationships (§4.5)
+
+EDGES_MAGIC = b"CMEG"
+EDGES_HEADER = 24
+NO_EDGE = 0xFFFFFFFF
+
+
+def quantize_u8(s, lo, hi):
+    """Similarity -> u8: q = round(255 * clamp((s - lo) / (hi - lo), 0, 1)), round half up,
+    in float64. Decode: s ~ lo + q * (hi - lo) / 255."""
+    v = np.clip((np.asarray(s, dtype=np.float64) - lo) / (hi - lo), 0.0, 1.0)
+    return np.floor(v * 255.0 + 0.5).astype(np.uint8)
+
+
+def encode_edge_shard(first, nbr, dup_group, sim_q, lo, hi):
+    """One CMEG v1 shard; rows = pages first .. first + n - 1. Body (struct of arrays):
+    nbr u32[n k] row-major, dup_group u32[n] (smallest page index of the page's exact-
+    duplicate group, NO_EDGE if unique), q u8[n k]. Both u32 blocks start 4-aligned."""
+    nbr = np.ascontiguousarray(nbr, dtype="<u4")
+    dup = np.ascontiguousarray(dup_group, dtype="<u4")
+    sim_q = np.ascontiguousarray(sim_q, dtype=np.uint8)
+    n, k = nbr.shape
+    assert sim_q.shape == (n, k) and dup.shape == (n,)
+    head = EDGES_MAGIC + struct.pack("<HHIIff", 1, k, first, n, lo, hi)
+    assert len(head) == EDGES_HEADER
+    return head + nbr.tobytes() + dup.tobytes() + sim_q.tobytes()
+
+
+def decode_edge_shard(buf):
+    if buf[:4] != EDGES_MAGIC:
+        raise ValueError("not a CMEG file")
+    ver, k, first, n, lo, hi = struct.unpack_from("<HHIIff", buf, 4)
+    if ver != 1:
+        raise ValueError(f"edges version {ver}")
+    if len(buf) != EDGES_HEADER + 5 * n * k + 4 * n:
+        raise ValueError(f"edges length {len(buf)} != {EDGES_HEADER + 5 * n * k + 4 * n}")
+    o = EDGES_HEADER
+    nbr = np.frombuffer(buf, "<u4", n * k, o).reshape(n, k)
+    dup = np.frombuffer(buf, "<u4", n, o + 4 * n * k)
+    q = np.frombuffer(buf, np.uint8, n * k, o + 4 * n * k + 4 * n).reshape(n, k)
+    return {"first": first, "k": k, "lo": lo, "hi": hi, "nbr": nbr, "dup_group": dup, "q": q}
+
+
+DUPS_MAGIC = b"CMDU"
+DUPS_HEADER = 16
+
+
+def encode_dup_groups(group_ids, offsets, members):
+    """CMDU v1, CSR: group ids u32[G] ascending (= the smallest member page index),
+    offsets u32[G + 1], members u32[M] (page indices, ascending inside a group)."""
+    g = np.ascontiguousarray(group_ids, dtype="<u4")
+    off = np.ascontiguousarray(offsets, dtype="<u4")
+    mem = np.ascontiguousarray(members, dtype="<u4")
+    assert len(off) == len(g) + 1 and off[0] == 0 and off[-1] == len(mem)
+    head = DUPS_MAGIC + struct.pack("<HHII", 1, 0, len(g), len(mem))
+    return head + g.tobytes() + off.tobytes() + mem.tobytes()
+
+
+def decode_dup_groups(buf):
+    if buf[:4] != DUPS_MAGIC:
+        raise ValueError("not a CMDU file")
+    ver, _, G, M = struct.unpack_from("<HHII", buf, 4)
+    if ver != 1 or len(buf) != DUPS_HEADER + 4 * (2 * G + 1 + M):
+        raise ValueError("dup groups version/length")
+    o = DUPS_HEADER
+    g = np.frombuffer(buf, "<u4", G, o)
+    off = np.frombuffer(buf, "<u4", G + 1, o + 4 * G)
+    mem = np.frombuffer(buf, "<u4", M, o + 4 * (2 * G + 1))
+    return {"group_ids": g, "offsets": off, "members": mem}
+
+
+DOCGRAPH_MAGIC = b"CMDG"
+DOCGRAPH_HEADER = 16
+
+
+def encode_doc_graph(rel, strength, dup):
+    """CMDG v1. rel (c, m) u32 doc indices (docs.bin order; NO_EDGE = empty slot);
+    strength (c, m) float in [0, 1] -> u16 round(65535 s), round half up;
+    dup (c, m) u16 = exact-duplicate groups the two documents share (capped 65535).
+    Body: rel u32[c m], strength u16[c m], dup u16[c m]."""
+    rel = np.ascontiguousarray(rel, dtype="<u4")
+    c, m = rel.shape
+    q = np.floor(np.clip(np.asarray(strength, np.float64), 0, 1) * 65535.0 + 0.5).astype("<u2")
+    d = np.clip(np.asarray(dup), 0, 65535).astype("<u2")
+    empty = rel == NO_EDGE
+    q[empty] = 0
+    d[empty] = 0
+    head = DOCGRAPH_MAGIC + struct.pack("<HHII", 1, m, c, 0)
+    return head + rel.tobytes() + np.ascontiguousarray(q).tobytes() + np.ascontiguousarray(d).tobytes()
+
+
+def decode_doc_graph(buf):
+    if buf[:4] != DOCGRAPH_MAGIC:
+        raise ValueError("not a CMDG file")
+    ver, m, c, _ = struct.unpack_from("<HHII", buf, 4)
+    if ver != 1 or len(buf) != DOCGRAPH_HEADER + 8 * c * m:
+        raise ValueError("doc graph version/length")
+    o = DOCGRAPH_HEADER
+    rel = np.frombuffer(buf, "<u4", c * m, o).reshape(c, m)
+    q = np.frombuffer(buf, "<u2", c * m, o + 4 * c * m).reshape(c, m)
+    d = np.frombuffer(buf, "<u2", c * m, o + 6 * c * m).reshape(c, m)
+    return {"m": m, "count": c, "rel": rel, "q": q, "dup": d}
+
+
+DOCPATH_MAGIC = b"CMDP"
+DOCPATH_HEADER = 16
+DOCPATH_DOC = np.dtype([("doc", "V16"), ("first", "<u4"), ("count", "<u4")])
+DOCPATH_REC = np.dtype([("page_number", "<u4"), ("page", "<u4"), ("x", "<u2"), ("y", "<u2"),
+                        ("topic", "<u2"), ("reserved", "<u2")])
+assert DOCPATH_DOC.itemsize == 24 and DOCPATH_REC.itemsize == 16
+
+
+def encode_docpath_shard(doc_keys, counts, page_numbers, pages, x16, y16, topics):
+    """CMDP v1: the page path of each document of one shard (shard = first byte of doc_id).
+    doc_keys (D, 16) sorted by bytes; counts (D,) pages per document; the page arrays are
+    concatenated per document in that order, each document in page-number order."""
+    D = len(doc_keys)
+    counts = np.asarray(counts, np.int64)
+    d = np.empty(D, DOCPATH_DOC)
+    d["doc"] = np.ascontiguousarray(doc_keys, np.uint8).view("V16").ravel()
+    d["first"] = np.r_[0, np.cumsum(counts)[:-1]] if D else []
+    d["count"] = counts
+    P = int(counts.sum())
+    r = np.empty(P, DOCPATH_REC)
+    r["page_number"], r["page"] = page_numbers, pages
+    r["x"], r["y"], r["topic"], r["reserved"] = x16, y16, topics, 0
+    head = DOCPATH_MAGIC + struct.pack("<HHII", 1, 16, D, P)
+    return head + d.tobytes() + r.tobytes()
+
+
+def decode_docpath_shard(buf):
+    if buf[:4] != DOCPATH_MAGIC:
+        raise ValueError("not a CMDP file")
+    ver, rs, D, P = struct.unpack_from("<HHII", buf, 4)
+    if (ver, rs) != (1, 16) or len(buf) != DOCPATH_HEADER + 24 * D + 16 * P:
+        raise ValueError("doc path version/length")
+    docs = np.frombuffer(buf, DOCPATH_DOC, D, DOCPATH_HEADER)
+    recs = np.frombuffer(buf, DOCPATH_REC, P, DOCPATH_HEADER + 24 * D)
+    return {"docs": docs, "records": recs}
