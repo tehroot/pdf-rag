@@ -1,0 +1,504 @@
+openapi: 3.1.0
+info:
+  title: pdf-rag public search
+  version: 1.0.0-draft.3
+  summary: Public search contract (C1). The one source for server-search, the broker and web/.
+  description: |
+    DRAFT 2 (2026-12-15, worker B, phase P2). Draft 1 accepted by the coordinator
+    with change A (overlay scope); Q1-Q11 answered.
+
+    Paths in this file are the server-search paths. The broker serves the same
+    operations at `/api/<path without /v1>` (see `x-broker-path`) and passes the
+    bodies through, with two changes:
+    - search request: the public body is `PublicSearchRequest` (see
+      `x-broker-request`); the broker adds `request_id` (UUIDv7) and
+      `deadline_ms` and sends `SearchRequest` to server-search;
+    - search response: it removes the `internal` part
+      (`SearchResponseInternal` minus `SearchResponse`).
+
+    Owner routes are not in this file (`openapi/owner-v1.yaml`, §5.2).
+    The heat export (§3.5) is added in P4.
+
+    Every path that is not in this file returns 404 with no body.
+
+    Rules for all schemas:
+    - No host path, file name or payload key outside the allowlist goes out.
+    - The browser never gets a query vector or a page vector.
+servers:
+  - url: http://10.40.0.167:8085
+    description: server-search on the LAN (LAB address only; port SEARCH_PORT, proposal 8085)
+
+paths:
+  /v1/search:
+    post:
+      operationId: search
+      x-broker-path: /api/search
+      x-broker-request: '#/components/schemas/PublicSearchRequest'
+      summary: Search the public knowledge base.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SearchRequest' }
+      responses:
+        '200':
+          description: |
+            Ranked hits. server-search returns `SearchResponseInternal`; the broker
+            returns `SearchResponse` to the public.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResponseInternal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+        '504': { $ref: '#/components/responses/DeadlineExpired' }
+
+  /v1/page/{doc_id}/{page}:
+    get:
+      operationId: getPage
+      x-broker-path: /api/page/{doc_id}/{page}
+      summary: Page image of one page in the visual index.
+      parameters:
+        - $ref: '#/components/parameters/DocId'
+        - $ref: '#/components/parameters/Page'
+        - name: w
+          in: query
+          required: false
+          description: Target width in px. The height keeps the aspect ratio. No up-scale.
+          schema: { type: integer, enum: [256, 512, 1024], default: 1024 }
+      responses:
+        '200':
+          description: Image bytes.
+          headers:
+            ETag:
+              description: Quoted lower-case hex SHA-256 of the response bytes.
+              schema: { type: string, pattern: '^"[0-9a-f]{64}"$' }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '304':
+          description: Not modified (If-None-Match equals the ETag).
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /v1/overlay/{request_id}/{doc_id}/{page}:
+    get:
+      operationId: getOverlay
+      x-broker-path: /api/overlay/{request_id}/{doc_id}/{page}
+      summary: Page patch overlay (O1) for the query of an earlier search.
+      description: |
+        Lazy: computed only when the user opens a hit. The query vectors come from
+        the server-search query cache (key `request_id`, 10 min). Score of square j:
+        max over the query word tokens i of <q_i, d_j>. The 10 query augmentation
+        rows are left out. Squares with mean ink < 0.02 get value 0.
+
+        Scope (change A): only a page that is the `page` of a hit of that
+        request_id. Any other page gets the same 404 `not_found` as an unknown
+        page, so the route is not a probe for page existence.
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/RequestId' }
+        - $ref: '#/components/parameters/DocId'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: The grid of square values.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Overlay' }
+        '404':
+          description: |
+            `query_expired`: no query vectors for this request_id (unknown, or
+            older than 10 min). `not_found`: any other case (the page is not the
+            page of a hit of the request, the search ran text only, the page is
+            not in the visual index, or an id is malformed).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /healthz:
+    get:
+      operationId: health
+      x-broker-path: null
+      summary: Readiness for the agent. Not served by the broker.
+      responses:
+        '200':
+          description: Ready.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: Not ready (same body, ready = false).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+components:
+  parameters:
+    DocId:
+      name: doc_id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/DocId' }
+    Page:
+      name: page
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1, maximum: 100000 }
+
+  responses:
+    BadRequest:
+      description: The request breaks a limit (public-search §3.3).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooLarge:
+      description: |
+        The body is larger than 64 KB. Above 128 KB the HTTP layer refuses the
+        body before the service, and the response can have no body.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Busy:
+      description: All slots are in use, or a backend is down. Retry later.
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Internal:
+      description: Internal error (fixed message; details only in the server log).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    DeadlineExpired:
+      description: The deadline passed before the work started.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    RequestId:
+      description: UUIDv7 from the broker.
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+
+    DocId:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+
+    PublicSearchRequest:
+      description: |
+        The public body of `POST /api/search` (browser, API client → broker). No
+        request_id and no deadline: the broker sets them.
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query: { $ref: '#/components/schemas/SearchRequest/properties/query' }
+        kb: { $ref: '#/components/schemas/SearchRequest/properties/kb' }
+        top_k: { $ref: '#/components/schemas/SearchRequest/properties/top_k' }
+        mode: { $ref: '#/components/schemas/SearchRequest/properties/mode' }
+
+    SearchRequest:
+      description: |
+        The agent → server-search body only (the broker builds it from
+        `PublicSearchRequest`). A public client never sends it.
+      type: object
+      additionalProperties: false
+      required: [request_id, query]
+      properties:
+        request_id: { $ref: '#/components/schemas/RequestId' }
+        query:
+          description: 1–300 characters after NFKC and whitespace collapse (server side).
+          type: string
+          minLength: 1
+          maxLength: 1200
+        kb:
+          description: Must be on the allowlist (`search.public.kbs`).
+          type: string
+          default: dtic_archive
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+        top_k: { type: integer, minimum: 1, maximum: 10, default: 5 }
+        mode: { type: string, enum: [auto, text_only], default: auto }
+        deadline_ms:
+          description: Absolute deadline, Unix epoch milliseconds. Work that starts after it gets 504.
+          type: integer
+          format: int64
+      # `embedding` (a cached query embedding from the broker) is reserved for
+      # public-search phase 4. v1 refuses it (additionalProperties: false).
+
+    SearchResponse:
+      description: The public response (what the broker returns).
+      type: object
+      additionalProperties: false
+      required: [request_id, generation, map_generation, models, mode, confidence, warnings, hits, timings]
+      properties:
+        request_id: { $ref: '#/components/schemas/RequestId' }
+        generation:
+          description: Index generation (operator value). Part of the broker cache key.
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,32}$'
+        map_generation:
+          description: |
+            [L3] The map generation of the `map` fields, separate from `generation`.
+            Null when no map is loaded (then every `map` is null). Part of the
+            broker cache key.
+          type: [string, 'null']
+          pattern: '^[A-Za-z0-9._-]{1,16}$'
+        models: { $ref: '#/components/schemas/Models' }
+        mode:
+          description: The mode that ran, after fallbacks.
+          type: string
+          enum: [fusion, text_only, text_only_fallback]
+        confidence:
+          type: [string, 'null']
+          enum: [high, medium, low, null]
+        warnings:
+          description: Fixed codes only, never an internal message.
+          type: array
+          maxItems: 4
+          items:
+            type: string
+            enum: [visual_unavailable, no_visual_index]
+        hits:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Hit' }
+        timings: { $ref: '#/components/schemas/Timings' }
+
+    SearchResponseInternal:
+      description: |
+        What server-search returns: the public response plus `internal`. The broker
+        logs `internal` (public-search §4.6) and removes it before the public gets
+        the response.
+      type: object
+      additionalProperties: false
+      required: [request_id, generation, map_generation, models, mode, confidence, warnings, hits, timings, internal]
+      properties:
+        request_id: { $ref: '#/components/schemas/SearchResponse/properties/request_id' }
+        generation: { $ref: '#/components/schemas/SearchResponse/properties/generation' }
+        map_generation: { $ref: '#/components/schemas/SearchResponse/properties/map_generation' }
+        models: { $ref: '#/components/schemas/SearchResponse/properties/models' }
+        mode: { $ref: '#/components/schemas/SearchResponse/properties/mode' }
+        confidence: { $ref: '#/components/schemas/SearchResponse/properties/confidence' }
+        warnings: { $ref: '#/components/schemas/SearchResponse/properties/warnings' }
+        hits: { $ref: '#/components/schemas/SearchResponse/properties/hits' }
+        timings: { $ref: '#/components/schemas/SearchResponse/properties/timings' }
+        internal:
+          type: object
+          additionalProperties: false
+          required: [embedding]
+          properties:
+            embedding: { $ref: '#/components/schemas/QueryEmbedding' }
+
+    Hit:
+      type: object
+      additionalProperties: false
+      required: [rank, doc_id, accession, title, page, page_start, page_end, text, score, confidence, page_image, map]
+      properties:
+        rank: { type: integer, minimum: 1, maximum: 10 }
+        doc_id: { $ref: '#/components/schemas/DocId' }
+        accession:
+          description: From the file name (for example ADA459530). Null when the name has none.
+          type: [string, 'null']
+          pattern: '^[A-Z]{2,4}[0-9]{4,8}$'
+        title: { type: [string, 'null'], maxLength: 300 }
+        page:
+          description: |
+            [L1] The page of the hit: the best matching page hit from fusion, else
+            page_start. The map point, the page image and the overlay use this page.
+          type: integer
+          minimum: 1
+        page_start: { type: integer, minimum: 1 }
+        page_end: { type: integer, minimum: 1 }
+        text:
+          description: The chunk text. Null for a visual-only hit.
+          type: [string, 'null']
+          maxLength: 700
+        score: { type: number }
+        confidence:
+          type: [string, 'null']
+          enum: [high, medium, low, null]
+        page_image:
+          description: |
+            {doc_id, page} when the knowledge base has a visual index, also for a
+            text hit with no page match (then page = page_start); null when the KB
+            has no visual index. Not tied to `map`. A missing page file is a 404
+            from the page route.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/PageRef'
+        map:
+          description: '[L2] Position on the map of `map_generation`. Null = "not on map".'
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/MapPoint'
+
+    PageRef:
+      type: object
+      additionalProperties: false
+      required: [doc_id, page]
+      properties:
+        doc_id: { $ref: '#/components/schemas/DocId' }
+        page: { type: integer, minimum: 1 }
+
+    MapPoint:
+      description: Map space [0, 1]; x to the right, y down (tile space, M4).
+      type: object
+      additionalProperties: false
+      required: [x, y, topic]
+      properties:
+        x: { type: number, minimum: 0, maximum: 1 }
+        y: { type: number, minimum: 0, maximum: 1 }
+        topic:
+          description: Topic id. Its region and label are in meta.json of the same map generation.
+          type: integer
+          minimum: 0
+          maximum: 65535
+
+    Models:
+      type: object
+      additionalProperties: false
+      required: [visual, text]
+      properties:
+        visual:
+          type: object
+          additionalProperties: false
+          required: [name, revision]
+          properties:
+            name: { type: string, maxLength: 128 }
+            revision: { type: [string, 'null'], maxLength: 64 }
+        text:
+          type: object
+          additionalProperties: false
+          required: [name]
+          properties:
+            name: { type: string, maxLength: 128 }
+
+    Timings:
+      description: Milliseconds inside server-search.
+      type: object
+      additionalProperties: false
+      required: [total_ms]
+      properties:
+        total_ms: { type: integer, minimum: 0 }
+        embed_visual_ms: { type: integer, minimum: 0 }
+        embed_text_ms: { type: integer, minimum: 0 }
+        text_ms: { type: integer, minimum: 0 }
+        visual_ms: { type: integer, minimum: 0 }
+
+    QueryEmbedding:
+      description: The query vectors of this search, for the broker log only. Never public.
+      type: object
+      additionalProperties: false
+      required: [visual, text]
+      properties:
+        visual:
+          description: ColPali query multivector, rows × dim, little-endian binary16, base64. Null in text_only.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/F16Matrix'
+        text:
+          description: The text query vector, 1 × dim. Null if the text side did not run.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/F16Matrix'
+
+    F16Matrix:
+      type: object
+      additionalProperties: false
+      required: [rows, dim, dtype, data]
+      properties:
+        rows: { type: integer, minimum: 1, maximum: 64 }
+        dim: { type: integer, minimum: 1, maximum: 4096 }
+        dtype: { type: string, const: f16le }
+        data: { type: string, contentEncoding: base64 }
+
+    Overlay:
+      type: object
+      additionalProperties: false
+      required: [request_id, doc_id, page, h, w, values, scale, words_only, ink_mask]
+      properties:
+        request_id: { $ref: '#/components/schemas/RequestId' }
+        doc_id: { $ref: '#/components/schemas/DocId' }
+        page: { type: integer, minimum: 1 }
+        h: { type: integer, minimum: 1, maximum: 1280, description: Squares down the page. }
+        w: { type: integer, minimum: 1, maximum: 1280, description: Squares across the page. }
+        values:
+          description: |
+            h × w bytes, row-major, base64. 0 = no color (ink mask, or at or below
+            scale.min). 1–255 = linear from scale.min to scale.max (clamped).
+          type: string
+          contentEncoding: base64
+        scale:
+          description: |
+            Fixed scale (the same for all pages), so two pages are comparable.
+            Defaults min 0.45, max 0.88 (config search.overlay.scale-min /
+            scale-max), calibrated on the LAN run with the 50 benchmark queries
+            (docs/runs/corpus-map-p2). PROVISIONAL until the P3 visual check.
+          type: object
+          additionalProperties: false
+          required: [min, max]
+          properties:
+            min: { type: number }
+            max: { type: number }
+        words_only: { type: boolean, const: true }
+        ink_mask: { type: boolean, const: true }
+
+    Health:
+      type: object
+      additionalProperties: false
+      required: [ready, models, generation, map_generation]
+      properties:
+        ready: { type: boolean }
+        models: { $ref: '#/components/schemas/Models' }
+        generation: { $ref: '#/components/schemas/SearchResponse/properties/generation' }
+        map_generation: { $ref: '#/components/schemas/SearchResponse/properties/map_generation' }
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - bad_request
+                - query_empty
+                - query_too_long
+                - query_too_many_rows
+                - top_k_out_of_range
+                - kb_not_allowed
+                - mode_not_allowed
+                - body_too_large
+                - not_found
+                - query_expired
+                - busy
+                - backend_unavailable
+                - deadline_expired
+                - internal
+            message:
+              description: A fixed text per code. Never an exception message, a host name or a path.
+              type: string
+              maxLength: 200

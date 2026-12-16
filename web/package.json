@@ -1,0 +1,55 @@
+{
+  "name": "pdf-rag-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22"
+  },
+  "scripts": {
+    "gen:api": "openapi-typescript ../openapi/search-v1.yaml -o src/api/schema.gen.ts",
+    "predev": "npm run gen:api",
+    "dev": "vite",
+    "prebuild": "npm run gen:api",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "pretypecheck": "npm run gen:api",
+    "typecheck": "tsc -b",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "pretest": "npm run gen:api",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "e2e:live": "playwright test -c playwright.live.config.ts"
+  },
+  "dependencies": {
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/geo-layers": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
+    "@deck.gl/react": "9.4.2",
+    "@deck.gl/widgets": "9.4.2",
+    "@tanstack/react-query": "5.108.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "ajv": "8.20.0",
+    "jsdom": "31.3.0",
+    "openapi-typescript": "7.13.0",
+    "oxlint": "1.98.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}
