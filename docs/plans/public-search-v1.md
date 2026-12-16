@@ -636,7 +636,7 @@ becomes the main driver, B is the fallback to reopen.
 
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | Public path: the 2026-10-23 network decision (Cloudflare Tunnel to a LAB service, Access login) or this plan (agent to an AWS broker, Cloudflare edge in front) | C, mixed; update the network decision log and doc 16 if accepted. The D8 position also favors C: in doc 16 the home connector serves Cloudflare, not a service of the user's own |
+| D1 | Public path: the 2026-10-23 network decision (Cloudflare Tunnel to a LAB service, Access login) or this plan (agent to an AWS broker, Cloudflare edge in front) | **closed 2026-12-15 (user):** AWS edge, no Cloudflare edge or hosting. The UI is S3 + CloudFront (the roman pattern); page images and the broker entry are AWS as well (design A family, §6, §12.3; details in P5). Cloudflare holds DNS only (grey-cloud records, managed with the `cf` CLI), as for roman. |
 | D2 | Phase 0 capacity fix: page-cache warm, GPU (where is the A4500?), NVMe, or big-dumb replicas | test the page-cache warm first (no purchase), then a GPU for the sidecar |
 | D3 | Agent channel: WebSocket or gRPC | WebSocket |
 | D4 | Auth: anonymous, keys, or both | both |
