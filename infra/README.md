@@ -114,8 +114,8 @@ Known limits (2026-12-15):
 | 2 | `pdf-rag-query-log` (`QueryLog`) | `cdk deploy` | bucket `pdf-rag-query-log-<account>-us-east-1` |
 | 3 | `pdf-rag-cert` (`Cert`) | `cdk deploy` | ACM certificate `dtic.…` + `auth.dtic.…` |
 | 4 | `pdf-rag-owner-auth` (`OwnerAuth`) | `cdk deploy` | user pool `pdf-rag-owner`, client `pdf-rag-web`, groups `owner`, `members`, custom domain `auth.dtic.…` (when `pdf-rag:enableAuthDomain` is true) |
-| 5 | `pdf-rag-api` (`Api`) | `cdk deploy --parameters Api:OriginSecret=… --parameters Api:AnonKeySecret=…` | table `pdf-rag-jobs`, Lambda `pdf-rag-api` + role `pdf-rag-api-lambda`, HTTP API `pdf-rag-api`, IAM user `pdf-rag-search-worker` |
-| 6 | `pdf-rag-site` (`Site`) | `cdk deploy --parameters Site:OriginSecret=…` (the same value as Api) | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution (`/map/*`, `/pages/*`, `/api/*`), headers policy, SPA function, API cache and origin-request policies |
+| 5 | `pdf-rag-api` (`Api`) | `cdk deploy Api --exclusively --parameters OriginSecret=… --parameters AnonKeySecret=…` | table `pdf-rag-jobs`, Lambda `pdf-rag-api` + role `pdf-rag-api-lambda`, HTTP API `pdf-rag-api`, IAM user `pdf-rag-search-worker` |
+| 6 | `pdf-rag-site` (`Site`) | `cdk deploy Site --exclusively --parameters OriginSecret=…` (the same value as Api) | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution (`/map/*`, `/pages/*`, `/api/*`), headers policy, SPA function, API cache and origin-request policies |
 | 7 | `pdf-rag-dashboard` (`Dashboard`) | `cdk deploy` | dashboard `pdf-rag-api` (traffic view) |
 | 8 | `pdf-rag-github` (`GithubDeploy`) | `cdk deploy` | roles `pdf-rag-github-deploy`, `pdf-rag-site-deploy` |
 | 9 | `pdf-rag-budget` (`Budget`) | `cdk deploy -c budgetUsd=N -c budgetEmail=ADDRESS` | budget `pdf-rag-monthly` |
@@ -169,9 +169,11 @@ flowchart LR
 | request checks | `cloud/src/pdfrag_cloud/schema.py` + `request_schemas.json` | copied from `openapi/search-v1.yaml` by `cloud/tools/build_schemas.py`; a test fails on drift |
 | home offline | heartbeat item `workers` older than 90 s | 503 `home_offline`, nothing queued |
 
-Secrets (NoEcho parameters, roman's model): `Api:OriginSecret` = `Site:OriginSecret` and
-`Api:AnonKeySecret`, each from `openssl rand -hex 32`, given at the first deploy only; later
-deploys and change sets keep the previous values. To rotate the origin secret, deploy `Api`
+Secrets (NoEcho parameters, roman's model): `OriginSecret` of `pdf-rag-api` = `OriginSecret`
+of `pdf-rag-site`, and `AnonKeySecret`, each from `openssl rand -hex 32`, given at the first
+deploy only; later deploys and change sets keep the previous values. A `--parameters`
+prefix must be the STACK NAME (`pdf-rag-api:OriginSecret=…`), not the construct id; with one
+stack per deploy (`--exclusively`) use no prefix. To rotate the origin secret, deploy `Api`
 and `Site` with the new value in the same session (requests fail with 403 between the two).
 
 ### Search worker on the C240 (each step needs the user's go)

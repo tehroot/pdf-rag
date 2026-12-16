@@ -577,14 +577,11 @@ Resources:
             Effect: Allow
             Action: logs:DescribeLogGroups
             Resource: "*"
+          # apigateway:* because CloudFormation also checks apigateway:TagResource on the stage
+          # (A4, 2026-12-16), an action that IAM Access Analyzer does not list.
           - Sid: HttpApis
             Effect: Allow
-            Action:
-              - apigateway:GET
-              - apigateway:POST
-              - apigateway:PATCH
-              - apigateway:PUT
-              - apigateway:DELETE
+            Action: apigateway:*
             Resource:
               - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis
               - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*
@@ -594,11 +591,7 @@ Resources:
             - HasProtectedApis
             - Sid: ProtectOtherApis
               Effect: Deny
-              Action:
-                - apigateway:POST
-                - apigateway:PATCH
-                - apigateway:PUT
-                - apigateway:DELETE
+              NotAction: apigateway:GET
               Resource: !Ref ProtectedApiArns
             - !Ref AWS::NoValue
           - Sid: Dashboard

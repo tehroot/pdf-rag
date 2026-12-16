@@ -158,7 +158,10 @@ export class ApiStack extends Stack {
       ['/api/jobs/{id}', apigw.HttpMethod.GET],
       ['/api/health', apigw.HttpMethod.GET],
     ];
-    for (const [p, m] of routes) this.api.addRoutes({ path: p, methods: [m], integration });
+    for (const [p, m] of routes) {
+      // The stage's RouteSettings name a route key: the routes must exist first (A4, 2026-12-16).
+      for (const r of this.api.addRoutes({ path: p, methods: [m], integration })) stage.node.addDependency(r);
+    }
 
     this.apiDomain = `${this.api.apiId}.execute-api.${this.region}.${this.urlSuffix}`;
 
