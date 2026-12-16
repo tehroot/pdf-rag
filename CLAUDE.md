@@ -354,6 +354,12 @@ sequence-bucket pooling (dynamic resolution, no square grid) and the
   can't swap its bytes; and `QdrantBackend.doIngest` holds a per-doc-id lock
   across deleteDoc + write — don't "simplify" any of these away.
 
+- **A Qdrant key fault never falls back to REST.** The gRPC page upsert falls
+  back to REST on a transport fault (WARN line), but gRPC `UNAUTHENTICATED` /
+  `PERMISSION_DENIED` throws `QdrantAuthException` and fails the batch: a wrong
+  or read-only key must not hide behind the fallback. Keys come from the
+  `docker-compose.auth.yml` overlay (D12); see docs/deployment.md "Qdrant API keys".
+
 - **Multivector upserts MUST stay batched small.** A ColQwen2-class page point
   is ~1.5–2 MB as JSON (original + pooled multivectors) and Qdrant rejects
   request bodies over its ~32 MB cap — an unbatched multi-page upsert fails
@@ -435,7 +441,8 @@ Env vars (consumed via `@ConfigProperty`, see
 | `RETRIEVAL_MODE` | search default | `auto` |
 | `FUSION_STRATEGY` | `rrf` / `weighted` | `rrf` |
 | `QDRANT_URL` | Qdrant REST root | `http://localhost:6333` |
-| `QDRANT_API_KEY` | `api-key` header (Qdrant Cloud) | *(empty)* |
+| `QDRANT_API_KEY` | `api-key` header on REST and gRPC; with `docker-compose.auth.yml` also Qdrant's full key | *(empty)* |
+| `QDRANT_READ_ONLY_API_KEY` | Qdrant's read-only key (`docker-compose.auth.yml`); for server-search and read-only tools | *(none)* |
 | `EMBED_BASE_URL` | OpenAI-compatible embeddings root | `http://localhost:8081/v1` |
 | `EMBED_API_KEY` | `Authorization: Bearer …` | *(empty)* |
 | `EMBED_MODEL` | model name | `bge-large-en-v1.5` |
