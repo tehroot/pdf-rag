@@ -54,3 +54,16 @@ export function dotRadii(topics: Uint16Array, hitTopics: ReadonlySet<number>): F
   for (let i = 0; i < topics.length; i++) out[i] = hitTopics.has(topics[i] ?? 0) ? 3.5 : 2.5
   return out
 }
+
+/**
+ * Document focus (M7): the pages in the focus set keep their topic color at full alpha; all
+ * other dots fade, whatever their topic.
+ */
+export function applyFocus(
+  colors: Uint8Array,
+  pageIndex: Uint32Array,
+  focus: ReadonlySet<number>,
+): Uint8Array {
+  for (let i = 0; i < pageIndex.length; i++) colors[i * 4 + 3] = focus.has(pageIndex[i] ?? -1) ? 255 : 25
+  return colors
+}

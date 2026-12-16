@@ -6,6 +6,7 @@ import {
   DocPathShard,
   DupGroups,
   EdgeShard,
+  PositionShard,
   docPathShard,
   parseTopicGraph,
 } from '../src/map/m7formats'
@@ -186,5 +187,26 @@ describe('relations.json (cmrelations v1)', () => {
     const future = { ...real, files: { ...real.files, edges: { ...real.files.edges, version: 2 } } }
     expect(parseRelations(future)?.files.edges).toBeUndefined()
     expect(parseRelations({ format: 'other' })).toBeNull()
+  })
+})
+
+describe('CMPO page positions (golden vector, 32 bytes)', () => {
+  const CMPO = '434d504f0100080000100000020000000040ffbf07000000ffff0000c6030000'
+  const p = PositionShard.parse(hex(CMPO))
+
+  it('decodes the header and the positions by page index', () => {
+    expect([p.first, p.count]).toEqual([4096, 2])
+    expect(p.positionOf(4096)).toEqual({ x: 16384 / 65535, y: 49151 / 65535, topic: 7 })
+    expect(p.positionOf(4097)).toEqual({ x: 1, y: 0, topic: 966 })
+    expect(p.positionOf(4098)).toBeNull()
+    expect(p.positionOf(4095)).toBeNull()
+  })
+
+  it('refuses a wrong record size or length', () => {
+    const b = new Uint8Array(hex(CMPO))
+    const size = b.slice()
+    size[6] = 16
+    expect(() => PositionShard.parse(size.buffer)).toThrow(/record size/)
+    expect(() => PositionShard.parse(b.slice(0, 31).buffer)).toThrow(FormatError)
   })
 })
