@@ -90,7 +90,33 @@ flowchart LR
 | IAM Access Analyzer: boundary, `pdf-rag-cfn-exec`, `-edge`, `-api` | 0 findings |
 | policy sizes (6,144 limit) | 2,325 / 4,833 / 3,505 / 2,870 |
 
-## Steps that need the user's go (after 5b)
+## Deploy A1–A6 (user's go 2026-12-16, before 5b: find the IAM gaps early)
+
+| Step | Result |
+|---|---|
+| A1 | stack 0 UPDATE_COMPLETE: 4 policies, parameters `ProtectedDistributionArns`, `ProtectedApiArns` (roman's, read at run time) |
+| A2 | bootstrap: the execution role has `pdf-rag-cfn-exec`, `-edge`, `-api` |
+| A3 | OwnerAuth: groups `owner`, `members`; the owner user still in `owner` |
+| A4 | 3 tries (findings 5–7); then `pdf-rag-api` CREATE_COMPLETE: HTTP API `pdf-rag-api`, table `pdf-rag-jobs`, Lambda `pdf-rag-api`, user `pdf-rag-search-worker`. Direct `execute-api` calls without the origin header: 403; with it: health 200 "offline", search 503 `home_offline`, nothing queued |
+| A5 | Site UPDATE_COMPLETE. Through `dtic.…`: `/api/health` 200 (offline, tier anonymous: the viewer address arrives), search 503 `home_offline`, unknown `/api/` route JSON 404 (no SPA), bad token 401, missing `/pages/` 403, `/map/current.json` 200, security headers on API answers |
+| A6 | dashboard `pdf-rag-api` |
+
+Findings of the deploy:
+
+5. **CDK `--parameters` takes the STACK NAME as the prefix** (`pdf-rag-api:OriginSecret`), not
+   the construct id (`Api:`): the first A4 run stopped before CloudFormation ("parameters are
+   missing a value"). With `--exclusively`, no prefix.
+6. **CloudFormation checks `apigateway:TagResource` on the HTTP API stage**, an action that
+   IAM Access Analyzer reports as not existing. The API statement is now `apigateway:*` on
+   `/apis`, `/apis/*`, `/tags/*`; roman's API keeps an explicit deny of everything except GET
+   (`NotAction: apigateway:GET`).
+7. **The stage's RouteSettings need the routes first**: the stage now depends on the 5 routes.
+   Each failed create left the RETAIN table `pdf-rag-jobs` (DELETE_SKIPPED, empty, deletion
+   protection on): checked empty (0 items) and deleted before each retry.
+8. The two secrets were generated into a mode-600 scratch file for A4/A5 and deleted after A5;
+   CloudFormation keeps them (NoEcho) for later deploys.
+
+## Steps that need the user's go (A7, A8 after 5b)
 
 `export AWS_PROFILE=pdf-rag AWS_REGION=us-east-1`. Values in angle brackets are read at run
 time and never committed.
@@ -100,8 +126,8 @@ time and never committed.
 | A1 | stack 0: new policy `pdf-rag-cfn-exec-api`; edge policy + cache/origin-request policies; boundary + Lambda/worker rights; S3 deny scope | `aws cloudformation deploy --stack-name pdf-rag-cdk-exec --template-file infra/bootstrap/exec-policy.yaml --capabilities CAPABILITY_NAMED_IAM --tags project=pdf-rag --parameter-overrides ProtectedDistributionArns=<roman distribution ARN> ProtectedApiArns=<roman API ARN>,<roman API ARN>/*` |
 | A2 | the execution role gets 3 policies | `npx cdk bootstrap ... --cloudformation-execution-policies <cfn-exec>,<cfn-exec-edge>,<cfn-exec-api> ...` (as before, 3 ARNs) |
 | A3 | Cognito group `members` | `npx cdk diff --method template OwnerAuth`, `npx cdk deploy OwnerAuth --exclusively` |
-| A4 | table, Lambda, HTTP API, worker user | `npx cdk deploy Api --exclusively --parameters Api:OriginSecret=<hex> --parameters Api:AnonKeySecret=<hex>` |
-| A5 | `/api/*`, `/pages/*`, policies, lifecycle, SPA exclusions | `npx cdk deploy Site --exclusively --parameters Site:OriginSecret=<the same hex>` |
+| A4 | table, Lambda, HTTP API, worker user | `npx cdk deploy Api --exclusively --parameters OriginSecret=<hex> --parameters AnonKeySecret=<hex>` (done) |
+| A5 | `/api/*`, `/pages/*`, policies, lifecycle, SPA exclusions | `npx cdk deploy Site --exclusively --parameters OriginSecret=<the same hex>` (done) |
 | A6 | dashboard | `npx cdk deploy Dashboard --exclusively` |
 | A7 | worker key + env file + service on the C240 | infra/README.md "Search worker on the C240" |
 | A8 | gate (plan §6, 5c) | owner and anonymous searches on dtic.…; 429 and 503 paths; worker stopped → 503 `home_offline` |
