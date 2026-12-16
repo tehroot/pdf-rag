@@ -38,7 +38,8 @@ fi
 # Resident percent, resident bytes, total bytes.
 resident() {
   # shellcheck disable=SC2086
-  fincore -b -n -o RES,SIZE $files | awk '{r += $1; s += $2}
+  # A file that an optimizer round removed after the glob only drops out of the sum.
+  fincore -b -n -o RES,SIZE $files 2>/dev/null | awk '{r += $1; s += $2}
     END { if (s > 0) printf "%.1f %d %d\n", 100 * r / s, r, s; else print "100.0 0 0" }'
 }
 
@@ -62,14 +63,19 @@ ionice -c3 nice -n 19 python3 -c '
 import mmap, os, sys
 page = mmap.PAGESIZE
 for path in sys.argv[1:]:
-    size = os.path.getsize(path)
-    if size == 0:
+    # An optimizer round can remove or replace a segment file after the glob: skip it.
+    try:
+        with open(path, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            if size == 0:
+                continue
+            with mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ) as m:
+                m.madvise(mmap.MADV_WILLNEED)
+                total = 0
+                for off in range(0, size, page):
+                    total += m[off]
+    except (FileNotFoundError, ValueError, OSError):
         continue
-    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ) as m:
-        m.madvise(mmap.MADV_WILLNEED)
-        total = 0
-        for off in range(0, size, page):
-            total += m[off]
 ' $files
 set -- $(resident)
 logger -t qdrant-warm "warmed resident=${before}% -> ${1}% in $(( $(date +%s) - t0 )) s (${size} bytes)"
