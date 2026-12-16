@@ -1,0 +1,26 @@
+{
+  "name": "pdf-rag-infra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AWS baseline for pdf-rag (CDK, TypeScript). See README.md.",
+  "scripts": {
+    "build": "tsc",
+    "test": "jest",
+    "synth": "cdk synth --quiet",
+    "cdk": "cdk"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.15.0",
+    "@swc/jest": "^0.2.39",
+    "@types/jest": "^30",
+    "@types/node": "^24.10.1",
+    "aws-cdk": "2.1150.0",
+    "jest": "^30",
+    "tsx": "^4.23.0",
+    "typescript": "~7.0.2"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.279.0",
+    "constructs": "^10.5.0"
+  }
+}

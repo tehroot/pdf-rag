@@ -1,0 +1,233 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  pdf-rag: CloudFormation execution policy for the CDK bootstrap (qualifier
+  pdfrag) and the permissions boundary for every pdf-rag role. Deploy this
+  stack (pdf-rag-cdk-exec) BEFORE `cdk bootstrap`. See infra/README.md.
+
+# Why this exists: by default `cdk bootstrap` gives the CloudFormation
+# execution role AdministratorAccess. Anyone who can deploy through the CDK
+# deploy role (for example the GitHub role) then has admin on the SHARED
+# account. This policy limits a pdf-rag deploy to pdf-rag resources:
+#   - S3 buckets named pdf-rag-* (configuration only, no object data),
+#   - Cognito user pools tagged project=pdf-rag,
+#   - budgets named pdf-rag-*,
+#   - IAM roles named pdf-rag-*, and only with the pdf-rag-boundary boundary.
+# Extend it when a new resource type joins a pdf-rag stack (P5: EC2, etc.).
+
+Resources:
+  Boundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: pdf-rag-boundary
+      Description: >-
+        Permissions boundary: the most that any role created by a pdf-rag stack
+        can do. Today: assume the pdf-rag CDK bootstrap roles (GitHub deploy role).
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AssumePdfRagBootstrapRoles
+            Effect: Allow
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+            # Not the lookup role (ReadOnlyAccess on the whole account) and
+            # not the image-publishing role (no Docker assets).
+            Resource:
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-pdfrag-deploy-role-*
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-pdfrag-file-publishing-role-*
+
+  CfnExec:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: pdf-rag-cfn-exec
+      Description: >-
+        CloudFormation execution policy for CDK bootstrap qualifier pdfrag.
+        pdf-rag resources only.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # ---- CDK: every pdf-rag template has the parameter BootstrapVersion
+          # (SSM type). CloudFormation resolves it with THIS role. ----
+          - Sid: ReadPdfRagBootstrapVersion
+            Effect: Allow
+            Action:
+              - ssm:GetParameter
+              - ssm:GetParameters
+            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cdk-bootstrap/pdfrag/version
+
+          # ---- S3: bucket configuration of pdf-rag-* buckets ----
+          - Sid: S3BucketConfig
+            Effect: Allow
+            Action:
+              - s3:CreateBucket
+              - s3:DeleteBucket
+              - s3:ListBucket
+              - s3:GetBucket*
+              - s3:PutBucket*
+              - s3:DeleteBucketPolicy
+              - s3:GetEncryptionConfiguration
+              - s3:PutEncryptionConfiguration
+              - s3:GetLifecycleConfiguration
+              - s3:PutLifecycleConfiguration
+              - s3:GetAccelerateConfiguration
+              - s3:GetAnalyticsConfiguration
+              - s3:GetIntelligentTieringConfiguration
+              - s3:GetInventoryConfiguration
+              - s3:GetMetricsConfiguration
+              - s3:GetReplicationConfiguration
+            Resource: !Sub arn:${AWS::Partition}:s3:::pdf-rag-*
+          - Sid: S3NoObjectData
+            Effect: Deny
+            Action:
+              - s3:GetObject*
+              - s3:PutObject*
+              - s3:DeleteObject*
+              - s3:RestoreObject
+            Resource: "*"
+
+          # ---- Cognito: user pools tagged project=pdf-rag ----
+          # CreateUserPool and its tag-on-create step (TagResource) carry the
+          # tags in the request; the new pool has no resource tags yet.
+          - Sid: CognitoCreateTaggedPool
+            Effect: Allow
+            Action:
+              - cognito-idp:CreateUserPool
+              - cognito-idp:TagResource
+            Resource: "*"
+            Condition:
+              StringEquals:
+                aws:RequestTag/project: pdf-rag
+          # Explicit list: Access Analyzer reports that cognito-idp:* with
+          # aws:ResourceTag does not grant the actions that lack the key.
+          - Sid: CognitoManageTaggedPool
+            Effect: Allow
+            Action:
+              - cognito-idp:DescribeUserPool
+              - cognito-idp:UpdateUserPool
+              - cognito-idp:DeleteUserPool
+              - cognito-idp:GetUserPoolMfaConfig
+              - cognito-idp:SetUserPoolMfaConfig
+              - cognito-idp:ListTagsForResource
+              - cognito-idp:TagResource
+              - cognito-idp:UntagResource
+              - cognito-idp:CreateUserPoolClient
+              - cognito-idp:DescribeUserPoolClient
+              - cognito-idp:UpdateUserPoolClient
+              - cognito-idp:DeleteUserPoolClient
+              - cognito-idp:ListUserPoolClients
+              - cognito-idp:CreateGroup
+              - cognito-idp:GetGroup
+              - cognito-idp:UpdateGroup
+              - cognito-idp:DeleteGroup
+              - cognito-idp:ListGroups
+            Resource: !Sub arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
+            Condition:
+              StringEquals:
+                aws:ResourceTag/project: pdf-rag
+          - Sid: CognitoList
+            Effect: Allow
+            Action: cognito-idp:ListUserPools
+            Resource: "*"
+          # A pool that another CloudFormation stack owns (for example
+          # roman-sky-users, stack roman-sky) is never touched, even if a
+          # template tries to add project=pdf-rag to it. Both conditions must
+          # match: the stack-name tag exists AND it is not a pdf-rag stack.
+          # The action list is the one of CognitoManageTaggedPool: only those
+          # actions evaluate aws:ResourceTag (Access Analyzer check).
+          - Sid: CognitoNotOtherStacksPools
+            Effect: Deny
+            Action:
+              - cognito-idp:DescribeUserPool
+              - cognito-idp:UpdateUserPool
+              - cognito-idp:DeleteUserPool
+              - cognito-idp:GetUserPoolMfaConfig
+              - cognito-idp:SetUserPoolMfaConfig
+              - cognito-idp:ListTagsForResource
+              - cognito-idp:TagResource
+              - cognito-idp:UntagResource
+              - cognito-idp:CreateUserPoolClient
+              - cognito-idp:DescribeUserPoolClient
+              - cognito-idp:UpdateUserPoolClient
+              - cognito-idp:DeleteUserPoolClient
+              - cognito-idp:ListUserPoolClients
+              - cognito-idp:CreateGroup
+              - cognito-idp:GetGroup
+              - cognito-idp:UpdateGroup
+              - cognito-idp:DeleteGroup
+              - cognito-idp:ListGroups
+            Resource: "*"
+            Condition:
+              "Null":
+                aws:ResourceTag/aws:cloudformation:stack-name: "false"
+              StringNotLike:
+                aws:ResourceTag/aws:cloudformation:stack-name: pdf-rag-*
+          # The owner user is created by a person, never by a deploy.
+          - Sid: CognitoNoUserActions
+            Effect: Deny
+            Action:
+              - cognito-idp:Admin*
+            Resource: "*"
+
+          # ---- Budgets named pdf-rag-* ----
+          - Sid: BudgetsPdfRag
+            Effect: Allow
+            Action:
+              - budgets:ViewBudget
+              - budgets:ModifyBudget
+              - budgets:ListTagsForResource
+              - budgets:TagResource
+              - budgets:UntagResource
+            Resource: !Sub arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/pdf-rag-*
+
+          # ---- IAM: roles named pdf-rag-*, always with the boundary ----
+          - Sid: IamRoleWriteWithBoundary
+            Effect: Allow
+            Action:
+              - iam:CreateRole
+              - iam:PutRolePolicy
+              - iam:DeleteRolePolicy
+              - iam:AttachRolePolicy
+              - iam:DetachRolePolicy
+              - iam:PutRolePermissionsBoundary
+            Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/pdf-rag-*
+            Condition:
+              StringEquals:
+                iam:PermissionsBoundary: !Ref Boundary
+          - Sid: IamRoleOther
+            Effect: Allow
+            Action:
+              - iam:GetRole
+              - iam:GetRolePolicy
+              - iam:ListRolePolicies
+              - iam:ListAttachedRolePolicies
+              - iam:ListRoleTags
+              - iam:TagRole
+              - iam:UntagRole
+              - iam:UpdateRole
+              - iam:UpdateRoleDescription
+              - iam:UpdateAssumeRolePolicy
+              - iam:DeleteRole
+            Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/pdf-rag-*
+          - Sid: IamKeepBoundary
+            Effect: Deny
+            Action: iam:DeleteRolePermissionsBoundary
+            Resource: "*"
+          - Sid: IamProtectTheseTwoPolicies
+            Effect: Deny
+            Action:
+              - iam:CreatePolicyVersion
+              - iam:DeletePolicy
+              - iam:DeletePolicyVersion
+              - iam:SetDefaultPolicyVersion
+              - iam:TagPolicy
+              - iam:UntagPolicy
+            Resource:
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/pdf-rag-boundary
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/pdf-rag-cfn-exec
+
+Outputs:
+  BoundaryArn:
+    Value: !Ref Boundary
+  CfnExecPolicyArn:
+    Description: Give this to `cdk bootstrap --cloudformation-execution-policies`.
+    Value: !Ref CfnExec
