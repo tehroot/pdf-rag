@@ -586,9 +586,15 @@ flowchart LR
 | # | A line means | Built by | Public file (immutable per generation) | Size at g1 (estimate) |
 |---|---|---|---|---|
 | 1 | the two pages are near in the real 320-dim space (cosine), not only on the 2-D map | `mapbuild edges` (FAISS GPU, exact or IVF with recall ≥ 0.99, measured) | `edges/{shard}.bin`, by page index like `pages/` | k = 10: 9.3 M edges, about 47 MB (u32 page index + u8 similarity) |
-| 2 | next page of the same document | nothing new: the page table has `doc_id` + page number | — | 0 |
+| 2 | next page of the same document | `mapbuild docpaths`: the page table maps page → document only, and the page positions are spread over the tiles, so the browser cannot build a document's path from the existing files (found by worker B, 2026-12-16) | `docpaths/{00..ff}.bin` (CMDP), sharded by the first byte of `doc_id`: a document index (doc_id, first record, page count) + 16 B page records in page order (page number, page index, x, y, topic) | about 15 MB, about 58 KB per shard: one GET per selected document |
 | 3 | two topics are related: the share of kind-1 edges between them | `mapbuild topic-graph` | `topic_graph.json` | 967 nodes, a few thousand weighted links, < 1 MB |
 | D | two documents are related: the number of kind-1 edges between their pages, normalized by their page counts | `mapbuild doc-graph` | `doc_graph.bin` (per document: the top 20 related documents + strength) | 12,163 × 20, about 1.5 MB |
+
+Interaction (accepted 2026-12-16): a click on a dot **selects** it (a ring and a card:
+"page N of ACCESSION", the topic terms or "no text", Open page / Clear); Enter, a double
+click or the card's button opens the page. This changes M6 ("a click opens"). A hover
+shows the topic terms. The relations panel is an overlay inside the map, toggled from the
+map bar, and shows only the kinds whose files exist in `meta.json`.
 
 Display rules (all edges at once are an unreadable blot of 9 M lines):
 
