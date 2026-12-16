@@ -19,6 +19,18 @@ Description: >-
 # Since 2026-12-15 GitHub cannot execute a change set (pdf-rag-github-deploy
 # plans only); the user executes each one with SSO.
 
+Parameters:
+  ProtectedDistributionArns:
+    Type: CommaDelimitedList
+    Default: ""
+    Description: >-
+      ARNs of CloudFront distributions of OTHER projects (roman's distribution has
+      no tags at all). Given at deploy time, never committed: the repository is
+      public. Read them with `aws cloudfront list-distributions`.
+
+Conditions:
+  HasProtectedDistributions: !Not [!Equals [!Join ["", !Ref ProtectedDistributionArns], ""]]
+
 Resources:
   Boundary:
     Type: AWS::IAM::ManagedPolicy
@@ -320,13 +332,11 @@ Resources:
                 acm:DomainNames:
                   - dtic.vampirevampirevampire.com
                   - auth.dtic.vampirevampirevampire.com
-          - Sid: AcmTagWithProject
-            Effect: Allow
-            Action: acm:AddTagsToCertificate
-            Resource: "*"
-            Condition:
-              StringEquals:
-                aws:RequestTag/project: pdf-rag
+          # No tag-on-create allow: roman's certificate has no tags, so such an
+          # allow could tag it project=pdf-rag and make it manageable. The pdf-rag
+          # certificate exists and is tagged. A NEW certificate needs a short-lived
+          # allow (acm:AddTagsToCertificate with aws:RequestTag/project) for its
+          # create, removed again afterwards (infra/README.md, known limits).
           # Read without a tag condition: CloudFormation describes the new
           # certificate before it adds the tags (S3, 2026-12-15).
           - Sid: AcmRead
@@ -360,11 +370,11 @@ Resources:
                 aws:ResourceTag/aws:cloudformation:stack-name: pdf-rag-*
 
           # ---- CloudFront: the site distribution (tag) and its parts ----
+          # No TagResource here (see the ACM note): a NEW distribution needs a
+          # short-lived cloudfront:TagResource allow with aws:RequestTag/project.
           - Sid: CloudFrontCreateTaggedDistribution
             Effect: Allow
-            Action:
-              - cloudfront:CreateDistribution
-              - cloudfront:TagResource
+            Action: cloudfront:CreateDistribution
             Resource: "*"
             Condition:
               StringEquals:
@@ -383,20 +393,38 @@ Resources:
             Condition:
               StringEquals:
                 aws:ResourceTag/project: pdf-rag
-          # roman's distribution (stack roman-sky) is never touched.
-          - Sid: CloudFrontNotOtherStacksDistributions
+          # A Cognito custom domain needs the caller to hold UpdateDistribution
+          # with no resource scope (CloudTrail, S5 2026-12-15: "CloudFront
+          # UpdateDistribution permission is required to create a custom domain").
+          # The deny below still protects every distribution of another stack.
+          - Sid: CloudFrontUpdateForCognitoDomain
+            Effect: Allow
+            Action: cloudfront:UpdateDistribution
+            Resource: "*"
+          # Every distribution WITHOUT project=pdf-rag cannot be deleted or tagged.
+          # roman's distribution has no tags at all (checked 2026-12-15), so a
+          # stack-name condition would not protect it. A missing key makes
+          # StringNotEquals true. UpdateDistribution is NOT in this list: Cognito
+          # checks it on a distribution ARN of this account (S5), and this deny
+          # blocked the custom domain. See ProtectOtherDistributions.
+          - Sid: CloudFrontOnlyPdfRagDistributions
             Effect: Deny
             Action:
-              - cloudfront:UpdateDistribution
               - cloudfront:DeleteDistribution
               - cloudfront:TagResource
               - cloudfront:UntagResource
             Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*
             Condition:
-              "Null":
-                aws:ResourceTag/aws:cloudformation:stack-name: "false"
-              StringNotLike:
-                aws:ResourceTag/aws:cloudformation:stack-name: pdf-rag-*
+              StringNotEquals:
+                aws:ResourceTag/project: pdf-rag
+          # UpdateDistribution on the distributions of other projects, by ARN.
+          - !If
+            - HasProtectedDistributions
+            - Sid: ProtectOtherDistributions
+              Effect: Deny
+              Action: cloudfront:UpdateDistribution
+              Resource: !Ref ProtectedDistributionArns
+            - !Ref AWS::NoValue
           # Functions: the ARN holds the name (pdf-rag-*). CreateFunction has no
           # resource type, so it needs "*".
           - Sid: CloudFrontCreateFunction
@@ -411,6 +439,10 @@ Resources:
               - cloudfront:UpdateFunction
               - cloudfront:PublishFunction
               - cloudfront:DeleteFunction
+              # CloudFormation reads the function's tags for its FunctionARN (S4, 2026-12-15).
+              - cloudfront:ListTagsForResource
+              - cloudfront:TagResource
+              - cloudfront:UntagResource
             Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:function/pdf-rag-*
           # OAC and response headers policies have no tags and no name in the ARN,
           # so these actions cannot be limited to pdf-rag. Accepted (2026-12-15

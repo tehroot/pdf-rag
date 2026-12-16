@@ -82,9 +82,27 @@ Tap points (where each control attaches):
 | resources of other stacks (`roman-sky-users`, roman's distribution, certificates) | explicit deny on the `aws:cloudformation:stack-name` tag | `bootstrap/exec-policy.yaml` |
 | CloudFront reads `site/*` and `map/*` of this distribution only | bucket policy | `lib/site-stack.ts` |
 
-Known limit: CloudFront origin access controls and response headers policies have
-no tags and no name in their ARN. The execution policy cannot limit those actions to
-pdf-rag. Only a change set that the user reviews and executes runs them.
+Known limits (2026-12-15):
+
+- CloudFront origin access controls and response headers policies have no tags and
+  no name in their ARN. The execution policy cannot limit those actions to pdf-rag.
+  Only a change set that the user reviews and executes runs them.
+- A Cognito custom domain needs `cloudfront:UpdateDistribution` on a distribution ARN
+  of the account, so that action is allowed on `*`. roman's distribution has NO tags,
+  so it is protected by ARN: stack 0 takes the parameter `ProtectedDistributionArns`
+  (comma list, given at every stack 0 deploy, never committed):
+  `aws cloudformation deploy ... --parameter-overrides ProtectedDistributionArns=<arn>[,<arn>]`.
+  Add the ARN of every new distribution of another project. Delete, Tag and Untag are
+  denied on every distribution without `project=pdf-rag`.
+- No tag-on-create allow for ACM or CloudFront: roman's certificate and distribution
+  have no tags, and such an allow could tag them `project=pdf-rag`. A NEW pdf-rag
+  certificate or distribution needs a short-lived allow
+  (`acm:AddTagsToCertificate` / `cloudfront:TagResource` with
+  `aws:RequestTag/project`) for its create, removed again afterwards.
+- An IAM managed policy `Description` is immutable (a change forces a replacement,
+  which fails on the fixed name). Do not edit the three descriptions.
+- A failed create of a stack with a `RETAIN` bucket leaves the bucket behind
+  (DELETE_SKIPPED). Check that it is empty, delete it, then deploy again.
 
 ## Stacks
 

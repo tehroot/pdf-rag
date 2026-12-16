@@ -58,6 +58,28 @@ flowchart TD
    requests gives ranges of the compressed bytes. Worker A must confirm that no
    reader uses Range requests before the first map publish.
 
+9. **(S1) An IAM managed policy `Description` is immutable.** A change forces a
+   replacement, which fails on the fixed name. The boundary keeps its original text.
+10. **(S3) CloudFormation requests an ACM certificate without tags**, describes it,
+    then tags it. `RequestCertificate` is now limited by `acm:DomainNames` (the two
+    site names); describe and list-tags have no tag condition.
+11. **(S4) CloudFormation reads the tags of a CloudFront function** for its ARN:
+    `cloudfront:ListTagsForResource` (+ Tag/Untag) on `function/pdf-rag-*`. A failed
+    create leaves a `RETAIN` bucket behind (DELETE_SKIPPED); it was empty (0
+    versions) and was deleted before the retry.
+12. **(S5) A Cognito custom domain needs `cloudfront:UpdateDistribution`** on a
+    distribution ARN of the account (CloudTrail: "CloudFront UpdateDistribution
+    permission is required to create a custom domain"); the service authorization
+    reference does not list it. **roman's distribution has no tags at all**, so the
+    stack-name deny did not protect it, and the tag-on-create allows could have tagged
+    roman's distribution or certificate. Now: UpdateDistribution allowed on `*`;
+    an explicit deny of UpdateDistribution on the ARNs in the stack 0 parameter
+    `ProtectedDistributionArns` (roman's, given at deploy time, not committed);
+    Delete/Tag/Untag denied on every distribution without `project=pdf-rag`; no
+    tag-on-create allow for ACM or CloudFront (a NEW certificate or distribution
+    needs a short-lived one). IAM simulator on the live role: `distribution/*`
+    allowed, roman's distribution explicit deny.
+
 ## Validation (local, 2026-12-15)
 
 | Check | Result |
@@ -79,13 +101,13 @@ flowchart TD
 
 | Step | Effect | Command | Status |
 |---|---|---|---|
-| S1 | stack 0: new policy `pdf-rag-cfn-exec-edge`; `pdf-rag-cfn-exec` and `pdf-rag-boundary` change (the boundary now allows change sets + site deploy, no longer the deploy role) | `aws cloudformation deploy --stack-name pdf-rag-cdk-exec --template-file infra/bootstrap/exec-policy.yaml --capabilities CAPABILITY_NAMED_IAM --tags project=pdf-rag` | waits for go |
-| S2 | the execution role gets both policies | `npx cdk bootstrap aws://<ACCOUNT>/us-east-1 --template bootstrap/bootstrap-template.yaml --qualifier pdfrag --toolkit-stack-name CDKToolkit-pdfrag --cloudformation-execution-policies arn:aws:iam::<ACCOUNT>:policy/pdf-rag-cfn-exec,arn:aws:iam::<ACCOUNT>:policy/pdf-rag-cfn-exec-edge --termination-protection --tags project=pdf-rag` | waits for go |
-| S3 | certificate request; the deploy waits for DNS. Cloudflare: 2 validation CNAMEs from `aws acm describe-certificate` | `npx cdk deploy Cert` (in the background), then `cf dns records create` × 2 | waits for go |
-| S4 | bucket, OAC, distribution, headers policy, SPA function. Cloudflare: CNAME `dtic` → `CloudFrontDomain` | `npx cdk diff --method template Site`, `npx cdk deploy Site`, `cf dns records create` | waits for go |
-| S5 | Cognito domain `auth.dtic.…`; callback/logout `http://localhost:5173/` → `5175`. Cloudflare: CNAME `auth.dtic` → `AuthCnameTarget` | set `pdf-rag:enableAuthDomain` to true in `cdk.json`; `npx cdk diff --method template OwnerAuth`, `npx cdk deploy OwnerAuth`, `cf dns records create` | waits for go; after `dtic` resolves |
-| S6 | `pdf-rag-github-deploy` → change sets only; new role `pdf-rag-site-deploy` | `npx cdk diff --method template GithubDeploy`, `npx cdk deploy GithubDeploy` | waits for go |
-| S7 | GitHub environment secrets (4) and repository variables (`VITE_AUTH_*`; `WEB_DEPLOY`, `INFRA_PLAN` stay off until the first release) | `gh secret set <NAME> --env aws-production --repo tehroot/pdf-rag`, `gh variable set <NAME> --repo tehroot/pdf-rag` | waits for go |
+| S1 | stack 0 (since S5 with `--parameter-overrides ProtectedDistributionArns=<roman's distribution ARN>`): new policy `pdf-rag-cfn-exec-edge`; `pdf-rag-cfn-exec` and `pdf-rag-boundary` change (the boundary now allows change sets + site deploy, no longer the deploy role) | `aws cloudformation deploy --stack-name pdf-rag-cdk-exec --template-file infra/bootstrap/exec-policy.yaml --capabilities CAPABILITY_NAMED_IAM --tags project=pdf-rag` | **done 2026-12-15**: first run rolled back (finding 9), second UPDATE_COMPLETE |
+| S2 | the execution role gets both policies | `npx cdk bootstrap aws://<ACCOUNT>/us-east-1 --template bootstrap/bootstrap-template.yaml --qualifier pdfrag --toolkit-stack-name CDKToolkit-pdfrag --cloudformation-execution-policies arn:aws:iam::<ACCOUNT>:policy/pdf-rag-cfn-exec,arn:aws:iam::<ACCOUNT>:policy/pdf-rag-cfn-exec-edge --termination-protection --tags project=pdf-rag` | **done**: execution role has `pdf-rag-cfn-exec` + `pdf-rag-cfn-exec-edge` |
+| S3 | certificate request; the deploy waits for DNS. Cloudflare: 2 validation CNAMEs from `aws acm describe-certificate` | `npx cdk deploy Cert` (in the background), then `cf dns records create` × 2 | **done**: 2 tries rolled back (finding 10); third: 2 validation CNAMEs (DNS only), ISSUED, CREATE_COMPLETE |
+| S4 | bucket, OAC, distribution, headers policy, SPA function. Cloudflare: CNAME `dtic` → `CloudFrontDomain` | `npx cdk diff --method template Site`, `npx cdk deploy Site`, `cf dns records create` | **done**: first try rolled back (finding 11; the RETAIN bucket stayed, empty, deleted); second CREATE_COMPLETE. `dtic` → `d199qqqqsrm7un.cloudfront.net`. Check: TLS ok, http → https 301, 6 security headers with worker B's CSP, 403 (site/ empty) |
+| S5 | Cognito domain `auth.dtic.…`; callback/logout `http://localhost:5173/` → `5175`. Cloudflare: CNAME `auth.dtic` → `AuthCnameTarget` | set `pdf-rag:enableAuthDomain` to true in `cdk.json`; `npx cdk diff --method template OwnerAuth`, `npx cdk deploy OwnerAuth`, `cf dns records create` | **done**: 3 tries rolled back (finding 12); fourth OK. `auth.dtic` → `d21dgdgk6es07x.cloudfront.net`. Domain ACTIVE; login page 200; an unknown redirect_uri → `/error?error=redirect_mismatch` |
+| S6 | `pdf-rag-github-deploy` → change sets only; new role `pdf-rag-site-deploy` | `npx cdk diff --method template GithubDeploy`, `npx cdk deploy GithubDeploy` | **done**. Live simulation: site role put `site/` allowed, put/delete `map/` explicit deny, query log implicit deny; plan role CreateChangeSet allowed, ExecuteChangeSet explicit deny, deploy role and `roman-sky` implicit deny |
+| S7 | GitHub environment secrets (4) and repository variables (`VITE_AUTH_*`; `WEB_DEPLOY`, `INFRA_PLAN` stay off until the first release) | `gh secret set <NAME> --env aws-production --repo tehroot/pdf-rag`, `gh variable set <NAME> --repo tehroot/pdf-rag` | **done**: 4 secrets (values never printed), `VITE_AUTH_ISSUER`, `VITE_AUTH_CLIENT_ID`, `VITE_AUTH_LOGIN_URL`; `WEB_DEPLOY`, `INFRA_PLAN` not set (off) |
 | S8 | owner sign-in: temporary password (e-mail) → new password → TOTP enrollment at `https://auth.dtic.…` | the user, in a browser | after S5 |
 
 ## Cost

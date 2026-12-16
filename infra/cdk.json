@@ -113,7 +113,7 @@
     "@aws-cdk/core:bootstrapQualifier": "pdfrag",
     "pdf-rag:siteDomain": "dtic.vampirevampirevampire.com",
     "pdf-rag:authDomain": "auth.dtic.vampirevampirevampire.com",
-    "pdf-rag:enableAuthDomain": false,
+    "pdf-rag:enableAuthDomain": true,
     "pdf-rag:noindex": true
   }
 }
