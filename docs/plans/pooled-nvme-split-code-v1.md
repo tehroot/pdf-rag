@@ -77,12 +77,19 @@ report the ETA before the full run.
 | Gate | Method | Pass |
 |---|---|---|
 | counts | exact count `<kb>_pages` vs `<kb>_pages_pooled` | equal |
-| quality | the 50 benchmark queries (the recall assets), split vs today's path, `top_k` 5 and 10 | top-1 agreement ≥ 0.98 and the top-10 overlap ≥ 0.95 (the two paths do the same math; a difference shows a load or id fault) |
+| quality (tie-aware, decided 2026-12-15) | the 50 benchmark queries (the recall assets), split vs today's path, `top_k` 5 and 10; the same queries again with `rescore` true on both paths | for each query: the score sequences are equal within 1e-4 AND the ids strictly above the k-th score are the same set; with `rescore` true the lists are identical. Reported for information: raw top-1 and top-10 id agreement, and top-1 against R (TF2 numbers next to it) |
 | latency, cold | drop the page cache of md0 and stop the L2ARC warm-up; 50 queries, 1 client | visual stage p50 ≤ 0.6 s (estimate 0.25–0.4 s) |
 | latency, warm | the same queries again | p50 ≤ 0.3 s |
 | depth (5b) | `top_k` 10, 50, 100, cold and warm | `top_k` 100 visual stage p50 ≤ 2 s |
 | fallback | stop `qdrant-pooled` during a query run | answers continue (slow) with `visual_split_fallback`; no error |
 | RAM | `free -g` after the load | the extra int8 copy (about 19 GB) leaves ≥ 100 GB available |
+
+Why the quality gate is tie-aware (user and coordinator, 2026-12-15): the rerank uses the
+binary-quantized `original` with `rescore` false, so its scores are coarse and points can
+tie. The multistage query and the `has_id` query return tied points in a different order;
+today's production order among ties is already arbitrary. The local test on two Qdrant
+1.19.2 containers (run doc, part 5f) gave equal score sequences in 40/40 queries, but raw
+top-1 id agreement of only 0.90–0.95. A raw-id gate would fail with no fault.
 
 ## 5. Risks
 
