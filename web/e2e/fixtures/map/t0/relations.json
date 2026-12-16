@@ -1,0 +1,63 @@
+{
+  "format": "cmrelations",
+  "version": 1,
+  "generation": "t0",
+  "hash_rule": "sha256 = of the file; for a folder: sha256 of the concatenated lower-case hex sha256 of its files in shard order",
+  "files": {
+    "edges": {
+      "format": "CMEG",
+      "version": 1,
+      "path": "edges/{shard}.bin",
+      "shards": 1,
+      "pages_per_shard": 4096,
+      "k": 10,
+      "lo": 0.5,
+      "hi": 1.0,
+      "bytes": 32424,
+      "sha256": "b1c1ce24ea8c8c426ad1d7a4c0ad52b477bcf9cbcb372592d0f43f87336e695e"
+    },
+    "dup_groups": {
+      "format": "CMDU",
+      "version": 1,
+      "path": "dup_groups.bin",
+      "groups": 2,
+      "pages": 5,
+      "bytes": 56,
+      "sha256": "c01d77cc624b5f74102651e910449b920456406270a4986e25058cc15588b74e"
+    },
+    "topic_graph": {
+      "format": "cmtopicgraph",
+      "version": 1,
+      "path": "topic_graph.json",
+      "nodes": 8,
+      "links": 10,
+      "bytes": 1263,
+      "sha256": "dc34bd68c77b1cd47372cb975449d69c8f9ad00f8521f13b0cee11ecbab01e72"
+    },
+    "doc_graph": {
+      "format": "CMDG",
+      "version": 1,
+      "path": "doc_graph.bin",
+      "m": 20,
+      "docs": 40,
+      "bytes": 6416,
+      "sha256": "0e50aea5dbc86379da240f58f664f2e303366b360abd37889d5f2b5f3f89a3f0"
+    },
+    "docpaths": {
+      "format": "CMDP",
+      "version": 1,
+      "path": "docpaths/{xx}.bin",
+      "shards": 35,
+      "shard_key": "first byte of doc_id, 2 lower-case hex digits",
+      "bytes": 11120,
+      "sha256": "7b4bc6104356fc416569793d86c383f7b1bf356a35d9bf6bb3f3dc8a5edeb77d"
+    }
+  },
+  "params": {
+    "duplicate_cos": 0.99999,
+    "common_group_docs": 20,
+    "doc_min_edges": 2,
+    "topic_top_per_topic": 5,
+    "topic_min_w": 0.02
+  }
+}

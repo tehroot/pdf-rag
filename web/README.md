@@ -81,6 +81,27 @@ Same origin, the production layout (plan §4.1, M6): `/map/current.json` =
 - The map view (deck.gl `OrthographicView` + `TileLayer`) loads lazily, after the search
   page (deck.gl is about 1 MB of the bundle).
 
+## Map selection (M7 step 1)
+
+- A click on a dot SELECTS its page: an orange ring, and a card at the bottom left with
+  "ACCESSION, page N" (page shard + `docs.bin`) and the topic terms ("no text" for a topic
+  without terms). **Open page**, Enter on the focused map, or a double click opens the page
+  (without `rid`). A click on a search mark selects its hit (its row stays marked); **Open**
+  opens it with `rid`.
+- Hover on a dot shows its topic terms.
+- Escape clears the selection, then leaves the full map; a click on the empty map clears it.
+- URL (U1): `sel=<page index>_<x>_<y>_<topic>` for a dot, `hit=<rank>` for a search mark.
+- **Document path (kind 2):** with `docpaths` listed in the generation's `relations.json`,
+  the selected page's (or hit's) document is drawn in page order as an orange line with end
+  marks; the card says "Document: N pages on the map". One `docpaths/{xx}.bin` GET per
+  document shard. `relations.json` 404 (or an unknown format version) = no relations.
+- **Topics filter (step 1b):** the **Topics** button opens a panel over the map. Words match
+  topics by term prefix (any word, or all words with the switch); a region adds its topics;
+  a checkbox each drops a wrong match. The chosen topics keep their color with the hit topics
+  of a search; the rest fade. A topic without terms ("no text") never matches a word but a
+  region can choose it. URL: `tq`, `tand=1`, `treg`, `topics=<ids>`.
+- Page edges, related documents, the topic graph and the relations panel follow (plan §4.5).
+
 ## Content-Security-Policy
 
 `csp.txt` (one line) is the CSP the built app needs; it is the source for the production
@@ -119,7 +140,9 @@ src/app/    App (routes), Layout, tokens.css (light + dark from the system setti
 src/api/    schema.gen.ts (generated), types, client (fetch + errors), queries (TanStack)
 src/search/ SearchPage, SearchBox, HitRow, URL state (?q, ?mode)
 src/overlay PageView (/page/:docId/:page?rid=&q=), OverlayCanvas, decode
-src/map/    formats.ts (CMTL / CMPG / CMDC readers), data.ts (fetches, generation rule),
+src/map/    formats.ts (CMTL / CMPG / CMDC readers), m7formats.ts (CMEG / CMDU / CMDG / CMDP,
+            topic graph), data.ts (fetches, generation rule, relations.json), selection.ts,
+            topicFilter.ts, TopicsPanel, SelectionCard,
             MapPane, MapView (deck.gl), marks.ts, view.ts, colors.ts
 dev/        mapStatic.ts (+ test): /map/* for dev and preview
 tests/      Vitest (jsdom for components)
