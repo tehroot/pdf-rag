@@ -3,9 +3,11 @@
  * page copy holds one broker Lambda execution, and the account allows only a few at once: a
  * grid of 100 thumbnails must not take them all (release check of web-v0.3.0, 2026-12-16).
  *
- * An image asks for a slot, sets its src when the slot is granted, and gives the slot back on
- * load, on error (after its probe), or when it unmounts. A slot that sees none of these in
- * SLOT_TIMEOUT_MS is freed anyway, so a lost event cannot block the queue.
+ * An image asks for a slot and, when the slot is granted, loads with fetch (pageFetch). It gives
+ * the slot back when that request ends, with an image or with an error, also when the image
+ * unmounted first: the broker works on the request until it answers. An image that unmounts
+ * while it still waits leaves the queue. A granted slot is freed after SLOT_TIMEOUT_MS in any
+ * case, so a request that never ends cannot block the queue.
  */
 
 /** Page requests in flight at most, per browser tab. */

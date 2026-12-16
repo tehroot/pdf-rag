@@ -21,7 +21,7 @@ function renderAt(path: string, fetchImpl: (url: string, init?: RequestInit) => 
     url.startsWith('/map/') || url === '/api/health'
       ? Promise.resolve(new Response(null, { status: 404 }))
       : url.startsWith('/api/page/')
-        ? Promise.resolve(new Response(new Blob(['png']), { status: 200 }))
+        ? Promise.resolve(new Response('png', { status: 200 })) // a string body: a jsdom Blob is not readable by Node 22's Response
         : fetchImpl(url, init),
   )
   vi.stubGlobal('fetch', fetchMock)
