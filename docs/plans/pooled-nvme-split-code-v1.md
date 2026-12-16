@@ -79,7 +79,7 @@ report the ETA before the full run.
 | counts | exact count `<kb>_pages` vs `<kb>_pages_pooled` | equal |
 | quality (tie-aware, decided 2026-12-15) | the 50 benchmark queries (the recall assets), split vs today's path, `top_k` 5 and 10; the same queries again with `rescore` true on both paths | for each query: the score sequences are equal within 1e-4 AND the ids strictly above the k-th score are the same set; with `rescore` true the lists are identical. Reported for information: raw top-1 and top-10 id agreement, and top-1 against R (TF2 numbers next to it) |
 | latency, cold | drop the page cache of md0 and stop the L2ARC warm-up; 50 queries, 1 client | visual stage p50 ≤ 0.6 s (estimate 0.25–0.4 s) |
-| latency, warm | the same queries again | p50 ≤ 0.3 s |
+| latency, warm | the same queries again | p50 ≤ 0.3 s; **0.4 s since the ef decision of 2026-12-16** (below) |
 | depth (5b) | `top_k` 10, 50, 100, cold and warm | `top_k` 100 visual stage p50 ≤ 2 s |
 | fallback | stop `qdrant-pooled` during a query run | answers continue (slow) with `visual_split_fallback`; no error |
 | RAM | `free -g` after the load | the extra int8 copy (about 19 GB) leaves ≥ 100 GB available |
@@ -90,6 +90,29 @@ tie. The multistage query and the `has_id` query return tied points in a differe
 today's production order among ties is already arbitrary. The local test on two Qdrant
 1.19.2 containers (run doc, part 5f) gave equal score sequences in 40/40 queries, but raw
 top-1 id agreement of only 0.90–0.95. A raw-id gate would fail with no fault.
+
+**H7 result and decision (2026-12-16).** The gate above failed with no fault: 37–38/50 queries
+tie-aware. The cause is not ties but the second HNSW graph: the pooled index, built with the
+same settings (m 16, ef_construct 100, int8 quantile 0.99, 18 segments) in another insertion
+order, finds slightly other `pooled_rows` candidates (prefetch recall@100 0.972 against 0.988
+on the main instance; `pooled_cols` 0.990 against 0.991). Agreement with today's path is
+therefore the wrong measure; quality is now measured against a **reference**: the rerank of
+the exact prefetch candidates (the ground-truth top 100 of both pooled vectors), `top_k` 10.
+
+| Setting | top-1 vs reference | top-10 overlap vs reference | warm p50 | true cold p50, `top_k` 10 / 100 |
+|---|---|---|---|---|
+| today, main instance, ef 128 | 0.980 | 0.988 | 0.234 s | not measurable without disturbing production (TF2 estimate: seconds on the HDDs) |
+| split, ef 128 | 0.980 | 0.976 | 0.246 s | 0.332 / 0.497 s |
+| split, rows ef 384, cols ef 128 | 1.000 | 0.988 | 0.322 s | 0.399 / 0.811 s |
+| **split, ef 384 (chosen)** | **1.000** | **0.988** | 0.373 s | 0.457 / 1.083 s |
+
+Decision (user, 2026-12-16): **ef 384 for both pooled vectors**, "margin over latency, until
+query logs and user behavior show whether we get the expected results". It is config only:
+`COLPALI_PREFETCH_HNSW_EF=384`. Side effect: the same value applies to the fallback path on the
+main instance (slower when the pooled instance fails), and server-search needs the same value
+when it runs as a C240 service (5b/5c). The warm gate is 0.4 s from now on; cold (≤ 0.6 s),
+depth (`top_k` 100 ≤ 2 s) and RAM (131 GB available) pass. Revisit rows 384 / cols 128 (same
+quality on 50 queries, 0.05 s faster warm) when there is query data.
 
 ## 5. Risks
 
