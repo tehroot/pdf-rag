@@ -52,8 +52,8 @@ export class DashboardStack extends Stack {
             width: 12,
           }),
           new cw.GraphWidget({
-            title: 'Refused (429 quota, 503 queue full / offline, 401)',
-            left: ['quota', 'queue_full', 'offline', 'unauthorized'].map((r) => own('Refused', { Reason: r })),
+            title: 'Refused (429 quota, 503 queue full / offline / write conflict, 401)',
+            left: ['quota', 'queue_full', 'offline', 'conflict', 'unauthorized'].map((r) => own('Refused', { Reason: r })),
             width: 12,
           }),
         ],

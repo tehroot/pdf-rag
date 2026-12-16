@@ -25,6 +25,24 @@ export interface ApiStackProps extends StackProps {
  *   the Lambda refuses a request without it.
  * - AnonKeySecret: the HMAC key of the daily anonymous caller key.
  */
+/**
+ * Route throttles (finding 16, docs/runs/p5-api). The account runs at most 10 Lambdas at once, and
+ * roman's Lambdas share them. A request holds a Lambda for its hold time, so the most Lambdas that
+ * the routes can hold is the sum of (burst + rate x holdS). Rule until the account limit is raised:
+ * that sum stays at or below 7 (3 free for roman); infra/test checks it. The rates are for the whole
+ * site, not per caller. Gateway 429 bodies are {"message":"Too Many Requests"} (no error.code).
+ * holdS: search WAIT_S 5 s + 1 s; page and overlay answer at once, up to 1 s with the conflict
+ * retries; jobs and health only read (short runs: p90 0.16 s).
+ */
+export const ROUTE_LIMITS: Record<string, { burst: number; rate: number; holdS: number }> = {
+  'POST /api/search': { burst: 1, rate: 0.1, holdS: 6 }, // 1.6
+  'GET /api/page/{doc_id}/{page}': { burst: 1, rate: 1, holdS: 1 }, // 2.0
+  'GET /api/overlay/{request_id}/{doc_id}/{page}': { burst: 1, rate: 0.1, holdS: 1 }, // 1.1
+  'GET /api/jobs/{id}': { burst: 1, rate: 1, holdS: 0.25 }, // 1.25
+  'GET /api/health': { burst: 1, rate: 0.2, holdS: 0.25 }, // 1.05
+}; // sum 7.0
+export const MAX_HELD_LAMBDAS = 7;
+
 export class ApiStack extends Stack {
   public readonly table: dynamodb.Table;
   public readonly fn: lambda.Function;
@@ -115,7 +133,7 @@ export class ApiStack extends Stack {
         exclude: ['**/__pycache__', '**/*.pyc', '*.egg-info', 'pdfrag_cloud/worker.py'],
       }),
       memorySize: 256,
-      timeout: Duration.seconds(15), // 12 s wait + margin; the HTTP API limit is 30 s
+      timeout: Duration.seconds(10), // search wait 5 s + margin; the HTTP API limit is 30 s
       role,
       logGroup,
       environment: {
@@ -126,7 +144,10 @@ export class ApiStack extends Stack {
         ORIGIN_SECRET: originSecret.valueAsString,
         ANON_KEY_SECRET: anonKeySecret.valueAsString,
         ORIGIN_CHECK: 'enforce',
-        WAIT_S: '12',
+        // Only search waits for its job; page and overlay answer at once (finding 16).
+        WAIT_S: '5',
+        PAGE_WAIT_S: '0',
+        OVERLAY_WAIT_S: '0',
       },
     });
 
@@ -143,10 +164,13 @@ export class ApiStack extends Stack {
       throttle: { rateLimit: 10, burstLimit: 20 }, // public-search-v2 §3 (roman's values)
     });
     const cfnStage = stage.node.defaultChild as apigw.CfnStage;
-    // The public health route has its own, lower limit (roman), so a flood of it cannot use the stage limit.
-    cfnStage.addPropertyOverride('RouteSettings', {
-      'GET /api/health': { ThrottlingBurstLimit: 5, ThrottlingRateLimit: 2 },
-    });
+    // Every route has its own limit (ROUTE_LIMITS); the stage default applies to none of them.
+    cfnStage.addPropertyOverride(
+      'RouteSettings',
+      Object.fromEntries(
+        Object.entries(ROUTE_LIMITS).map(([k, v]) => [k, { ThrottlingBurstLimit: v.burst, ThrottlingRateLimit: v.rate }]),
+      ),
+    );
     // No API access log: it needs account-wide CloudWatch Logs delivery and resource-policy rights
     // (shared account). The Lambda log and the metrics (dashboard) cover the traffic view.
 
