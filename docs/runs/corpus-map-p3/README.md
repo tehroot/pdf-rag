@@ -80,6 +80,27 @@ took place on 2026-12-15.
   app): unit stopped, no java process and no `p3-*` unit left, port 8085 closed, the four
   containers have the same ids as before.
 
+## 2b. UI feedback round 1 (2026-12-16, branch web/ui-feedback-1)
+
+From the user after trying the app; reviewed by the coordinator.
+
+| Item | Change |
+|---|---|
+| Highlight too weak | Overlay ramp orange → red → dark crimson (darker = stronger), alpha 120–235 (was 40–210), `mix-blend-mode: multiply` (the paper takes the color, the text stays black), default opacity 85 %. Outline of the top squares tried and dropped (single boxes looked like render errors). Map: hit-topic dots 3.5 px at full alpha, other topics alpha 35; solid blue marks with white numbers. Before/after screenshots went to the coordinator. |
+| Grid and list views | `?view=list\|grid` (list default), native radio control (arrow keys), grid cards (thumbnail, name, page, match label from `confidence`; no raw RRF score), virtualized with a window virtualizer (grid by rows), lazy thumbnails, `aria-setsize` / `aria-posinset`. Depth-100 test fixture in `web/e2e/fixtures/depth-preview/` (outside the v1 contract check until v2). |
+| Map width fixed | Drag handle between the results and the map (keys, double click to reset; ratio in localStorage), "Expand map" to the full width (`?map=full`, Escape returns). |
+| Content used only part of a wide window | The 1,600 px limit on `main` is removed; the search page uses the full width. |
+| Empty thumbnails | The dev unit has 2 page slots; a result list asks for 5 thumbnails at once, so 3 got 503 busy. Images now retry after 1, 2, 4, 8 s (P5 page fills answer 503 + Retry-After too). Server side: `server-search/page-slot-wait` (separate branch) waits up to 2.5 s for a slot. |
+
+Dev view on the real `g1` (user's go): the publish set copied read only to
+`web/public-data/map/` (git-ignored; never `lookup.bin`), and the dev unit restarted with a
+PRIVATE map root `~/p3-dev/map` (symlink `g1` → `/tank/map/g1` + its own `current`);
+`/tank/map/current` untouched. `server-search` loaded the real `lookup.bin` (934,834
+entries, 41 ms); real searches return `map` for every hit (closes the P2 gate item with
+real data).
+
+Checks: Vitest 51, mocked e2e 13 (all under the production CSP), tsc, oxlint, Prettier.
+
 ## 3. Notes for P5 (no P3 change)
 
 - **Bind a request_id to its client.** The broker should accept an overlay request only
