@@ -76,6 +76,19 @@ public class QdrantGrpcUpserter {
 
     private volatile io.qdrant.client.QdrantClient client;
 
+    /** CDI constructor: the fields come from {@code ingest.qdrant.*}. */
+    public QdrantGrpcUpserter() {
+    }
+
+    /** A second, non-CDI instance (the pooled-vector Qdrant, see {@link PooledQdrant}). */
+    public QdrantGrpcUpserter(String host, int port, String apiKey, long requestTimeoutSeconds) {
+        this.restUrl = "http://" + host;
+        this.grpcHost = host;
+        this.grpcPort = port;
+        this.apiKey = apiKey;
+        this.requestTimeoutSeconds = requestTimeoutSeconds;
+    }
+
     /** Lazily built: nothing connects until the first upsert. */
     private io.qdrant.client.QdrantClient client() {
         io.qdrant.client.QdrantClient c = client;

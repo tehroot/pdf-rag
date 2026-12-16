@@ -178,6 +178,41 @@ then reranks the union with full-resolution `MAX_SIM` against the original
 vectors. Returns top-K accurately ranked results at a fraction of the
 "search-everything-at-full-resolution" cost.
 
+### `searchPagesDetailed(req, qv)` — the split query (P5 step 5f)
+
+`searchPages(req, qv)` returns `searchPagesDetailed(req, qv).hits()`.
+`searchPagesDetailed` returns `PageSearch(hits, warnings, path)`, where `path`
+is `single`, `split` or `fallback`. `FusionEngine` adds the warnings to the
+response.
+
+```mermaid
+flowchart TD
+  A{"split-query on AND<br/>PooledQdrant.configured() AND<br/>filter keys in doc_id, filename, page_number?"} -- no --> S["today's multistage query on &lt;kb&gt;_pages<br/>path single"]
+  A -- yes --> B["queryBatchIds on &lt;kb&gt;_pages_pooled<br/>(pooled instance, timeout 3 s)"]
+  B -- "error / timeout / 404" --> F["today's multistage query<br/>+ SPLIT_FALLBACK_WARNING<br/>path fallback; splitStatus() = fallback for 60 s"]
+  B -- ids --> U{"union empty?"}
+  U -- yes --> E["no hits, no rerank call"]
+  U -- no --> R["queryByIds on &lt;kb&gt;_pages: original, has_id(union) AND filter,<br/>rescore pinned (rerank-rescore)<br/>path split"]
+```
+
+A failure of the rerank (main instance) propagates as today; there is no
+second try. The fixed warning text never contains "sidecar" (that maps to
+`visual_unavailable`); server-search maps it to `visual_split_fallback`.
+
+**Dual write** (`ingest.colpali.pooled-write`, with a configured pooled
+instance): `ensureCollection` also creates `<kb>_pages_pooled`
+(`QdrantClient.MultiVectorConfig.pooledOnDiskInt8`: f32 on disk, int8
+`quantile` 0.99 `always_ram`, HNSW m 16; optimizer 18 segments, cap 100 GB;
+payload indexes `doc_id`, `filename`, `page_number`). `ingestPages` writes
+each batch to the main collection and then to the pooled one: the same
+point ids, only `pooled_rows` + `pooled_cols`, and only the 3 payload
+fields. A pooled failure fails the job; the retry rewrites both. `deleteDoc`
+and `dropVisualIndex` also act on the pooled collection when an instance is
+configured (also with the dual write off: the backfill can have written it).
+
+`isEnabledFor` and `getPageCount` read only the main collection: it stays
+the source of truth.
+
 ### `dropVisualIndex(kbName)` — admin path
 
 Cross-store cleanup:

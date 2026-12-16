@@ -57,7 +57,7 @@ class ServiceTest {
     /** Every request is a read: GETs, query embeds, and the Qdrant read calls. Never PUT/DELETE/PATCH. */
     static void assertReadOnly(WireMockServer mock) {
         Pattern allowedPost = Pattern.compile(
-                "^/v1/embeddings$|^/embed_query$|^/collections/[^/]+/points/(search|query)$|^/collections/[^/]+/points$");
+                "^/v1/embeddings$|^/embed_query$|^/collections/[^/]+/points/(search|query|query/batch)$|^/collections/[^/]+/points$");
         for (ServeEvent e : mock.getAllServeEvents()) {
             String method = e.getRequest().getMethod().getName();
             String url = e.getRequest().getUrl().replaceAll("\\?.*$", "");
@@ -203,6 +203,34 @@ class ServiceTest {
         assertThat(r.warnings()).containsExactly("visual_unavailable");
         assertThat(r.internal().embedding().visual()).isNull();
         assertThat(r.timings().embedVisualMs()).isNull();
+    }
+
+    @Test
+    void search_splitPrefetchDown_fallsBack_withFixedWarningCode_andHealthSaysFallback() throws Exception {
+        fx.stubAll(11);
+        // The pooled instance (here the same WireMock) fails; the main instance answers.
+        mock.stubFor(post(urlEqualTo("/collections/dtic_archive_pages_pooled/points/query/batch"))
+                .willReturn(aResponse().withStatus(500).withBody("pooled down")));
+        var pagesField = HealthService.class.getDeclaredField("pages");
+        pagesField.setAccessible(true);
+        var pages = (org.hayden.backend.qdrant.ColPaliPipeline) pagesField.get(fx.health);
+        var split = org.hayden.backend.qdrant.ColPaliPipeline.class.getDeclaredField("splitQuery");
+        split.setAccessible(true);
+        split.set(pages, true);
+        var pooledField = org.hayden.backend.qdrant.ColPaliPipeline.class.getDeclaredField("pooled");
+        pooledField.setAccessible(true);
+        pooledField.set(pages, new org.hayden.backend.qdrant.PooledQdrant(
+                new org.hayden.backend.qdrant.QdrantClient(mock.baseUrl(), "", 5, 10,
+                        new com.fasterxml.jackson.databind.ObjectMapper(), null, "rest"),
+                java.time.Duration.ofSeconds(2)));
+        assertThat(fx.health.health().splitQuery()).isEqualTo("on");
+
+        SearchResponseBody r = fx.search.search(Fixture.searchBody(""));
+
+        assertThat(r.mode()).isEqualTo("fusion");
+        assertThat(r.warnings()).containsExactly("visual_split_fallback");
+        assertThat(r.hits()).isNotEmpty();
+        assertThat(fx.health.health().splitQuery()).isEqualTo("fallback");
     }
 
     @Test

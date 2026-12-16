@@ -324,6 +324,19 @@ public List<SearchHitRaw> queryMultistage(String collection,
 Filter shape is the same flat-map → `{must: [...]}` translation as
 `search()`. Passing null / empty filter omits the field entirely.
 
+### Split query methods (P5 step 5f)
+
+| Method | Request | Returns |
+|---|---|---|
+| `queryBatchIds(coll, searches, filter, timeout)` | `POST /collections/{coll}/points/query/batch`: one search per `PrefetchSpec` (same `params` as a prefetch stage), the flat filter on each, `with_payload`/`with_vector` false; `timeout` overrides the request timeout | the ids of each search, in score order; an error when the result count differs |
+| `queryByIds(coll, using, query, ids, filter, limit, rescore)` | `POST /collections/{coll}/points/query`: `filter.must = [has_id(ids)] + the flat filter`, `params.quantization.rescore`, `with_payload` true | the hits; no call for an empty id list |
+
+Second instance: `new QdrantClient(url, key, connectS, requestS, mapper,
+upserter, transport)` (non-CDI; `PooledQdrant` builds it). `MultiVectorConfig`
+has two more components, `int8Quantize` and `hnswM` (the 6-argument
+constructor keeps the old form), and `createMultivectorCollection` /
+`ensureMultivectorCollection` take an optional `optimizers_config` map.
+
 ## DTOs
 
 All `@JsonIgnoreProperties(ignoreUnknown = true)` because Qdrant adds fields
