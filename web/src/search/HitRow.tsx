@@ -50,7 +50,6 @@ export function HitRow(props: {
             className={styles.thumb}
             src={pageUrl(hit.page_image.doc_id, hit.page_image.page, 256)}
             alt=""
-            loading="lazy"
             width={96}
             wrap={(img) => (
               <Link to={to} tabIndex={-1} aria-hidden>

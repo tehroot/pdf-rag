@@ -38,6 +38,8 @@ export function failureText(error: unknown, kind: CallKind = 'search'): string {
       return error.retryAfter != null
         ? `The search service is busy. Try again in ${error.retryAfter} s.`
         : 'The search service is busy. Try again in a few seconds.'
+    case 'throttled':
+      return 'The search service is busy. Try again in a few seconds.'
     case 'backend_unavailable':
       return 'A part of the search service is not available. Try again later.'
     case 'unexpected':

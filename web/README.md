@@ -152,11 +152,19 @@ flowchart LR
   `visual_depth`, the pages that the visual side ranked (server-search: at most 200 on the
   split path, 20 on the single-instance path). When a fusion search has more hits than
   that, one line above the list says that the text match ranks the other results.
-- **Page images** stay a plain `<img>` (decision for v1, Option A): an `<img>` sends no
-  token, so a signed-in person's page views count on the anonymous key (10,000 a day). A
-  failed image asks the same URL why (`fetch` with `redirect: 'manual'`) and shows the
-  reason with a **Retry** button, never a broken image. Later (Option B): fetch with the
-  token, then show the final `/pages/...` URL (needs a cacheable `/pages/*`).
+- **Page images** load through `src/api/pageSlots.ts`: at most **4 page requests at once**
+  per tab (the page view's large image first). Each request that waits for a page copy holds
+  one broker Lambda execution, and the account allows only a few at once (release check of
+  web-v0.3.0: a depth-100 grid throttled the API). An image waits for a slot, loads with
+  `fetch` (302 → the immutable `/pages/...` copy), and frees the slot when the request ends,
+  also when the thumbnail scrolled away first. The `<img>` then shows the final URL from the
+  browser cache. A failed load shows the reason with a **Retry** button, never a broken
+  image; a 503 with Retry-After or API Gateway's 429 is tried again after a delay. The fetch
+  sends no token (as the `<img>` before), so a signed-in person's page views still count on
+  the anonymous key (10,000 a day).
+- **API Gateway's 429** (`{"message":"Too Many Requests"}`, no `error.code`) is the client
+  code `throttled`: retried after 1–2 s with jitter (a search at most twice; it used no
+  quota), never shown as "daily limit used". The broker's `429 quota_exceeded` is unchanged.
 - The broker schemas (`JobAccepted`, `JobView`, `PageCopy`, `BrokerHealth`, the broker
   error codes) are `x-broker-only` in `openapi/search-v1.yaml` (draft 5).
 

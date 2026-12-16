@@ -36,7 +36,6 @@ export function HitCard(props: {
           <RetryImage
             src={pageUrl(hit.page_image.doc_id, hit.page_image.page, 256)}
             alt=""
-            loading="lazy"
             width={256}
             wrap={(img) => (
               <Link to={to} tabIndex={-1} aria-hidden className={styles.cardThumbLink}>
