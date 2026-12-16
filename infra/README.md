@@ -232,9 +232,16 @@ hold the account id, and secrets are masked in the public logs.
 
 ## Map publish (operator, SSO; each publish needs the user's go)
 
-The map build (P1) writes a generation to `/tank/map/<gen>/` on the C240. Only its
-publish set goes to S3: `meta.json`, `tiles/`, `pages/`, `docs.bin`. Never
-`lookup.bin` (server side only) or `build_report*`. No GitHub role can write `map/`.
+The map build (P1) writes a generation to `/tank/map/<gen>/` on the C240: `meta.json`,
+`docs.bin`, `tiles/`, `pages/`, and next to them `lookup.bin` and `build_report.*`. Only the
+publish set goes to S3: `meta.json`, `docs.bin`, `tiles/`, `pages/`. Never `lookup.bin`
+(server side only) or `build_report.*`. The staging copy therefore uses an INCLUDE filter
+(a new file in the generation stays out until it is added here). `index.json` and
+`meta.json` are the only JSON files of a generation; everything else is `.bin`. No GitHub
+role can write `map/`.
+
+First publish: g1 on 2026-12-16 by the coordinator (user's go) with this filter: 3,773
+objects, 45 MB; `lookup.bin` gives 403 at CloudFront; `map/current.json` last.
 
 Rules:
 
@@ -254,25 +261,30 @@ Rules:
 ```bash
 export AWS_PROFILE=pdf-rag AWS_REGION=us-east-1
 GEN=g1
-SRC=/tank/map/$GEN/publish_set          # path from worker A's build (P1 §4.1)
+SRC=/tank/map/$GEN                      # the generation folder of the map build (P1 §4.1)
 BUCKET=$(aws cloudformation describe-stacks --stack-name pdf-rag-site \
   --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
 DIST=$(aws cloudformation describe-stacks --stack-name pdf-rag-site \
   --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" --output text)
 
-# 1. Stage a copy: the publish set only, .bin files gzipped (gzip -n: no name or time in the header).
+# 1. Stage a copy: the publish set only (include filter), .bin files gzipped
+#    (gzip -n: no name or time in the header).
 STAGE=$(mktemp -d)
-rsync -a --exclude 'lookup.bin' --exclude 'build_report*' "$SRC/" "$STAGE/$GEN/"
+rsync -a --include 'meta.json' --include 'docs.bin' --include 'tiles/***' --include 'pages/***' \
+  --exclude '*' "$SRC/" "$STAGE/$GEN/"
+test -z "$(find "$STAGE" -name 'lookup.bin' -o -name 'build_report*')"   # must print nothing and pass
+# only .bin and .json files may go up (index.json and meta.json are the only JSON files)
+test -z "$(find "$STAGE/$GEN" -type f ! -name '*.bin' ! -name '*.json')"
 find "$STAGE/$GEN" -name '*.bin' -print0 | while IFS= read -r -d '' f; do
   gzip -9 -n -c "$f" > "$f.gz" && mv "$f.gz" "$f"
 done
-test -z "$(find "$STAGE" -name 'lookup.bin' -o -name 'build_report*')"   # must print nothing and pass
 
-# 2. Upload: .bin (gzip) and the rest (JSON), both immutable. No --delete.
+# 2. Upload: .bin (gzip) and the JSON files, both immutable. No --delete.
 aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*' --include '*.bin' \
   --content-type application/octet-stream --content-encoding gzip \
   --cache-control 'public, max-age=31536000, immutable' --no-progress
-aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*.bin' \
+aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*' --include '*.json' \
+  --content-type application/json \
   --cache-control 'public, max-age=31536000, immutable' --no-progress
 
 # 3. Check: object count and size; no lookup.bin.
