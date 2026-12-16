@@ -1,6 +1,10 @@
 #!/bin/sh
 # P3 dev work block: server-search for web/ dev, on the C240. ONE temporary root unit:
-#   sudo systemd-run --unit=p3-search-dev --collect -p MemoryMax=4G sh /home/<user>/p3-dev/dev-server.sh
+#   sudo systemd-run --unit=p3-search-dev --collect -p MemoryMax=4G \
+#       -p EnvironmentFile=-/root/p3-search-ro.env sh /home/<user>/p3-dev/dev-server.sh
+# EnvironmentFile (P5 5a, after S5): SEARCH_QDRANT_API_KEY = the READ-ONLY Qdrant key, which
+# server-search reads before QDRANT_API_KEY. The leading "-" makes the file optional, so the
+# same command works before S5 (no key) and after it; without it, a restart after S5 gets 401.
 #   sudo systemctl stop p3-search-dev        (at the end of each work block)
 # Root only because the page PNGs in /tank/page-images are root 0600 (deployment requirement, P2 run doc).
 # Bind 127.0.0.1:8085 only, heap 2 GB, Qdrant READ ONLY. No change to the running containers.
