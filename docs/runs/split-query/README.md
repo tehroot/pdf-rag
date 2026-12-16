@@ -162,9 +162,20 @@ stateDiagram-v2
 | counts | exact counts | unchanged |
 | server-search | one search through `p3-search-dev` | hits |
 
-### Results
+### Results (2026-12-15, EST)
 
-Not run yet.
+| Step | Result |
+|---|---|
+| A | host repo `/srv/pdf-rag` fast-forwarded `ed6b314` → `a70a40a` from a git bundle; `docker-compose.yml` unchanged |
+| S0 | no Qdrant job; ingest queue empty; exact counts 2,012,201 / 934,834; both collections green (8 / 18 segments) |
+| S1–S3 | `.env` mode 600; two 64-hex keys (never printed); `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml`; `QDRANT_GRPC_PORT=127.0.0.1:6334` (user decision); root-only copies `/root/qdrant-keys.env`, `/root/p3-search-ro.env` |
+| S4 | 22:17:13 Qdrant recreated. **Incident:** Qdrant opens 6333 only after the collections load; the TCP healthcheck (`start_period` 20 s) marked it unhealthy after 80 s, and compose did not start `pdf-rag-http`. Recovery: unit `d12-s4b` waited for `/readyz` (200 at 22:22:05, load ≈ 5 min) and `healthy`, then started `pdf-rag-http` (22:22:06). Outage of Qdrant and `pdf-rag-http`: 22:17:12–22:22:06. Fix in the repo: `start_period` 15m + `start_interval` 5s on both Qdrant services |
+| S5 | `p3-search-dev` restarted with `-p EnvironmentFile=-/root/p3-search-ro.env` (worker B's command); healthz ready, `map_generation` g1; one search: fusion, 0 warnings, 3 hits |
+| S6 | the four recall gate tools send `api-key` from `QDRANT_API_KEY` (global urllib opener; backups `*.pre-d12`) |
+| Gate | **PASS 12/12** (`~/d12/g_gate.py`): no key → 401, `/readyz` 200; read-only key: exact counts, PUT → 403 and nothing created; full key through MCP: search 3 hits 0 warnings; visual ingest of a 3-page PDF into `d12_probe` completed (5 chunks, 3 pages, gRPC with the key, 0 fallback or auth lines); `DELETE /kb/d12_probe?confirm=true` removed both collections and 3 images; counts unchanged. The visual embed of the probe took about 34 s for 3 pages on the C240 CPU sidecar |
+
+Note: the running `pdf-rag-http` image is from 2026-10-19 (`--no-build`), so the auth-fault
+fix (`QdrantAuthException`) reaches production only with the image rebuild of host step H5.
 
 ## Part 5f: the split query
 
@@ -222,4 +233,21 @@ filtered): identical lists 100/100 (top-1 1.000, top-10 overlap 1.000); mean sin
 differ. With `rerank-rescore` true (not the production setting), the 16 extra results can
 add f32 reads; not measured.
 
-Host steps H1–H7: not started.
+### Host steps
+
+| Step | Result |
+|---|---|
+| H1 | `mdadm` 4.4 installed (`--no-install-recommends`: no MTA, so `mdmonitor` cannot send mail; open item). Guards by serial passed; ADATA `2L422LAE14UP` wiped (old `pftest` XFS); SN770 `24274K808533` had no signature. L2ARC drives not touched |
+| H2 | `/dev/md/pooled` (md127), RAID 1, metadata 1.2, internal bitmap, in `mdadm.conf`, initramfs updated. Resync about 100 min at about 158 MB/s (default md speed limits) |
+| H3 | XFS label `qdpooled` (an XFS label has 12 characters maximum: the first run stopped at `-L qdrant-pooled`), mounted at `/srv/qdrant-pooled` (`noatime,nofail`, fstab by UUID); udev rule `70-md-pooled-readahead.rules` sets read-ahead to 64 KiB (at 60 it ran before `63-md-raid-arrays.rules` sets `MD_NAME` and did not match); `mdcheck_start`/`mdcheck_continue` and `fstrim` timers active; 2 GiB direct read after a cache drop: 2.5 GB/s (during the resync) |
+| H4–H7 | not started |
+
+### Open items
+
+- md alerts reach only the journal: no MTA on the C240, and none is installed. Planned:
+  `PROGRAM` in `mdadm.conf` runs a script that logs each event (`logger -t mdadm-event`)
+  and writes a state file under `/var/lib/mdadm-events/`. Wire it to the user's
+  notification path later.
+- The running `pdf-rag-http` image predates the 5a and 5f code; H5 builds it on the Mac
+  (`docker buildx build --platform linux/amd64`; no LAB egress to Maven Central), loads it
+  on the C240, and keeps the previous image id for a rollback.
