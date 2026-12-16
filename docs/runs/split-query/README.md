@@ -303,6 +303,33 @@ container from `server-search/Dockerfile` and the overlay `docker-compose.public
 | latency | 10 searches, p50 |
 | dev view | worker B checks the web dev view through the tunnel once |
 
-### Results
+### Results (2026-12-16, EST)
 
-Not run yet.
+| Item | Result |
+|---|---|
+| Image | `pdf-rag-server-search:3055307` built on the Mac (CI's first `docker (server-search)` build also passed, 2 min 19 s); host id `sha256:7463f5f8…`, label rev `3055307fc3fe` |
+| Host | repo `3055307`; `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml:docker-compose.public.yml`, `SEARCH_INDEX_GENERATION=dtic_archive-2026-12-16`; `/tank/map/current` = `g1` (read only); `pdf-rag-http` uses the same sidecar and embedder URLs as the overlay |
+| Cutover | `p3-search-dev` stopped 03:37:58; `pdf-rag-server-search` ready 03:38:05 (7 s); no other container touched |
+| Key | `SEARCH_QDRANT_API_KEY` = the read-only key (hash match); `QDRANT_API_KEY` blank |
+| Gates | **PASS 7/7**: `/healthz` ready, `map_generation` g1, `split_query` on, generation; a search: fusion, 5 hits, 0 warnings; top-level fields = `SearchResponseInternal`, hit fields = `Hit`, all hits with map positions; page route 200 PNG (252 KB at w=512) |
+| Split | 11 searches → 11 `points/query/batch` on `qdrant-pooled` |
+| Exposure | 10.40.0.167:8085 not reachable from the Mac (LAN) |
+| Memory | 285 MB of the 4 GB limit |
+| Latency | 10 searches p50 2.47 s (max 4.22 s); 8 more: p50 1.80 s = text embed 29 ms + visual embed 468 ms (CPU sidecar) + visual 442 ms (split, ef 384) + **text 841 ms** |
+
+### Open items (service)
+
+- **The text side is the largest part of a search: 841 ms p50** on `dtic_archive` (2,012,201
+  chunks, the main instance). The plan's estimate of about 1 s per search assumed a cheaper text
+  side. Collection settings (read 2026-12-16): 384-dim Cosine, **no quantization**, HNSW m 16 /
+  ef_construct 100 in RAM, 8 segments (`default_segment_number` 0 = auto),
+  `on_disk_payload: true`. Not measured yet, a candidate cause: the payloads (the chunk text) of
+  the 4 × `top_k` text candidates come from disk on `tank`. Measure before any change.
+- The visual query embedding runs on the C240's CPU sidecar: 468 ms p50.
+- Dev leftovers: `/root/p3-search-ro.env` (a copy of the read-only key) and `~/p3-dev`
+  (88 MB). Nothing live references them (units, crons, scripts checked); only two docs do:
+  `docs/runs/corpus-map-p3/scripts/dev-server.sh` (worker B's old dev command) and this run
+  doc. Worker B's dev-view check through the tunnel passed (10 hits, all with g1 map
+  positions; list and grid views, page view and overlay; a depth-10 search about 4.1 s end to
+  end through the tunnel). Both removed afterwards (user's go); the old dev script is marked
+  historical.
