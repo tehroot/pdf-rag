@@ -121,9 +121,14 @@ Findings of the A7 preparation (2026-12-16, code only):
 9. **The heartbeat did not check server-search.** With the worker up and server-search down (the
    5b cutover, a Qdrant restart), the broker said "online" and took jobs; each job went back to
    the queue every 2 s until it expired after 120 s (`deadline_expired`), and the caller's quota
-   was used. Now each heartbeat (30 s) reads `GET /healthz` (timeout 3 s) and writes `ready`; the
-   Lambda counts a worker as online only when `ready` is not false. Effect: server-search down →
-   503 `home_offline` within about 30 s. The Lambda part needs an Api deploy (A7b).
+   was used. Now each heartbeat (30 s) reads `GET /healthz` (timeout 5 s) and writes `ready`; the
+   Lambda counts a worker as online only when `ready` is not false. Any contract answer (200, or
+   503 with ready=false) counts as "server-search runs": a 503 means the sidecar or the
+   collection check failed, and search still works with `text_only_fallback` (coordinator
+   review). Only 2 failed checks in a row (no connection, timeout, cut body, another status)
+   give ready=false, so one slow check under load does not take the site offline; one good
+   check resets it. Effect: server-search stopped → 503 `home_offline` after 30–60 s. The
+   Lambda part needs an Api deploy (A7b).
 10. **An answer that stopped in the body ended the job with `internal`.** `http.client.IncompleteRead`
     is not an `OSError`, so the worker treated it as a failed job. Now it is "unavailable": the job
     goes back to the queue with no attempt penalty, as for a 503 or a timeout.
@@ -275,7 +280,8 @@ request of the worker and each body of the stub against `openapi/search-v1.yaml`
 | 503 `busy`, 503 `backend_unavailable` | back to the queue, attempts 0, slot kept, worker waits 2 s | pass |
 | 504 `deadline_expired`, 400 `query_too_many_rows` | job ends with that code, slot released | pass |
 | no answer, half a body then nothing, half a body then close (× search, page, overlay) | back to the queue before the stub answers; no `pages/` object | pass (the "close" case failed before finding 10) |
-| `/healthz` 200 ready, 503, 200 ready=false, no answer, nothing on the port | heartbeat `ready` true / false / false / false / false | pass |
+| `/healthz` 200 ready, 503 ready=false, 200 ready=false | an answer: heartbeat ready=true | pass |
+| `/healthz` no answer, another status (404), nothing on the port | a failed check; ready=false only at the 2nd in a row; one good check resets | pass |
 | Lambda: fresh heartbeat with ready=false | 503 `home_offline`, health "offline"; ready=true → "online" | pass |
 
-`cloud` pytest: 99 passed (77 before).
+`cloud` pytest: 102 passed (77 before).

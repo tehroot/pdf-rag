@@ -203,7 +203,7 @@ def test_reconcile_fixes_a_leaked_counter_after_two_checks(aws, w):
 def test_heartbeat(aws, w):
     w.beat_once()
     assert time.time() - aws.workers()["test"]["seen"] < 5
-    assert aws.workers()["test"]["ready"] is False        # this fake server-search has no /healthz
+    assert aws.workers()["test"]["ready"] is True         # one failed check (no /healthz here) is not enough
 
 
 def test_log_record_has_no_raw_owner():
