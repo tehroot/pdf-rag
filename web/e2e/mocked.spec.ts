@@ -57,9 +57,18 @@ async function screenPoint(map: Locator, x: number, y: number): Promise<{ x: num
 }
 
 /** The mocked broker. It records every search body, so a test can check what the browser sent. */
-async function mockApi(page: Page, opts: { search?: [number, string]; overlay?: [number, string] } = {}) {
+async function mockApi(
+  page: Page,
+  opts: { search?: [number, string]; overlay?: [number, string]; health?: string } = {},
+) {
   await mockMap(page)
   const bodies: unknown[] = []
+  // no health route by default (as the dev server): the status line does not show
+  await page.route('**/api/health', (route) =>
+    opts.health
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: fixture(opts.health) })
+      : route.fulfill({ status: 404 }),
+  )
   await page.route('**/api/search', async (route) => {
     bodies.push(route.request().postDataJSON())
     const [status, file] = opts.search ?? [200, 'search.json']
@@ -85,7 +94,7 @@ test('search → result list → page with the overlay', async ({ page }) => {
   const results = page.getByRole('listitem')
   await expect(results).toHaveCount(3)
   // the browser sends only PublicSearchRequest fields; request_id is the broker's
-  expect(bodies).toEqual([{ query: 'infrared histogram', mode: 'auto' }])
+  expect(bodies).toEqual([{ query: 'infrared histogram', mode: 'auto', top_k: 5 }])
   const thumb = results.first().locator('img')
   await expect(thumb).toHaveJSProperty('complete', true)
   expect(await thumb.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(120)
@@ -112,7 +121,7 @@ test('search → result list → page with the overlay', async ({ page }) => {
 test('a busy service shows the contract message', async ({ page }) => {
   await mockApi(page, { search: [503, 'error-busy.json'] })
   await page.goto('/?q=radar')
-  await expect(page.getByText('The service is busy. Retry later.')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('The search service is busy. Try again in a few seconds.')).toBeVisible()
 })
 
 test('an expired highlight is explained, and the page still shows', async ({ page }) => {
@@ -353,7 +362,7 @@ test('list and grid at depth 100: virtualized rows, lazy thumbnails, keyboard sw
   await expect(page.locator('[data-rank="100"]')).toHaveAttribute('aria-posinset', '100')
 
   // a card opens its page view with the request id
-  await page.locator('[data-rank="100"] a').click()
+  await page.locator('[data-rank="100"]').getByRole('link').click()
   await expect(page).toHaveURL(/\/page\/.+\/100\?rid=0193f6a2-7b5c-7d3e-9f10-0000000000dd&q=infrared$/)
 
   // the view stays in the URL across a reload; List removes the parameter
@@ -661,4 +670,267 @@ test('a generation without relations.json: the panel says so and offers nothing'
   await page.getByRole('button', { name: 'Relations' }).click()
   await expect(page.getByTestId('relations-panel')).toContainText('This map has no relations yet.')
   await expect(page.getByTestId('map')).toHaveAttribute('data-edges', '0')
+})
+
+// ---- P5 step 5d: the live broker (202 jobs, broker errors, health, depth, images, sign-in) ----
+
+const JOB = '0193f6a2-7b5c-7d3e-9f10-00000000a001'
+
+/** A broker that answers a search with 202 and then the job views in `views`, in order. */
+async function mockJob(page: Page, views: string[], route = '**/api/search') {
+  const polls: string[] = []
+  await page.route(route, (r) =>
+    r.fulfill({
+      status: 202,
+      contentType: 'application/json',
+      headers: { 'Retry-After': '1' },
+      body: fixture('job-accepted.json'),
+    }),
+  )
+  await page.route('**/api/jobs/*', (r) => {
+    polls.push(new URL(r.request().url()).pathname)
+    const v = views.length > 1 ? views.shift()! : views[0]!
+    return r.fulfill({ status: 200, contentType: 'application/json', body: fixture(v) })
+  })
+  return polls
+}
+
+test('202: the browser polls the job (queued, running, done) and shows the results', async ({ page }) => {
+  await mockApi(page)
+  const polls = await mockJob(page, ['job-queued.json', 'job-running.json', 'job-search-done.json'])
+  await page.goto('/?q=radar')
+  await expect(page.getByText('Waiting in the queue…')).toBeVisible()
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  expect(polls).toEqual([`/api/jobs/${JOB}`, `/api/jobs/${JOB}`, `/api/jobs/${JOB}`])
+})
+
+test('a new query stops the polls of the old job', async ({ page }) => {
+  await mockApi(page)
+  const polls = await mockJob(page, ['job-running.json'])
+  await page.goto('/?q=radar')
+  await expect.poll(() => polls.length).toBeGreaterThan(0)
+  await page.unroute('**/api/search')
+  await page.route('**/api/search', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: fixture('search.json') }),
+  )
+  await page.getByRole('searchbox').fill('infrared')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  const n = polls.length
+  await page.waitForTimeout(2500)
+  expect(polls.length).toBe(n)
+})
+
+test('a job that fails shows its message', async ({ page }) => {
+  await mockApi(page)
+  await mockJob(page, ['job-error.json'])
+  await page.goto('/?q=radar')
+  await expect(
+    page.getByText('A part of the search service is not available. Try again later.'),
+  ).toBeVisible()
+})
+
+test('broker errors: quota with the limit and the reset time, offline with the map, a 401', async ({
+  page,
+}) => {
+  await mockApi(page, { search: [429, 'error-quota.json'] })
+  await page.goto('/?q=radar')
+  await expect(
+    page.getByText(/^You used your 250 searches for today\. The limit resets at .+\.$/),
+  ).toBeVisible()
+
+  await page.unroute('**/api/search')
+  await page.route('**/api/search', (r) =>
+    r.fulfill({ status: 503, contentType: 'application/json', body: fixture('error-home-offline.json') }),
+  )
+  await page.goto('/?q=offline')
+  await expect(page.getByText('Search is offline right now. The map still works.')).toBeVisible()
+  await expect(page.getByTestId('map')).toHaveAttribute('data-generation', 't0')
+})
+
+test('the status line: tier, searches used, the reset time; offline', async ({ page }) => {
+  await mockApi(page, { health: 'health-online.json' })
+  await page.goto('/')
+  await expect(page.getByTestId('status-line')).toHaveText(
+    /^Not signed in · 3 of 250 searches today · resets at .+$/,
+  )
+  await expect(
+    page.getByText(
+      'Searches are logged. Anonymous searches are kept for 90 days; signed-in searches are kept with the account.',
+    ),
+  ).toBeVisible()
+
+  await page.unroute('**/api/health')
+  await page.route('**/api/health', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: fixture('health-offline.json') }),
+  )
+  await page.reload()
+  await expect(page.getByTestId('status-line')).toHaveText(
+    'Search is offline right now. The map still works.',
+  )
+})
+
+test('overlay 202: the highlight comes from the polled job', async ({ page }) => {
+  await mockApi(page)
+  await mockJob(page, ['job-running.json', 'job-overlay-done.json'], '**/api/overlay/**')
+  await page.goto(`/page/${DOC}/4?rid=${search.request_id}`)
+  await expect(page.getByRole('slider', { name: 'Highlight' })).toBeVisible()
+})
+
+test('depth: only 5 and 10 until P5 5b; k=10 sends top_k 10; k=50 falls back to 10', async ({ page }) => {
+  const bodies = await mockApi(page)
+  await page.goto('/')
+  const depth = page.getByRole('combobox', { name: 'Results' })
+  await expect(depth.locator('option')).toHaveText(['5', '10'])
+  await page.getByRole('searchbox').fill('radar')
+  await depth.selectOption('10')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page).toHaveURL(/[?&]k=10/)
+  await expect.poll(() => bodies.at(-1)).toEqual({ query: 'radar', mode: 'auto', top_k: 10 })
+  await page.goto('/?q=radar&k=50')
+  await expect(depth).toHaveValue('10')
+})
+
+test('a page image that fails shows the reason and a Retry button, not a broken image', async ({ page }) => {
+  await mockApi(page)
+  let refuse = true
+  await page.unroute('**/api/page/**')
+  await page.route('**/api/page/**', (r) =>
+    refuse
+      ? r.fulfill({ status: 429, contentType: 'application/json', body: fixture('error-quota.json') })
+      : r.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') }),
+  )
+  await page.goto('/?q=radar')
+  const failed = page.getByTestId('image-failed').first()
+  await expect(failed).toContainText('Daily page limit used')
+  await expect(failed).toHaveAttribute('title', /You used your 250 page views for today/)
+  refuse = false
+  await failed.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByTestId('image-failed')).toHaveCount(2) // the other two still wait for their own Retry
+  await expect(page.locator('[data-rank="1"] img')).toBeVisible()
+})
+
+// ---- the mocked Cognito (issuer discovery, authorize, token, revoke, logout) ----
+
+const ISSUER = 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_E2Etest'
+const LOGIN = 'https://auth.dtic.vampirevampirevampire.com'
+const CORS = { 'Access-Control-Allow-Origin': '*' }
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const jwt = (claims: object) => `${b64({ alg: 'RS256', kid: 'e2e' })}.${b64(claims)}.c2lnbmF0dXJl`
+
+async function mockCognito(page: Page) {
+  const now = Math.floor(Date.now() / 1000)
+  const access = jwt({
+    iss: ISSUER,
+    token_use: 'access',
+    client_id: 'e2e-client',
+    sub: 'u1',
+    exp: now + 900,
+    iat: now,
+  })
+  await page.route(`${ISSUER}/.well-known/openid-configuration`, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: CORS,
+      body: JSON.stringify({
+        issuer: ISSUER,
+        authorization_endpoint: `${LOGIN}/oauth2/authorize`,
+        token_endpoint: `${LOGIN}/oauth2/token`,
+        end_session_endpoint: `${LOGIN}/logout`,
+        revocation_endpoint: `${LOGIN}/oauth2/revoke`,
+        jwks_uri: `${ISSUER}/.well-known/jwks.json`,
+        code_challenge_methods_supported: ['S256'],
+      }),
+    }),
+  )
+  const authorize: URL[] = []
+  await page.route(`${LOGIN}/oauth2/authorize?*`, (r) => {
+    const u = new URL(r.request().url())
+    authorize.push(u)
+    const back = new URL(u.searchParams.get('redirect_uri')!)
+    back.searchParams.set('code', 'e2e-code')
+    back.searchParams.set('state', u.searchParams.get('state')!)
+    return r.fulfill({ status: 302, headers: { Location: back.toString() } })
+  })
+  await page.route(`${LOGIN}/oauth2/token`, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: CORS,
+      body: JSON.stringify({
+        access_token: access,
+        id_token: jwt({
+          iss: ISSUER,
+          aud: 'e2e-client',
+          sub: 'u1',
+          email: 'member@example.test',
+          exp: now + 900,
+          iat: now,
+        }),
+        refresh_token: 'e2e-refresh',
+        token_type: 'Bearer',
+        expires_in: 900,
+      }),
+    }),
+  )
+  const revoked: string[] = []
+  await page.route(`${LOGIN}/oauth2/revoke`, (r) => {
+    revoked.push(r.request().postData() ?? '')
+    return r.fulfill({ status: 200, headers: CORS, body: '' })
+  })
+  await page.route(`${LOGIN}/logout?*`, (r) => {
+    const u = new URL(r.request().url())
+    return r.fulfill({ status: 302, headers: { Location: u.searchParams.get('logout_uri')! } })
+  })
+  return { access, authorize, revoked }
+}
+
+test('sign-in: code + PKCE, back on the same search, the access token on /api/*, sign-out', async ({
+  page,
+}) => {
+  await mockApi(page, { health: 'health-online.json' })
+  const auth = await mockCognito(page)
+  const sent: (string | null)[] = []
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/search') sent.push(r.headers()['authorization'] ?? null)
+  })
+  await page.goto('/?q=radar')
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  expect(sent).toEqual([null])
+
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(page.getByText('member@example.test')).toBeVisible()
+  // back on the search that was open, without the code and state
+  await expect(page).toHaveURL(/\/\?q=radar$/)
+  const a = auth.authorize[0]!
+  expect(a.searchParams.get('response_type')).toBe('code')
+  expect(a.searchParams.get('code_challenge_method')).toBe('S256')
+  expect(a.searchParams.get('client_id')).toBe('e2e-client')
+
+  await page.getByRole('searchbox').fill('infrared')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect.poll(() => sent.at(-1)).toBe(`Bearer ${auth.access}`)
+  // the token is in this tab's sessionStorage only
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('oidc')))).toEqual([])
+
+  // the broker refuses the token: expired, never a silent anonymous retry
+  await page.unroute('**/api/search')
+  await page.route('**/api/search', (r) =>
+    r.fulfill({ status: 401, contentType: 'application/json', body: fixture('error-unauthorized.json') }),
+  )
+  await page.getByRole('searchbox').fill('expired')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByText('Your sign-in has expired. Sign in again.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  // through Cognito's /logout and back: signed out, the stored user gone
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toHaveCount(0)
+  expect(auth.revoked.some((b) => b.includes('token=e2e-refresh'))).toBe(true)
+  expect(
+    await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('oidc.user'))),
+  ).toEqual([])
 })

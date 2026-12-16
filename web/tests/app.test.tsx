@@ -17,7 +17,9 @@ const json = (body: unknown, status = 200) =>
 function renderAt(path: string, fetchImpl: (url: string, init?: RequestInit) => Promise<Response>) {
   // No map files here: jsdom has no WebGL; the map has its own unit tests and the e2e.
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
-    url.startsWith('/map/') ? Promise.resolve(new Response(null, { status: 404 })) : fetchImpl(url, init),
+    url.startsWith('/map/') || url === '/api/health'
+      ? Promise.resolve(new Response(null, { status: 404 }))
+      : fetchImpl(url, init),
   )
   vi.stubGlobal('fetch', fetchMock)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -49,9 +51,9 @@ describe('search view', () => {
     expect(screen.getByText('No text for this page.')).toBeTruthy()
     expect(screen.getByText(/weak match/)).toBeTruthy()
 
-    const [url, init] = fetchMock.mock.calls.find(([u]) => !String(u).startsWith('/map/')) ?? []
+    const [url, init] = fetchMock.mock.calls.find(([u]) => String(u) === '/api/search') ?? []
     expect(url).toBe('/api/search')
-    expect(JSON.parse(String(init?.body))).toEqual({ query: 'infrared', mode: 'auto' })
+    expect(JSON.parse(String(init?.body))).toEqual({ query: 'infrared', mode: 'auto', top_k: 5 })
   })
 
   it('sends text_only from the checkbox and shows a fallback note and no results', async () => {
@@ -65,13 +67,14 @@ describe('search view', () => {
     expect(JSON.parse(String(fetchMock.mock.calls.find(([u]) => u === '/api/search')?.[1]?.body))).toEqual({
       query: 'radar',
       mode: 'text_only',
+      top_k: 5,
     })
   })
 
   it('shows the contract message of an error', async () => {
     renderAt('/?q=x', async () => json(busy, 503))
-    // a 503 is retried once (src/api/queries.ts), so the message comes after the retry delay
-    expect(await screen.findByText('The service is busy. Retry later.', {}, { timeout: 4000 })).toBeTruthy()
+    // 5d §3: a busy service has its own text (no automatic retry: a retry would count against the quota)
+    expect(await screen.findByText('The search service is busy. Try again in a few seconds.')).toBeTruthy()
   })
 
   it('shows a plain message when the service does not answer', async () => {

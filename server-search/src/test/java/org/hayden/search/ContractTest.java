@@ -129,6 +129,8 @@ class ContractTest {
     void everyErrorCode_isInTheContract_andViceVersa() {
         Set<String> inYaml = new TreeSet<>();
         components.at("/schemas/Error/properties/error/properties/code/enum").forEach(n -> inYaml.add(n.asText()));
+        // Broker-only codes (pdf-rag-api Lambda: 401, 429, 503 home offline): server-search never sends them.
+        components.at("/schemas/Error/properties/error/properties/code/x-broker-only").forEach(n -> inYaml.remove(n.asText()));
         Set<String> inCode = new TreeSet<>();
         Arrays.stream(ErrorCode.values()).forEach(c -> inCode.add(c.wire()));
         assertThat(inCode).isEqualTo(inYaml);

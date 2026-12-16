@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "home_offline",
+    "message": "The search service is offline. Retry later."
+  }
+}
