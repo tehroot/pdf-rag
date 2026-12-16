@@ -224,17 +224,35 @@ With 2 parallel jobs and about 9 s per search, home serves about 13 searches per
 today. That is the reason for the low anonymous limits and the queue cap; raise them
 after §6.
 
-## 6. Order of work (each step with the user's go; AWS and host writes typed in the
-worker's own window)
+## 6. Order of work (go given by the user 2026-12-16; each AWS or host write still
+needs the user's go at the time, typed in the window of the session that runs it)
+
+Order (user, 2026-12-16): the NVMe two-tier setup (split query) comes before the public
+launch, as already decided for the pooled vectors (pooled-nvme-split-v1).
+
+```mermaid
+flowchart LR
+  A["5a D12: Qdrant read-only key"] --> F["5f split query on NVMe<br/>(SN770 + ADATA mirror)"]
+  F --> B2["5b depth change + server-search service<br/>measure top_k 10/50/100"]
+  B2 --> C["5c API stack, worker, tiers, dashboard"]
+  C --> D["5d web release (UI update)"]
+  UI["UI branch: highlight, list/grid"] --> D
+  CC["5c code (no AWS writes)"] -.-> C
+```
 
 | Step | Work | Gate |
 |---|---|---|
-| 5a | D12: Qdrant API key + read-only key on the C240 (Qdrant recreate) | `pdf-rag-http` works with the full key; a write with the read-only key is 403 |
-| 5b | depth change (§2a) in `core` + `server-search` + contract, then `server-search` as a service on the C240 (127.0.0.1:8085), read-only key | LAN checks of P2 pass against the service; the `top_k` 10/50/100 measurement |
-| 5c | `pdf-rag-api` stack + Lambda + worker, all three tiers on (Q3: anonymous at launch), plus the traffic view (CloudWatch dashboard) | the owner searches on dtic.… after login and anonymously; job, log and page fill work; quota tests per tier; 429/503 paths; home offline → 503 |
-| 5d | web/ release: the UI update (login, job polling, tier and quota display, depth control, logging notice) | e2e (mocked) + a live owner and anonymous test |
-| 5e | first week of traffic: read the dashboard and the query log, then adjust the limits | the user decides the new limits |
-| 5f | (separate plan) capacity fix: pooled vectors on NVMe, split query (TurboQuant TF/TF2, bits2 + optg decided 2026-12-08) | p50 under 2 s end to end |
+| 5a | D12: Qdrant API key + read-only key on the C240 (Qdrant recreate; after worker A's Qdrant reads end) | `pdf-rag-http` works with the full key; a write with the read-only key is 403 |
+| 5f | Split query: code plan (user review) → mdadm RAID 1 of the SN770 (wiped 2026-12-16) + the spare ADATA `2L422LAE14UP`, XFS, read-ahead 64 KiB → `qdrant-pooled` service → load 78 GB from `tank` → code change → checks. Source of truth (a): the pooled vectors also stay in the main collection (fallback to today's query). | exact counts equal; quality against R; cold and warm latency on production |
+| 5b | Depth (§2a) in `core` + `server-search` + contract; `server-search` as a service on the C240 with the read-only key | LAN checks of P2; `top_k` 10/50/100 cold and warm on the split |
+| 5c | `pdf-rag-api` stack + Lambda + worker, all three tiers, the traffic dashboard (code can start at once; deploy after 5b) | owner and anonymous searches on dtic.…; quota and 429/503 paths; home offline → 503 |
+| 5d | web release: the UI update (login, jobs, tier/quota, depth, list/grid, darker highlight, notice) | mocked e2e + a live owner and anonymous test, then the user's test |
+| 5e | first week of traffic: dashboard + query log, then adjust the limits | the user decides |
+
+Depth (§2a) with the split: the visual cap becomes the config value
+`ingest.search.visual-max-pages` = 200 (prefetch capped at 400), measured in 5b; 20 stays
+the fallback value if the split is not live. Estimate for `top_k` 100 on NVMe: about
+1–1.6 s for the visual stage (scaled from TF2, not measured).
 
 Before anonymous traffic (5e): roman's account-wide budgets (`roman-sky-breaker` \$80,
 `roman-sky-monthly` \$60) count pdf-rag spend; option A is about \$1–5 a month, so the risk
