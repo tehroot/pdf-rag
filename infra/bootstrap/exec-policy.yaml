@@ -46,6 +46,15 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
+          # ---- CDK: every pdf-rag template has the parameter BootstrapVersion
+          # (SSM type). CloudFormation resolves it with THIS role. ----
+          - Sid: ReadPdfRagBootstrapVersion
+            Effect: Allow
+            Action:
+              - ssm:GetParameter
+              - ssm:GetParameters
+            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cdk-bootstrap/pdfrag/version
+
           # ---- S3: bucket configuration of pdf-rag-* buckets ----
           - Sid: S3BucketConfig
             Effect: Allow
