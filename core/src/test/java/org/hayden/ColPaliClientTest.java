@@ -29,9 +29,9 @@ class ColPaliClientTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
-        client = newClient(server.baseUrl(), 4);
+        client = newClient(("http://127.0.0.1:" + server.port()), 4);
     }
 
     @AfterEach

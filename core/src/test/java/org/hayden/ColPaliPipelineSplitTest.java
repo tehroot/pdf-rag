@@ -71,13 +71,13 @@ class ColPaliPipelineSplitTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        main = new WireMockServer(options().dynamicPort());
-        pooled = new WireMockServer(options().dynamicPort());
+        main = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
+        pooled = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         main.start();
         pooled.start();
         tmpRoot = Files.createTempDirectory("colpali-split-");
-        pipeline = newPipeline(main.baseUrl(), tmpRoot.toString());
-        QdrantClient pooledClient = new QdrantClient(pooled.baseUrl(), "pooled-key", 5, 10,
+        pipeline = newPipeline(("http://127.0.0.1:" + main.port()), tmpRoot.toString());
+        QdrantClient pooledClient = new QdrantClient(("http://127.0.0.1:" + pooled.port()), "pooled-key", 5, 10,
                 JSON, null, "rest");
         setField(pipeline, "pooled", new PooledQdrant(pooledClient, Duration.ofMillis(300)));
     }
@@ -253,7 +253,7 @@ class ColPaliPipelineSplitTest {
         pipeline.searchPagesDetailed(req(null), QV);                           // opens the breaker
         Object working = readField(pipeline, "pooled");
 
-        QdrantClient throwing = new QdrantClient(pooled.baseUrl(), "k", 5, 10, JSON, null, "rest") {
+        QdrantClient throwing = new QdrantClient(("http://127.0.0.1:" + pooled.port()), "k", 5, 10, JSON, null, "rest") {
             @Override
             public List<List<String>> queryBatchIds(String c, List<QdrantClient.PrefetchSpec> s,
                                                     Map<String, Object> f, Duration t) {
