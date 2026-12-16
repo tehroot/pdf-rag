@@ -2,7 +2,9 @@ package org.hayden;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import org.hayden.backend.qdrant.QdrantAuthException;
 import org.hayden.backend.qdrant.QdrantClient;
+import org.hayden.backend.qdrant.QdrantGrpcUpserter;
 import org.hayden.ingest.IngestException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -464,6 +466,51 @@ class QdrantClientTest {
         assertThat(body).contains("\"pooled_rows\":[[0.5,0.6]]");
         assertThat(body).contains("\"doc_id\":\"d-1\"");
         assertThat(captured.getUrl()).contains("wait=true");
+    }
+
+    /** A gRPC upserter that always fails with the given exception. */
+    private static QdrantGrpcUpserter failingUpserter(IngestException e) {
+        return new QdrantGrpcUpserter() {
+            @Override
+            public void upsert(String collection, List<QdrantClient.MultiVectorPoint> points) {
+                throw e;
+            }
+        };
+    }
+
+    private static QdrantClient.MultiVectorPoint onePagePoint() {
+        return new QdrantClient.MultiVectorPoint(
+                "11111111-1111-1111-1111-111111111111",
+                Map.of("pooled_rows", new float[][]{{0.5f, 0.6f}}),
+                Map.of("doc_id", "d-1", "page_number", 7));
+    }
+
+    @Test
+    void upsertMultivectorPoints_grpcTransportFault_fallsBackToRest() throws Exception {
+        server.stubFor(put(urlPathEqualTo("/collections/pages/points"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        setField(client, "upsertTransport", "grpc");
+        setField(client, "grpcUpserter", failingUpserter(new IngestException("UNAVAILABLE")));
+
+        client.upsertMultivectorPoints("pages", List.of(onePagePoint()));
+
+        server.verify(1, putRequestedFor(urlPathEqualTo("/collections/pages/points")));
+    }
+
+    @Test
+    void upsertMultivectorPoints_grpcAuthFault_failsWithoutRestFallback() throws Exception {
+        server.stubFor(put(urlPathEqualTo("/collections/pages/points"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        setField(client, "upsertTransport", "grpc");
+        QdrantAuthException auth = new QdrantAuthException("PERMISSION_DENIED",
+                io.grpc.Status.PERMISSION_DENIED.asRuntimeException());
+        setField(client, "grpcUpserter", failingUpserter(auth));
+
+        assertThatThrownBy(() -> client.upsertMultivectorPoints("pages", List.of(onePagePoint())))
+                .isSameAs(auth);
+
+        // The key fault must not hide behind a REST write.
+        server.verify(0, putRequestedFor(urlPathEqualTo("/collections/pages/points")));
     }
 
     @Test
