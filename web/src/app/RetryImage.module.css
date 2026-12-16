@@ -23,3 +23,12 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* waiting for a page-request slot: the page shape, no text (it is short) */
+.waiting {
+  display: inline-block;
+  max-width: 100%;
+  aspect-ratio: 8.5 / 11;
+  border: 1px solid var(--rule);
+  background: var(--bg-sunk);
+}

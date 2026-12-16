@@ -16,10 +16,13 @@ const json = (body: unknown, status = 200) =>
 
 function renderAt(path: string, fetchImpl: (url: string, init?: RequestInit) => Promise<Response>) {
   // No map files here: jsdom has no WebGL; the map has its own unit tests and the e2e.
+  // Page images load through fetch (pageSlots): an image body; jsdom gives no final URL.
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
     url.startsWith('/map/') || url === '/api/health'
       ? Promise.resolve(new Response(null, { status: 404 }))
-      : fetchImpl(url, init),
+      : url.startsWith('/api/page/')
+        ? Promise.resolve(new Response('png', { status: 200 })) // a string body: a jsdom Blob is not readable by Node 22's Response
+        : fetchImpl(url, init),
   )
   vi.stubGlobal('fetch', fetchMock)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -92,12 +95,12 @@ describe('page view', () => {
     const fetchMock = renderAt(page, async () => json(overlay))
     expect(await screen.findByRole('slider')).toBeTruthy()
     expect(screen.getByTestId('overlay')).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'Page 4' }).getAttribute('src')).toBe(
+    expect((await screen.findByRole('img', { name: 'Page 4' })).getAttribute('src')).toBe(
       '/api/page/6f1c0c3e-1111-5222-8333-444455556666/4?w=1024',
     )
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+    expect(fetchMock.mock.calls.map(([u]) => u).filter((u) => u.startsWith('/api/overlay/'))).toEqual([
       `/api/overlay/${search.request_id}/6f1c0c3e-1111-5222-8333-444455556666/4`,
-    )
+    ])
     expect(screen.getByRole('link', { name: 'Back to results' }).getAttribute('href')).toBe('/?q=infrared')
   })
 
@@ -108,8 +111,10 @@ describe('page view', () => {
 
   it('asks for no overlay without a request id (a page opened from the map)', async () => {
     const fetchMock = renderAt('/page/6f1c0c3e-1111-5222-8333-444455556666/2', async () => json({}))
-    expect(screen.getByRole('img', { name: 'Page 2' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Page 2' })).toBeTruthy()
     expect(screen.queryByRole('slider')).toBeNull()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual([
+      '/api/page/6f1c0c3e-1111-5222-8333-444455556666/2?w=1024',
+    ])
   })
 })
