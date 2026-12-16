@@ -1,0 +1,21 @@
+# Keep the text search files of production Qdrant in the page cache (docs/runs/split-query/README.md).
+# Template, not installed. Install only with the user's go:
+#   sudo install -m 755 -o root -g root qdrant-warm.sh /usr/local/sbin/qdrant-warm
+#   sudo install -m 644 -o root -g root qdrant-warm.service qdrant-warm.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now qdrant-warm.timer
+[Unit]
+Description=Qdrant page-cache warm check for the text search files (qdrant-warm)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/qdrant-warm
+# Root only to read the Qdrant storage files; the script only reads.
+Nice=19
+IOSchedulingClass=idle
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+# No MemoryMax: page-cache pages are charged to the cgroup that reads them, so a small
+# limit here would evict the warmed pages at once. The read itself needs almost no RAM.
