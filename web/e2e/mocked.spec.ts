@@ -942,3 +942,73 @@ test('sign-in: code + PKCE, back on the same search, the access token on /api/*,
     await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('oidc.user'))),
   ).toEqual([])
 })
+
+// ---- the account's Lambda limit (release check of web-v0.3.0): page-request slots, gateway 429 ----
+
+test('a depth-100 grid never has more than 4 page requests in flight, and the thumbnails still load', async ({
+  page,
+}) => {
+  await mockApi(page, { search: [200, 'search-100.json'] })
+  let inFlight = 0
+  let most = 0
+  let served = 0
+  await page.route('**/api/page/**', async (route) => {
+    // the <img> shows the fetched image (live: the /pages/ copy from the browser cache); only
+    // the fetch is the broker request that the limit is for
+    if (route.request().resourceType() !== 'fetch')
+      return route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
+    inFlight++
+    most = Math.max(most, inFlight)
+    await new Promise((r) => setTimeout(r, 250)) // a slow page copy
+    served++
+    inFlight--
+    await route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/?q=infrared&view=grid')
+  await expect(page.locator('[role="listitem"][data-rank]').first()).toBeVisible()
+  // the first cards: every mounted thumbnail ends up loaded, none waits for ever
+  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 20_000 }).toBe(0)
+  const first = served
+  expect(first).toBeGreaterThan(4)
+  // scroll to the end: the new cards queue up too
+  await expect(async () => {
+    await page.mouse.wheel(0, 4000)
+    await expect(page.locator('[data-rank="100"]')).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 20_000 }).toBe(0)
+  expect(served).toBeGreaterThan(first)
+  expect(most).toBeLessThanOrEqual(4)
+  await expect(page.getByTestId('image-failed')).toHaveCount(0)
+})
+
+test("API Gateway's 429 (no error code): the search and the page images are retried, not 'limit used'", async ({
+  page,
+}) => {
+  const bodies = await mockApi(page)
+  const gw = { status: 429, contentType: 'application/json', body: '{"message":"Too Many Requests"}' }
+  let searches = 0
+  await page.route('**/api/search', async (route) => {
+    bodies.push(route.request().postDataJSON())
+    searches++
+    if (searches === 1) return route.fulfill(gw)
+    await route.fulfill({ status: 200, contentType: 'application/json', body: fixture('search.json') })
+  })
+  const tries = new Map<string, number>()
+  await page.route('**/api/page/**', async (route) => {
+    const url = route.request().url()
+    const n = (tries.get(url) ?? 0) + 1
+    tries.set(url, n)
+    if (route.request().resourceType() === 'fetch' && n <= 2) return route.fulfill(gw) // two throttled tries
+    await route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
+  })
+  await page.goto('/?q=infrared')
+  await expect(page.locator('ol li[data-rank]').first()).toBeVisible({ timeout: 10_000 })
+  expect(searches).toBe(2)
+  await expect(page.getByText(/You used your/)).toHaveCount(0)
+  const thumb = page.getByRole('listitem').first().locator('img')
+  await expect
+    .poll(() => thumb.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 10_000 })
+    .toBe(120)
+  await expect(page.getByTestId('image-failed')).toHaveCount(0)
+})

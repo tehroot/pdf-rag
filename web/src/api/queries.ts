@@ -1,15 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiFailure, health, overlay, search } from './client'
+import { ApiFailure, health, overlay, search, throttleDelayMs } from './client'
 import { setJobStatus } from './jobs'
 import type { SearchMode } from './types'
 
 /**
- * Only a network fault is retried. A 4xx does not change on a retry; a search refused with 503
- * (busy, home_offline) is the person's choice to repeat; a timed-out or failed job has already
- * used the quota.
+ * Only a network fault (once) and API Gateway's throttle (twice) are retried. A throttled
+ * request never reached the broker, so a retry uses no quota. A 4xx does not change on a retry;
+ * a search refused with 503 (busy, home_offline) is the person's choice to repeat; a timed-out
+ * or failed job has already used the quota.
  */
 function retry(count: number, error: unknown): boolean {
-  return error instanceof ApiFailure && error.code === 'network' && count < 1
+  if (!(error instanceof ApiFailure)) return false
+  if (error.code === 'throttled') return count < 2
+  return error.code === 'network' && count < 1
+}
+
+function retryDelay(attempt: number, error: unknown): number {
+  if (error instanceof ApiFailure && error.code === 'throttled') return throttleDelayMs(error)
+  return Math.min(1000 * 2 ** attempt, 30_000)
 }
 
 /** The key of a search in the job-status store (for "Waiting in the queue"). */
@@ -32,6 +40,7 @@ export function useSearch(query: string, mode: SearchMode, topK: number) {
     staleTime: 9 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
     retry,
+    retryDelay,
   })
 }
 
@@ -42,6 +51,7 @@ export function useOverlay(requestId: string | null, docId: string, page: number
     enabled: requestId != null,
     staleTime: Infinity,
     retry,
+    retryDelay,
   })
 }
 
