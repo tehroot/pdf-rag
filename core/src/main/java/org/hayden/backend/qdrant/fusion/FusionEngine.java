@@ -149,7 +149,8 @@ public class FusionEngine {
         };
         return new SearchTrace(resp,
                 new SearchTrace.QueryVectors(t.visual, t.text),
-                new SearchTrace.StageTimings(t.embedTextMs, t.textMs, t.embedVisualMs, t.visualMs));
+                new SearchTrace.StageTimings(t.embedTextMs, t.textMs, t.embedVisualMs, t.visualMs),
+                t.visualDepth);
     }
 
     /** Public for testing — resolution logic only. */
@@ -184,6 +185,8 @@ public class FusionEngine {
         float[][] visual;
         float[] text;
         long embedTextMs, textMs, embedVisualMs, visualMs;
+        /** Pages ranked by the visual side; 0 = it did not run or failed. */
+        int visualDepth;
 
         Trace(Consumer<float[][]> visualQueryCheck) {
             this.visualQueryCheck = visualQueryCheck;
@@ -224,6 +227,7 @@ public class FusionEngine {
         ColPaliPipeline.PageSearch r = pages.searchPagesDetailed(req, qv);
         t.visualMs += ms(a, System.nanoTime());
         warnings.addAll(r.warnings());
+        t.visualDepth = r.hits().size();
         return r.hits();
     }
 

@@ -98,6 +98,7 @@ class ServiceTest {
         assertThat(r.internal().embedding().visual().decode()[0][0]).isEqualTo(0.7f, org.assertj.core.data.Offset.offset(1e-3f));
         assertThat(r.internal().embedding().text().rows()).isEqualTo(1);
         assertThat(r.timings().totalMs()).isGreaterThanOrEqualTo(0);
+        assertThat(r.visualDepth()).isPositive();                  // pages ranked by the visual side
     }
 
     @Test
@@ -200,6 +201,7 @@ class ServiceTest {
         SearchResponseBody r = fx.search.search(Fixture.searchBody(""));
 
         assertThat(r.mode()).isEqualTo("text_only_fallback");
+        assertThat(r.visualDepth()).isZero();
         assertThat(r.warnings()).containsExactly("visual_unavailable");
         assertThat(r.internal().embedding().visual()).isNull();
         assertThat(r.timings().embedVisualMs()).isNull();

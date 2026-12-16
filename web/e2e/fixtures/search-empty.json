@@ -10,5 +10,6 @@
   "confidence": null,
   "warnings": ["visual_unavailable"],
   "hits": [],
+  "visual_depth": 0,
   "timings": { "total_ms": 410, "embed_text_ms": 25, "text_ms": 368 }
 }

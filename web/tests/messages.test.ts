@@ -31,14 +31,16 @@ describe('failure texts (5d §3)', () => {
 })
 
 describe('result depth (top_k, URL k)', () => {
-  it('offers only the values up to DEPTH_MAX (10 until P5 5b)', () => {
-    expect(depthChoices()).toEqual([5, 10])
+  it('offers all five values (DEPTH_MAX 100, contract draft 6)', () => {
+    expect(depthChoices()).toEqual([5, 10, 25, 50, 100])
   })
 
   it('parses k: an offered value, else the largest offered value below it, else 5', () => {
     expect(parseDepth(null)).toBe(5)
     expect(parseDepth('10')).toBe(10)
-    expect(parseDepth('50')).toBe(10)
+    expect(parseDepth('50')).toBe(50)
+    expect(parseDepth('30')).toBe(25)
+    expect(parseDepth('200')).toBe(100)
     expect(parseDepth('7')).toBe(5)
     expect(parseDepth('x')).toBe(5)
     expect(parseDepth('1')).toBe(5)
