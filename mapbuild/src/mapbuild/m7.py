@@ -64,6 +64,7 @@ class Gen:
         pos = np.searchsorted(_key_view(lk), _key_view(keys))
         assert np.all(_key_view(lk)[pos] == _key_view(keys)), "a page is not in lookup.bin"
         self.topic = le["topic"][pos].astype(np.int64)                         # by page index
+        self.x16, self.y16 = le["x"][pos].copy(), le["y"][pos].copy()          # lookup u16
         self.xy = np.stack([le["x"][pos], le["y"][pos]], 1).astype(np.float64) / 65535.0
 
     def page_index_of_keys(self, keys):
@@ -446,6 +447,31 @@ def docpaths(gen_dir, out):
     print(json.dumps(stats))
 
 
+# ---------------------------------------------------------------- positions
+
+def positions(gen_dir, out):
+    """positions/{s}.bin (CMPO v1), the same shards as pages/ and edges/: the lookup.bin
+    position (u16 x, y) and the topic of every page index, so the browser can place the
+    neighbors of an edge without loading tiles."""
+    gen = Gen(gen_dir)
+    od = os.path.join(out, "positions")
+    if os.path.exists(od):
+        raise FileExistsError(f"{od} exists")
+    tmp = od + ".tmp"
+    os.makedirs(tmp, exist_ok=True)
+    per, total = F.PAGES_PER_SHARD, 0
+    for s in range(0, gen.n, per):
+        buf = F.encode_positions_shard(s, gen.x16[s:s + per], gen.y16[s:s + per], gen.topic[s:s + per])
+        with open(os.path.join(tmp, f"{s // per}.bin"), "wb") as f:
+            f.write(buf)
+        total += len(buf)
+    os.rename(tmp, od)
+    stats = {"shards": -(-gen.n // per), "bytes": total, "pages": gen.n,
+             "source": "lookup.bin u16 x, y and topic, by page index"}
+    _dump(os.path.join(out, "positions.stats.json"), stats)
+    print(json.dumps(stats))
+
+
 # ---------------------------------------------------------------- report
 
 def _sha(path):
@@ -456,10 +482,13 @@ def _sha(path):
     return h.hexdigest()
 
 
-def _dir_hash(d):
+def _dir_hash(d, hexnames=False):
+    """Hash of a shard folder: sha256 of the concatenated hex sha256 of its files in shard
+    order (decimal names: numeric order; hex names: the same as byte order)."""
     if not os.path.isdir(d):
         return None
-    fs = sorted(glob.glob(os.path.join(d, "*.bin")))
+    fs = sorted(glob.glob(os.path.join(d, "*.bin")),
+                key=lambda p: int(os.path.basename(p)[:-4], 16 if hexnames else 10))
     return {"files": len(fs), "bytes": sum(os.path.getsize(p) for p in fs),
             "sha256_of_file_hashes": hashlib.sha256("".join(_sha(p) for p in fs).encode()).hexdigest()}
 
@@ -513,13 +542,16 @@ def report(gen_dir, out):
         "doc_graph": json.load(open(os.path.join(out, "doc_graph.stats.json"))),
         "docpaths": json.load(open(os.path.join(out, "docpaths.stats.json")))
         if os.path.exists(os.path.join(out, "docpaths.stats.json")) else None,
+        "positions": json.load(open(os.path.join(out, "positions.stats.json")))
+        if os.path.exists(os.path.join(out, "positions.stats.json")) else None,
         "files": {"edges/": {"shards": len(files), "bytes": sum(os.path.getsize(p) for p in files),
                              "sha256_of_shard_hashes": hashlib.sha256("".join(_sha(p) for p in files).encode()).hexdigest()},
                   "dup_groups.bin": f("dup_groups.bin"), "topic_graph.json": f("topic_graph.json"),
                   "doc_graph.bin": f("doc_graph.bin"),
-                  "docpaths/": _dir_hash(os.path.join(out, "docpaths"))},
+                  "docpaths/": _dir_hash(os.path.join(out, "docpaths"), hexnames=True),
+                  "positions/": _dir_hash(os.path.join(out, "positions"))},
         "publish": ["relations.json", "edges/", "dup_groups.bin", "topic_graph.json", "doc_graph.bin",
-                    "docpaths/"],
+                    "docpaths/", "positions/"],
     }
     _dump(os.path.join(out, "m7.json"), rep)
     print(json.dumps({k2: rep[k2] for k2 in ("edge_stats", "dup_groups")}, indent=1))
@@ -529,10 +561,12 @@ def report(gen_dir, out):
 # ---------------------------------------------------------------- public manifest
 
 def relations(gen_dir, out):
-    """relations.json: the public manifest of the M7 files of a generation. meta.json of a
-    generation is immutable (and cached as such), so it cannot announce them; the browser
-    reads relations.json, and a 404 means "no relations for this generation". Built from
-    m7.json (run m7-report first)."""
+    """relations.json: the public manifest of the relation files of a generation. meta.json
+    of a generation is immutable (and cached as such), so it cannot announce them; the
+    browser reads relations.json, and a 404 means "no relations for this generation".
+    relations.json itself is MUTABLE (kinds can be added to a generation later): serve it
+    with Cache-Control no-cache (ETag revalidation) and invalidate it on each update. The
+    data files stay immutable. Built from m7.json (run m7-report first)."""
     meta = json.load(open(os.path.join(gen_dir, "meta.json")))
     r = json.load(open(os.path.join(out, "m7.json")))
     e, fl, dg = r["edges"], r["files"], r["doc_graph"]
@@ -543,6 +577,7 @@ def relations(gen_dir, out):
         "format": "cmrelations", "version": 1, "generation": meta["generation"],
         "hash_rule": "sha256 = of the file; for a folder: sha256 of the concatenated lower-case "
                      "hex sha256 of its files in shard order",
+        "cache_rule": "this manifest is mutable (no-cache, ETag); the files it lists are immutable",
         "files": {
             "edges": {"format": "CMEG", "version": 1, "path": "edges/{shard}.bin",
                       "shards": fl["edges/"]["shards"], "pages_per_shard": F.PAGES_PER_SHARD,
@@ -565,6 +600,12 @@ def relations(gen_dir, out):
                    "topic_top_per_topic": tg["threshold"]["top_per_topic"],
                    "topic_min_w": tg["threshold"]["min_w"]},
     }
+    if fl.get("positions/"):
+        man["files"]["positions"] = {"format": "CMPO", "version": 1, "path": "positions/{shard}.bin",
+                                     "shards": fl["positions/"]["files"],
+                                     "pages_per_shard": F.PAGES_PER_SHARD,
+                                     "bytes": fl["positions/"]["bytes"],
+                                     "sha256": fl["positions/"]["sha256_of_file_hashes"]}
     _dump(os.path.join(out, "relations.json"), man)
     print(json.dumps({k: v["sha256"][:16] for k, v in man["files"].items()}))
     return man
