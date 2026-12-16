@@ -17,6 +17,7 @@ export function HitCard(props: {
 }) {
   const { hit } = props
   const label = matchLabel(hit.confidence)
+  const to = hitLink(hit, props.requestId, props.query)
   return (
     <div
       role="listitem"
@@ -29,20 +30,26 @@ export function HitCard(props: {
       onBlur={() => props.onActive(null)}
       data-rank={hit.rank}
     >
-      <Link to={hitLink(hit, props.requestId, props.query)} className={styles.cardLink}>
-        <span className={styles.cardThumb}>
-          {hit.page_image ? (
-            <RetryImage
-              src={pageUrl(hit.page_image.doc_id, hit.page_image.page, 256)}
-              alt=""
-              loading="lazy"
-              width={256}
-            />
-          ) : null}
-          <span className={styles.cardRank} aria-hidden>
-            {hit.rank}
-          </span>
+      {/* the thumbnail has its own link: a failed image shows a Retry button, which must not sit in a link */}
+      <div className={styles.cardThumb}>
+        {hit.page_image ? (
+          <RetryImage
+            src={pageUrl(hit.page_image.doc_id, hit.page_image.page, 256)}
+            alt=""
+            loading="lazy"
+            width={256}
+            wrap={(img) => (
+              <Link to={to} tabIndex={-1} aria-hidden className={styles.cardThumbLink}>
+                {img}
+              </Link>
+            )}
+          />
+        ) : null}
+        <span className={styles.cardRank} aria-hidden>
+          {hit.rank}
         </span>
+      </div>
+      <Link to={to} className={styles.cardLink}>
         <span className={styles.cardName}>{hitName(hit)}</span>
       </Link>
       <span className={styles.cardMeta}>

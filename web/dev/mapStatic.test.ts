@@ -29,6 +29,8 @@ describe('dev map file server', () => {
     expect(cur.headers.get('cache-control')).toBe('no-cache')
     const meta = await fetch(`${base}/map/t0/meta.json`)
     expect(meta.headers.get('cache-control')).toContain('immutable')
+    const rel = await fetch(`${base}/map/t0/relations.json`)
+    expect(rel.headers.get('cache-control')).toBe('no-cache')
     const tile = await fetch(`${base}/map/t0/tiles/0/0/0.bin`)
     expect(tile.headers.get('content-type')).toBe('application/octet-stream')
     expect(new TextDecoder().decode((await tile.arrayBuffer()).slice(0, 4))).toBe('CMTL')

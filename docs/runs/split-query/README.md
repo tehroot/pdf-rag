@@ -162,9 +162,20 @@ stateDiagram-v2
 | counts | exact counts | unchanged |
 | server-search | one search through `p3-search-dev` | hits |
 
-### Results
+### Results (2026-12-15, EST)
 
-Not run yet.
+| Step | Result |
+|---|---|
+| A | host repo `/srv/pdf-rag` fast-forwarded `ed6b314` → `a70a40a` from a git bundle; `docker-compose.yml` unchanged |
+| S0 | no Qdrant job; ingest queue empty; exact counts 2,012,201 / 934,834; both collections green (8 / 18 segments) |
+| S1–S3 | `.env` mode 600; two 64-hex keys (never printed); `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml`; `QDRANT_GRPC_PORT=127.0.0.1:6334` (user decision); root-only copies `/root/qdrant-keys.env`, `/root/p3-search-ro.env` |
+| S4 | 22:17:13 Qdrant recreated. **Incident:** Qdrant opens 6333 only after the collections load; the TCP healthcheck (`start_period` 20 s) marked it unhealthy after 80 s, and compose did not start `pdf-rag-http`. Recovery: unit `d12-s4b` waited for `/readyz` (200 at 22:22:05, load ≈ 5 min) and `healthy`, then started `pdf-rag-http` (22:22:06). Outage of Qdrant and `pdf-rag-http`: 22:17:12–22:22:06. Fix in the repo: `start_period` 15m + `start_interval` 5s on both Qdrant services |
+| S5 | `p3-search-dev` restarted with `-p EnvironmentFile=-/root/p3-search-ro.env` (worker B's command); healthz ready, `map_generation` g1; one search: fusion, 0 warnings, 3 hits |
+| S6 | the four recall gate tools send `api-key` from `QDRANT_API_KEY` (global urllib opener; backups `*.pre-d12`) |
+| Gate | **PASS 12/12** (`~/d12/g_gate.py`): no key → 401, `/readyz` 200; read-only key: exact counts, PUT → 403 and nothing created; full key through MCP: search 3 hits 0 warnings; visual ingest of a 3-page PDF into `d12_probe` completed (5 chunks, 3 pages, gRPC with the key, 0 fallback or auth lines); `DELETE /kb/d12_probe?confirm=true` removed both collections and 3 images; counts unchanged. The visual embed of the probe took about 34 s for 3 pages on the C240 CPU sidecar |
+
+Note: the running `pdf-rag-http` image is from 2026-10-19 (`--no-build`), so the auth-fault
+fix (`QdrantAuthException`) reaches production only with the image rebuild of host step H5.
 
 ## Part 5f: the split query
 
@@ -183,4 +194,74 @@ qualified producer) and `searchPagesDetailed` returning `PageSearch(hits, warnin
 | public surface | `PublicHitMapper` → `visual_split_fallback`; `/healthz` `split_query`; `openapi/search-v1.yaml` | `PublicHitMapperTest`, `ServiceTest.search_splitPrefetchDown_*`, `ContractTest` |
 | compose | service `qdrant-pooled` (profile `pooled`, ports 127.0.0.1:6335/6336), its keys in `docker-compose.auth.yml`, `pdf-rag-http` env | `docker compose config` with and without the profile |
 
-Host steps H1–H7: not started.
+### Local validation on real Qdrant (2026-12-15, Mac, not production)
+
+What: two Qdrant v1.19.2 containers with keys (main + pooled), a test collection with the
+production layout of `dtic_archive_pages` (binary `original` m 0 on disk, f32 pooled on
+disk, int8 quantile 0.99 `always_ram`), 3,000 points, dim 8, 30 docs. Why: WireMock checks
+only request shapes; this checks the semantics. No effect on production.
+
+| Check | Result |
+|---|---|
+| no key: `GET /collections` / `GET /readyz` | 401 / 200 |
+| read-only key: `PUT /collections/ro_probe` / exact count | 403 / 200 |
+| `scripts/pooled_backfill.py create` | collection + 3 indexes; config read back = `pooledOnDiskInt8` + 18 segments + 100 GB cap |
+| `copy --limit 1000`, then resume from `--state` | 1,024 then 3,000 points; resume continued at the saved offset |
+| `verify --sample 500` | counts 3,000 = 3,000; 0 mismatches (vectors bit for bit, payload) |
+| split vs single, 40 queries (half with a `doc_id` filter), top_k 10, the Java request shapes | candidate sets identical; **score sequences identical in 40/40**; top-1 id agreement 0.90–0.95, top-10 id overlap 0.915 |
+
+**Finding: ties.** The rerank uses the binary-quantized `original` with `rescore` false, so
+its scores are coarse (integers at dim 8, for example 40, 38, 36). Points with the same
+score come back in a different order in the two paths: the multistage query and the
+`has_id` query visit the points in a different order. Every difference in the 40
+queries was a tie: the same score at each rank, and the same ids strictly above the
+10th score. With `rescore` true, both paths gave identical lists.
+
+Effect on the §4 quality gate of the plan: "top-1 agreement ≥ 0.98, top-10 overlap ≥ 0.95"
+counts a tie swap as a fault. At dim 320 with about 20 query tokens, ties are rarer than at
+dim 8, but they can occur at the top-10 cut. **Proposal (decision for the coordinator and
+the user):** the gate passes when, for each query, the score sequences are equal (to
+1e-4) and the set of ids with a score strictly above the k-th score is equal; report the
+raw id agreement next to it for information.
+
+**Follow-up (coordinator, 2026-12-15): a stable order in all paths.** `ColPaliPipeline` asks
+the rerank for `top_k + 16` (`TIE_HEADROOM`), sorts by score (descending) and point id
+(ascending), and cuts to `top_k`, in the single, split and fallback paths. The prefetch
+limits do not change. Local result on the same container pair, 100 queries (half
+filtered): identical lists 100/100 (top-1 1.000, top-10 overlap 1.000); mean single query
+2.10 ms at limit 10, 2.22 ms at limit 26. A tie group larger than 16 at the cut can still
+differ. With `rerank-rescore` true (not the production setting), the 16 extra results can
+add f32 reads; not measured.
+
+### Host steps
+
+| Step | Result |
+|---|---|
+| H1 | `mdadm` 4.4 installed (`--no-install-recommends`: no MTA, so `mdmonitor` cannot send mail; open item). Guards by serial passed; ADATA `2L422LAE14UP` wiped (old `pftest` XFS); SN770 `24274K808533` had no signature. L2ARC drives not touched |
+| H2 | `/dev/md/pooled` (md127), RAID 1, metadata 1.2, internal bitmap, in `mdadm.conf`, initramfs updated. Resync about 100 min at about 158 MB/s (default md speed limits) |
+| H3 | XFS label `qdpooled` (an XFS label has 12 characters maximum: the first run stopped at `-L qdrant-pooled`), mounted at `/srv/qdrant-pooled` (`noatime,nofail`, fstab by UUID); udev rule `70-md-pooled-readahead.rules` sets read-ahead to 64 KiB (at 60 it ran before `63-md-raid-arrays.rules` sets `MD_NAME` and did not match); `mdcheck_start`/`mdcheck_continue` and `fstrim` timers active; 2 GiB direct read after a cache drop: 2.5 GB/s (during the resync) |
+| H4 | host repo `c8b8e25`; `.env`: `COMPOSE_PROFILES=pooled`, `QDRANT_POOLED_DATA_DIR=/srv/qdrant-pooled`; `qdrant-pooled` v1.19.2 started alone (`--no-deps`), ports 127.0.0.1:6335/6336; no key 401, full key 200, read-only PUT 403; main Qdrant untouched |
+| H5 | image `pdf-rag-pdf-rag-http:3288e39` built on the Mac (`buildx`, linux/amd64; the build first failed: `server-http/Dockerfile` missed `server-search/pom.xml` since P2, fixed in PR #19), loaded on the C240 (host id `sha256:05a4e4ef…`); previous image tagged `pre-h5-2026-12-15` (`sha256:2b526202d572…`); `QDRANT_POOLED_URL=http://qdrant-pooled:6333`, `INGEST_COLPALI_POOLED_WRITE=true`; only `pdf-rag-http` recreated (18 s down). Check 10/10: a probe ingest landed 3 points in both instances, pooled layout correct, `DELETE /kb` cleared both |
+| H6 | resync ended 23:41 (the `md127` limit raised to 1 GB/s for the last 20 %, then back to the default). `create` + measurement: 86 points/s with one stream (≈ 3 h). Two bottlenecks removed: (1) `qdrant-pooled` built HNSW during the load (up to 22 cores): `indexing_threshold` 0 for the load; (2) the Python client was GIL-bound (8 threads = 100 % of one core): one process per UUID range (PRs #23, #24). 8 processes: 641 points/s; full run 00:26:45–00:50:01, 934,834 points; verify: exact counts equal, 1,000/1,000 sample points identical. Latency during the copy: warm 0.21 → 0.26 s. Then `indexing_threshold` 20,000 + `max_optimization_threads` 16; HNSW build 00:51–02:28 (≈ 98 min, 15–52 cores; a PATCH mid-build would cancel it, so no change) |
+| H7 | gates and decision: plan §4 ("H7 result and decision"). `.env`: `INGEST_COLPALI_SPLIT_QUERY=true`, `COLPALI_PREFETCH_HNSW_EF=384`; only `pdf-rag-http` recreated (02:57:30–02:57:42). Each MCP search makes one `points/query/batch` on the pooled instance and one rerank on the main one; 5 hits, no warnings. **Fallback test:** `qdrant-pooled` stopped: 3/3 searches answered (5 hits) with the warning `visual split query fell back to the single-instance path (pooled instance unavailable)`, 3.84–3.95 s each (normal 0.8–1.0 s; the extra ≈ 3 s is the split timeout); green again 11 s after `docker start`; then no warnings. RAM available 131 GB |
+
+### Open items
+
+- The fallback costs the full 3 s split timeout on every search while the pooled instance is
+  down. Proposal: a circuit breaker (skip the split for some seconds after a fallback).
+- `COLPALI_PREFETCH_HNSW_EF=384` also applies to the fallback path on the main instance, and
+  server-search needs the same value when it runs as a C240 service (5b/5c).
+- Flaky test `ColPaliPipelineSplitTest.pooledWriteOff_ingestNeverCallsPooled` (one WireMock
+  404 in worker B's run, 2026-12-16): not reproducible (5 random-order runs passed). The 404
+  body was `not found`, which is not WireMock's unmatched-request text, so the request most
+  likely reached another listener on the same port (several agents' processes on one Mac;
+  Java resolves `localhost` to 127.0.0.1, then `::1`). Hardening later: WireMock bound to
+  127.0.0.1 and `127.0.0.1` URLs in the tests.
+
+- md alerts reach only the journal: no MTA on the C240, and none is installed. Planned:
+  `PROGRAM` in `mdadm.conf` runs a script that logs each event (`logger -t mdadm-event`)
+  and writes a state file under `/var/lib/mdadm-events/`. Wire it to the user's
+  notification path later.
+- The running `pdf-rag-http` image predates the 5a and 5f code; H5 builds it on the Mac
+  (`docker buildx build --platform linux/amd64`; no LAB egress to Maven Central), loads it
+  on the C240, and keeps the previous image id for a rollback.

@@ -1,0 +1,21 @@
+{
+  "job_id": "0193f6a2-7b5c-7d3e-9f10-00000000a001",
+  "kind": "overlay",
+  "status": "done",
+  "created": 1797400000.25,
+  "finished": 1797400013.0,
+  "result": {
+    "request_id": "0193f6a2-7b5c-7d3e-9f10-123456789abc",
+    "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+    "page": 4,
+    "h": 8,
+    "w": 6,
+    "values": "AAAAAAAAAP+0AAAAAHg8AAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "scale": {
+      "min": 0.45,
+      "max": 0.88
+    },
+    "words_only": true,
+    "ink_mask": true
+  }
+}

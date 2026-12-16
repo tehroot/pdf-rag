@@ -101,6 +101,83 @@ real data).
 
 Checks: Vitest 51, mocked e2e 13 (all under the production CSP), tsc, oxlint, Prettier.
 
+## 2c. M7 step 1: map selection (2026-12-16, branch web/m7-selection)
+
+Design accepted by the coordinator (plan §4.5; the kind-2 data gap → a `docpaths/` file
+from worker A). Step 1 needs no new data: a click on a dot selects (ring + card with the
+accession from `docs.bin` and the topic terms, "no text" when empty), Enter / double click /
+**Open page** opens; a search mark selects its hit; hover shows the topic; Escape clears.
+This changes M6 ("click opens"). Checks: Vitest 55, mocked e2e 14 (under the CSP).
+
+## 2d. M7 step 2 (document paths) and step 1b (topics filter), 2026-12-16
+
+- Readers for worker A's final M7 formats (plan §4.5.1): CMEG, CMDU, CMDG, CMDP and the
+  topic graph JSON; all four golden vectors decode exactly. The synthetic `t0` got all M7
+  files from worker A's encoders ([scripts/make_map_generation.py](scripts/make_map_generation.py));
+  the old `t0` files stay byte-identical. `relations.json` follows the real cmrelations v1
+  shape; a kind counts only for a known format and version.
+- Step 2: the selected document's path (one shard GET). Dev view: the real g1 M7 files
+  copied read only into `web/public-data/map/g1/` (not `lookup.bin`, `m7.json`, reports).
+- Step 1b: the topics filter (words, all-words switch, region, checkboxes; URL `tq`, `tand`,
+  `treg`, `topics`). A bug found by the e2e and fixed: an empty `topics=` was read as topic 0.
+- Also fixed: a second Escape right after the first read stale URL params (the handler now
+  reads the URL at key time); two e2e timing races (lazy map chunk and software WebGL under
+  5 workers).
+- Key switch S4/S5 (worker D, 22:17–22:22): the dev unit restarted with the read-only key;
+  check after: healthz ready, `map_generation` g1, search, page image and overlay all OK.
+- Checks: Vitest 76, mocked e2e 17 (3 runs in a row green), tsc, oxlint.
+
+## 2e. M7 step 3: relations (2026-12-16)
+
+- Kinds 1 (page edges), D (related documents), 3 (topic graph), the CMDU identical pages and
+  the Relations panel; document focus. Lines only for the selection, among the hits, or (kind
+  3) at low zoom; kind 1 at most 200 lines.
+- Data gap 2 found: no public page index → position map; CMPO `positions/` accepted and built
+  by worker A (229 shards, 7.48 MB for g1). The reader passes the golden vector of plan §4.5.1.
+  Without `positions` in relations.json, `positionOf` uses the chain page shard → `docpaths`.
+- Real g1, hit 1 of a Kalman query (10 edges, 10 related documents, a 160-page path), time from
+  the search response to all relation layers:
+
+  | Build | positions/ | Map requests | MB | Time |
+  |---|---|---|---|---|
+  | dev | no (chain) | 36 | 1.2–3.0 | about 10 s |
+  | dev | yes | 32 | 1.2–2.7 | 7.4–9.2 s |
+  | production build, after the parallel loads | yes | 32 | 0.6–1.5 | 5.7–8.9 s |
+
+  The bytes are small; the time is in the request queue, with the tile requests on the same
+  HTTP/1.1 local server (6 connections per host). This is not measured on CloudFront (HTTP/2).
+- The four relation blocks and the related documents' shards now load in parallel, not one
+  after the other.
+- The long path was drawn on top and hid the other lines; it is now a thin line under them.
+- The dev map server sends relations.json with `no-cache` (a mutable manifest), like
+  current.json.
+- Found by the e2e: one docpaths shard was fetched twice (two caches); now one shared loader.
+- e2e: 3 workers (2 on CI) and a 10 s expect timeout: the map tests render WebGL in software.
+- Checks: Vitest 81, mocked e2e 21 (repeated runs green), tsc, oxlint, Prettier.
+
+## 2f. P5 step 5d: the UI for the live broker (2026-12-16, branch web/p5-live-api)
+
+- Design accepted by the coordinator and the user (scratchpad design, Q1–Q6). Contract:
+  draft 5 from `origin/infra/p5-api` (PR #8; worker C's `JobAccepted`, `JobView`,
+  `PageCopy`, `BrokerHealth`), copied byte for byte, so the merge of #8 is clean. Also
+  #8's `server-search` `ContractTest` (it skips the `x-broker-only` error codes); without it
+  the Java contract test fails on draft 5. server-search tests: 54 run, 0 failed.
+- Seen once: `core` `ColPaliPipelineSplitTest.pooledWriteOff_ingestNeverCallsPooled` got a
+  WireMock 404 in a full `-am` run; 3 reruns pass. Not related to this change (no core code).
+- Built: 202 + job polling (1 s, 120 s cap, abort on a new query), one message per broker
+  error, Cognito sign-in (oidc-client-ts 3.5.0, lazy chunk 17 KB gzip; one dependency,
+  jwt-decode), the status line from `/api/health`, the logging notice, the depth control
+  (max 10 until 5b), an image placeholder with the reason and Retry.
+- Decisions for v1: page images stay `<img>` (Option A; signed-in page views count on the
+  anonymous key); Option B (fetch with the token, cacheable `/pages/*`) is a later
+  improvement. No cancel route: a job the client leaves still runs and counts.
+- Notice text (plan v2 §8 Q5 default): "Searches are logged. Anonymous searches are kept
+  for 90 days; signed-in searches are kept with the account."
+- Checks: Vitest 105, mocked e2e 30 (three runs green, under the CSP), tsc, oxlint,
+  Prettier, the dist scan. Dev stack: `top_k` 10 sent, 10 marks, no failed image.
+- Not tested: a sign-in against the real Cognito (needs a person; dev callback
+  `http://localhost:5175/`) and the live broker (home worker offline at the time).
+
 ## 3. Notes for P5 (no P3 change)
 
 - **Bind a request_id to its client.** The broker should accept an overlay request only

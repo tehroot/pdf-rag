@@ -134,6 +134,62 @@ public class ColPaliPipeline {
     private volatile long lastSplitFallbackNanos;
 
     /**
+     * Circuit breaker for the split prefetch. An instance fault of the pooled Qdrant (an
+     * I/O error, a timeout, an HTTP 5xx) opens it: for this many seconds, searches skip the
+     * pooled instance and take the single-instance path at once, with the fallback warning.
+     * Without it, every search during an outage first waits the full split timeout (H7
+     * fallback test, 2026-12-16: about 3 s extra per search). After the hold, one probe
+     * search tries the split (half-open): success closes the breaker, an instance fault
+     * opens it again. A missing pooled collection (404) or another 4xx does not open it:
+     * those fail fast. 0 = no hold (every search tries the split).
+     */
+    @ConfigProperty(name = "ingest.colpali.split-fallback-hold-seconds", defaultValue = "30")
+    long splitFallbackHoldSeconds;
+
+    /** Monotonic clock in nanoseconds; tests replace it. */
+    java.util.function.LongSupplier nanoClock = System::nanoTime;
+
+    private final Object breakerLock = new Object();
+    private boolean breakerOpen;          // guarded by breakerLock
+    private long breakerRetryAfterNanos;  // guarded by breakerLock
+    private boolean probeInFlight;        // guarded by breakerLock
+
+    /** Breaker decision for one search: SPLIT (closed), PROBE (half-open, this search tests), SKIP (open). */
+    private enum BreakerPass { SPLIT, PROBE, SKIP }
+
+    private BreakerPass breakerPass() {
+        synchronized (breakerLock) {
+            if (!breakerOpen) {
+                return BreakerPass.SPLIT;
+            }
+            if (probeInFlight || nanoClock.getAsLong() - breakerRetryAfterNanos < 0) {
+                return BreakerPass.SKIP;
+            }
+            probeInFlight = true;
+            return BreakerPass.PROBE;
+        }
+    }
+
+    private void breakerResult(BreakerPass pass, boolean instanceFault) {
+        synchronized (breakerLock) {
+            if (pass == BreakerPass.PROBE) {
+                probeInFlight = false;
+            }
+            if (instanceFault) {
+                breakerOpen = true;
+                breakerRetryAfterNanos = nanoClock.getAsLong() + splitFallbackHoldSeconds * 1_000_000_000L;
+            } else {
+                breakerOpen = false;
+            }
+        }
+    }
+
+    /** An I/O error, a timeout or an HTTP 5xx; not a 404 or another 4xx answer. */
+    public static boolean isInstanceFault(RuntimeException e) {
+        return !(e instanceof QdrantHttpException h) || h.statusCode() >= 500;
+    }
+
+    /**
      * True iff this KB has a visual index attached. Used by the orchestrator
      * to gate per-KB whether to also call {@link #ingestPages} at ingest time
      * and {@link #searchPages} at query time.
@@ -346,13 +402,34 @@ public class ColPaliPipeline {
 
         if (splitQueryOn() && filterFitsPooled(req.filter())) {
             List<List<String>> idLists = null;
-            try {
-                idLists = pooled.client().queryBatchIds(PooledQdrant.collectionName(req.kbName()),
-                        prefetches, req.filter(), pooled.queryTimeout());
-            } catch (RuntimeException e) {
+            BreakerPass pass = breakerPass();
+            if (pass == BreakerPass.SKIP) {
+                // Breaker open: the pooled instance failed recently; do not wait for the timeout again.
                 lastSplitFallbackNanos = System.nanoTime();
-                LOG.warnf("search visual kb=%s: split prefetch failed (%s); single-instance fallback",
-                        req.kbName(), e.getMessage());
+            } else {
+                boolean recorded = false;
+                try {
+                    idLists = pooled.client().queryBatchIds(PooledQdrant.collectionName(req.kbName()),
+                            prefetches, req.filter(), pooled.queryTimeout());
+                    breakerResult(pass, false);
+                    recorded = true;
+                } catch (RuntimeException e) {
+                    lastSplitFallbackNanos = System.nanoTime();
+                    boolean fault = isInstanceFault(e);
+                    breakerResult(pass, fault);
+                    recorded = true;
+                    LOG.warnf("search visual kb=%s: split prefetch failed (%s); single-instance fallback%s",
+                            req.kbName(), e.getMessage(),
+                            fault ? "; split skipped for " + splitFallbackHoldSeconds + " s" : "");
+                } finally {
+                    // An Error (an OOM, for example) skips both calls above. A probe must still
+                    // release its slot, or the breaker stays open until a restart.
+                    if (!recorded && pass == BreakerPass.PROBE) {
+                        synchronized (breakerLock) {
+                            probeInFlight = false;
+                        }
+                    }
+                }
             }
             if (idLists != null) {
                 Set<String> union = new LinkedHashSet<>();
@@ -361,21 +438,42 @@ public class ColPaliPipeline {
                 }
                 List<QdrantClient.SearchHitRaw> raw = union.isEmpty() ? List.of()
                         : qdrant.queryByIds(pagesCollection, "original", queryVectors, union,
-                                req.filter(), topK, rerankRescore);
+                                req.filter(), topK + TIE_HEADROOM, rerankRescore);
                 LOG.debugf("search visual kb=%s path=split topK=%d prefetchLimit=%d candidates=%d hits=%d",
                         req.kbName(), topK, prefetchLimit, union.size(), raw.size());
-                return new PageSearch(toPageHits(raw), List.of(), PageSearch.PATH_SPLIT);
+                return new PageSearch(toPageHits(stableTop(raw, topK)), List.of(), PageSearch.PATH_SPLIT);
             }
-            List<PageHit> hits = toPageHits(qdrant.queryMultistage(
-                    pagesCollection, prefetches, "original", queryVectors, topK, req.filter(), rerankRescore));
+            List<PageHit> hits = toPageHits(stableTop(qdrant.queryMultistage(pagesCollection, prefetches,
+                    "original", queryVectors, topK + TIE_HEADROOM, req.filter(), rerankRescore), topK));
             return new PageSearch(hits, List.of(SPLIT_FALLBACK_WARNING), PageSearch.PATH_FALLBACK);
         }
 
-        List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(
-                pagesCollection, prefetches, "original", queryVectors, topK, req.filter(), rerankRescore);
+        List<QdrantClient.SearchHitRaw> raw = qdrant.queryMultistage(pagesCollection, prefetches,
+                "original", queryVectors, topK + TIE_HEADROOM, req.filter(), rerankRescore);
         LOG.debugf("search visual kb=%s topK=%d prefetchLimit=%d hits=%d",
                 req.kbName(), topK, prefetchLimit, raw.size());
-        return new PageSearch(toPageHits(raw), List.of(), PageSearch.PATH_SINGLE);
+        return new PageSearch(toPageHits(stableTop(raw, topK)), List.of(), PageSearch.PATH_SINGLE);
+    }
+
+    /**
+     * Extra rerank results asked from Qdrant, so that a tie group at the cut is
+     * complete before the stable sort. The binary rerank ({@code rescore} false)
+     * gives coarse scores, and Qdrant returns tied points in an order that
+     * depends on the query path (multistage vs {@code has_id}) and the segment
+     * layout. A tie group larger than this at the cut can still differ.
+     */
+    static final int TIE_HEADROOM = 16;
+
+    /**
+     * Sort by score (descending), then point id (ascending), and keep {@code limit}:
+     * the same order in the single-instance, split and fallback paths, and in
+     * every run (stable keys for a result cache). The prefetch limits do not change.
+     */
+    static List<QdrantClient.SearchHitRaw> stableTop(List<QdrantClient.SearchHitRaw> raw, int limit) {
+        List<QdrantClient.SearchHitRaw> sorted = new ArrayList<>(raw);
+        sorted.sort(java.util.Comparator.comparingDouble(QdrantClient.SearchHitRaw::score).reversed()
+                .thenComparing(QdrantClient.SearchHitRaw::id));
+        return sorted.size() > limit ? sorted.subList(0, limit) : sorted;
     }
 
     /** {@code off}, {@code on}, or {@code fallback} (a split fallback in the last 60 s). */

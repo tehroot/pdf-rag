@@ -57,9 +57,18 @@ async function screenPoint(map: Locator, x: number, y: number): Promise<{ x: num
 }
 
 /** The mocked broker. It records every search body, so a test can check what the browser sent. */
-async function mockApi(page: Page, opts: { search?: [number, string]; overlay?: [number, string] } = {}) {
+async function mockApi(
+  page: Page,
+  opts: { search?: [number, string]; overlay?: [number, string]; health?: string } = {},
+) {
   await mockMap(page)
   const bodies: unknown[] = []
+  // no health route by default (as the dev server): the status line does not show
+  await page.route('**/api/health', (route) =>
+    opts.health
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: fixture(opts.health) })
+      : route.fulfill({ status: 404 }),
+  )
   await page.route('**/api/search', async (route) => {
     bodies.push(route.request().postDataJSON())
     const [status, file] = opts.search ?? [200, 'search.json']
@@ -85,7 +94,7 @@ test('search → result list → page with the overlay', async ({ page }) => {
   const results = page.getByRole('listitem')
   await expect(results).toHaveCount(3)
   // the browser sends only PublicSearchRequest fields; request_id is the broker's
-  expect(bodies).toEqual([{ query: 'infrared histogram', mode: 'auto' }])
+  expect(bodies).toEqual([{ query: 'infrared histogram', mode: 'auto', top_k: 5 }])
   const thumb = results.first().locator('img')
   await expect(thumb).toHaveJSProperty('complete', true)
   expect(await thumb.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(120)
@@ -112,7 +121,7 @@ test('search → result list → page with the overlay', async ({ page }) => {
 test('a busy service shows the contract message', async ({ page }) => {
   await mockApi(page, { search: [503, 'error-busy.json'] })
   await page.goto('/?q=radar')
-  await expect(page.getByText('The service is busy. Retry later.')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('The search service is busy. Try again in a few seconds.')).toBeVisible()
 })
 
 test('an expired highlight is explained, and the page still shows', async ({ page }) => {
@@ -158,7 +167,9 @@ test('the map of the live generation shows before a search', async ({ page }) =>
   for (const t of tiles()) expect(listed.has(t), t).toBe(true)
 })
 
-test('search: numbered marks, the list and the map linked, a mark opens its hit', async ({ page }) => {
+test('search: numbered marks, the list and the map linked; a mark selects its hit, Open opens it', async ({
+  page,
+}) => {
   await mockApi(page, { search: [200, 'search-map.json'] })
   await page.goto('/?q=infrared')
   const map = page.getByTestId('map')
@@ -174,23 +185,113 @@ test('search: numbered marks, the list and the map linked, a mark opens its hit'
   await page.mouse.move(p3.x, p3.y)
   await expect(map).toHaveAttribute('data-active-rank', '3')
 
+  // a click SELECTS the hit (M7): URL, card, the row stays marked; nothing opens yet
   await page.mouse.click(p3.x, p3.y)
+  await expect(page).toHaveURL(/[?&]hit=3/)
+  const card = page.getByTestId('selection-card')
+  await expect(card).toContainText('3. Untitled document')
+  await expect(card).toContainText('page 7')
+  await page.mouse.move(5, 5)
+  await expect(map).toHaveAttribute('data-active-rank', '3')
+  await expect(page.locator('li[data-rank="3"]')).toHaveClass(/active/)
+
+  // Open opens the hit with its request id (overlay)
+  await card.getByRole('button', { name: 'Open' }).click()
   await expect(page).toHaveURL(
     /\/page\/11111111-2222-5333-8444-555555555555\/7\?rid=0193f6a2-7b5c-7d3e-9f10-0000000000aa/,
   )
 })
 
-test('a click on a dot opens its page through the page table (M6), without an overlay', async ({ page }) => {
+test('a dot: hover shows its topic; a click selects it (ring, card with accession); Open page, Enter or a double click opens', async ({
+  page,
+}) => {
   await mockApi(page)
   // the page (0a0b0c0d…, 1) is at (0.60, 0.35) in t0; zoom 3 = the level that holds all pages
   await page.goto('/?mx=0.6&my=0.35&mz=3')
   const map = page.getByTestId('map')
   await expect(map).toHaveAttribute('data-generation', 't0')
   const p = await screenPoint(map, 0.6, 0.35)
+  const terms = new Set([
+    'infrared, imagery',
+    'radar, aperture',
+    'histogram, contrast',
+    'kalman, navigation',
+    'fpga, pipeline',
+    'focal, array',
+    'signal, processor',
+    'equalization, detector',
+  ])
+
+  // hover: the topic label
   await expect(async () => {
-    await page.mouse.click(p.x, p.y)
+    await page.mouse.move(p.x - 1, p.y)
+    await page.mouse.move(p.x, p.y)
+    await expect(page.getByTestId('hover-label')).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+  expect(terms.has((await page.getByTestId('hover-label').textContent()) ?? '')).toBe(true)
+
+  // click: select, no navigation
+  await page.mouse.click(p.x, p.y)
+  await expect(page).toHaveURL(/[?&]sel=\d+_0\.6\d*_0\.35\d*_\d+/)
+  expect(page.url()).not.toMatch(/\/page\//)
+  const card = page.getByTestId('selection-card')
+  await expect(card).toContainText('ADB123456, page 1')
+  await expect(card).toContainText(/Topic: \w/)
+
+  // Open page → the page view without an overlay (no rid)
+  await card.getByRole('button', { name: 'Open page' }).click()
+  await expect(page).toHaveURL(/\/page\/0a0b0c0d-1111-5222-8333-444455556666\/1$/)
+
+  // back: the selection is in the URL, so the ring and the card return; Enter on the map opens
+  await page.goBack()
+  await expect(card).toContainText('ADB123456, page 1')
+  await map.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/page\/0a0b0c0d-1111-5222-8333-444455556666\/1$/)
+
+  // a double click opens at once
+  await page.goto('/?mx=0.6&my=0.35&mz=3')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  const q = await screenPoint(map, 0.6, 0.35)
+  // the tiles load after the page: repeat until the double click lands on the dot
+  await expect(async () => {
+    await page.mouse.dblclick(q.x, q.y)
     await expect(page).toHaveURL(/\/page\/0a0b0c0d-1111-5222-8333-444455556666\/1$/, { timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+})
+
+test('Escape and a click on the empty map clear the selection; Escape then leaves the full map', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.goto('/?mx=0.6&my=0.35&mz=3&map=full')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  const p = await screenPoint(map, 0.6, 0.35)
+  await expect(async () => {
+    await page.mouse.click(p.x, p.y)
+    await expect(page).toHaveURL(/[?&]sel=/, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(page.getByTestId('selection-card')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/[?&]sel=/)
+  await expect(page).toHaveURL(/map=full/) // still the full map
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/map=full/)
+
+  // a click on an empty corner clears it too
+  await page.goto('/?mx=0.6&my=0.35&mz=3')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  const q = await screenPoint(map, 0.6, 0.35)
+  await expect(async () => {
+    await page.mouse.click(q.x, q.y)
+    await expect(page).toHaveURL(/[?&]sel=/, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  const box = (await map.boundingBox())!
+  await page.mouse.click(box.x + 3, box.y + 3)
+  await expect(page).not.toHaveURL(/[?&]sel=/)
+  await expect(page.getByTestId('selection-card')).toHaveCount(0)
 })
 
 test('the drawn generation follows the response (L3), not current.json', async ({ page }) => {
@@ -261,7 +362,7 @@ test('list and grid at depth 100: virtualized rows, lazy thumbnails, keyboard sw
   await expect(page.locator('[data-rank="100"]')).toHaveAttribute('aria-posinset', '100')
 
   // a card opens its page view with the request id
-  await page.locator('[data-rank="100"] a').click()
+  await page.locator('[data-rank="100"]').getByRole('link').click()
   await expect(page).toHaveURL(/\/page\/.+\/100\?rid=0193f6a2-7b5c-7d3e-9f10-0000000000dd&q=infrared$/)
 
   // the view stays in the URL across a reload; List removes the parameter
@@ -355,4 +456,481 @@ test('a busy page route (503) is retried: the thumbnail and the page image still
     })
     .toBe(120)
   await expect(page.getByText('This page has no image.')).toHaveCount(0)
+})
+
+test('document path (M7 kind 2): selecting a dot or a hit draws its document in page order', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/map/t0/docpaths/')) requests.push(new URL(r.url()).pathname)
+  })
+  await mockApi(page, { search: [200, 'search-map.json'] })
+  // no search here: in search-map.json the mark of hit 2 sits on this very dot (marks are on top)
+  await page.goto('/?mx=0.6&my=0.35&mz=3')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+
+  // a dot: the page (0a0b0c0d…, 1) at (0.60, 0.35); its document has 15 pages
+  const p = await screenPoint(map, 0.6, 0.35)
+  await expect(async () => {
+    await page.mouse.click(p.x, p.y)
+    await expect(page).toHaveURL(/[?&]sel=/, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(map).toHaveAttribute('data-path-pages', '15', { timeout: 15_000 })
+  await expect(page.getByTestId('selection-card')).toContainText('Document: 15 pages on the map', {
+    timeout: 15_000,
+  })
+  // its own shard, plus the shards of at most 10 related documents (shown by default)
+  expect(requests).toContain('/map/t0/docpaths/0a.bin')
+  expect(new Set(requests).size).toBeLessThanOrEqual(11)
+  expect(requests.length).toBe(new Set(requests).size) // each shard once (cached)
+
+  // a search mark: its hit's document (6f1c0c3e…)
+  await page.goto('/?q=infrared&hit=1')
+  await expect(map).toHaveAttribute('data-path-pages', '15', { timeout: 15_000 })
+  await expect(page.getByTestId('selection-card')).toContainText('Document: 15 pages on the map', {
+    timeout: 15_000,
+  })
+
+  // Escape clears the selection and the path
+  await page.keyboard.press('Escape')
+  await expect(map).toHaveAttribute('data-path-pages', '0')
+})
+
+test('no relations.json (404): no document path, the card has no document line', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/map/t0/relations.json', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/?mx=0.6&my=0.35&mz=3&sel=489_0.60000_0.35000_5')
+  const map = page.getByTestId('map')
+  await expect(page.getByTestId('selection-card')).toContainText('ADB123456, page 1')
+  await expect(map).toHaveAttribute('data-path-pages', '0')
+  await expect(page.getByTestId('selection-card')).not.toContainText('Document:')
+})
+
+test('topic interest filter (M7 step 1b): words, all words, uncheck, region, reload, with a search, clear', async ({
+  page,
+}) => {
+  await mockApi(page, { search: [200, 'search-map.json'] })
+  await page.goto('/')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  await expect(map).toHaveAttribute('data-emphasis', '')
+
+  await page.getByRole('button', { name: 'Topics' }).click()
+  const panel = page.getByTestId('topics-panel')
+  const words = panel.getByRole('searchbox')
+
+  // t0 topics: 1 = radar, aperture; 3 = kalman, navigation
+  await words.fill('radar')
+  await expect(panel.getByTestId('topics-count')).toHaveText('1 of 1 topics chosen')
+  await expect(map).toHaveAttribute('data-emphasis', '1')
+  await words.fill('radar kal')
+  await expect(map).toHaveAttribute('data-emphasis', '1,3')
+  await expect(page).toHaveURL(/tq=radar\+kal.*topics=1%2C3|topics=1%2C3.*tq=radar\+kal/)
+
+  // all words: no topic has both
+  // the state comes from the URL (a router transition): click, then wait for the new state
+  await panel.getByRole('checkbox', { name: 'All words' }).click()
+  await expect(panel.getByRole('checkbox', { name: 'All words' })).toBeChecked()
+  await expect(panel.getByText('No topic matches.')).toBeVisible()
+  await expect(map).toHaveAttribute('data-emphasis', '')
+  await panel.getByRole('checkbox', { name: 'All words' }).click()
+  await expect(panel.getByRole('checkbox', { name: 'All words' })).not.toBeChecked()
+  await expect(map).toHaveAttribute('data-emphasis', '1,3')
+
+  // drop a wrong match
+  await panel.getByRole('checkbox', { name: /radar, aperture/ }).click()
+  await expect(panel.getByRole('checkbox', { name: /radar, aperture/ })).not.toBeChecked()
+  await expect(map).toHaveAttribute('data-emphasis', '3')
+  await expect(panel.getByTestId('topics-count')).toHaveText('1 of 2 topics chosen')
+
+  // a region adds its topics (region 0 = topics 0, 1, 2), all of them chosen
+  await panel.getByRole('combobox').selectOption('0')
+  await expect(map).toHaveAttribute('data-emphasis', '0,1,2,3')
+
+  // the filter is in the URL: a reload restores it, with the panel open
+  await page.reload()
+  await expect(page.getByTestId('topics-panel')).toBeVisible()
+  await expect(map).toHaveAttribute('data-emphasis', '0,1,2,3')
+
+  // with a search: the hit topics (2, 5, 7) and the chosen topics keep their color together
+  const url = new URL(page.url())
+  url.searchParams.set('q', 'infrared')
+  await page.goto(url.pathname + url.search)
+  await expect(map).toHaveAttribute('data-marks', '3')
+  await expect(map).toHaveAttribute('data-emphasis', '0,1,2,3,5,7')
+
+  // clear the filter: only the hit topics remain
+  await page.getByTestId('topics-panel').getByRole('button', { name: 'Clear the topic filter' }).click()
+  await expect(page).not.toHaveURL(/topics=/)
+  await expect(map).toHaveAttribute('data-emphasis', '2,5,7')
+})
+
+test('Relations (M7 step 3): panel kinds, page edges, hops, strength, scope, related documents, focus', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.goto('/?mx=0.6&my=0.35&mz=3&sel=489_0.60000_0.35000_5')
+  const map = page.getByTestId('map')
+  await expect(page.getByTestId('selection-card')).toContainText('ADB123456, page 1')
+
+  // the panel offers the kinds of relations.json; the topic links are off by default
+  await page.getByRole('button', { name: 'Relations' }).click()
+  const panel = page.getByTestId('relations-panel')
+  for (const k of ['Similar pages', 'Same document', 'Related documents'])
+    await expect(panel.getByRole('checkbox', { name: k })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: 'Topic links' })).not.toBeChecked()
+
+  // kind 1: the selected page's 10 neighbors; 2 hops adds theirs (capped at 200)
+  await expect(map).toHaveAttribute('data-edges', '10')
+  await panel.getByRole('radio', { name: /^2/ }).click()
+  await expect.poll(async () => Number(await map.getAttribute('data-edges'))).toBeGreaterThan(10)
+  expect(Number(await map.getAttribute('data-edges'))).toBeLessThanOrEqual(200)
+  await expect(page).toHaveURL(/hops=2/)
+  await panel.getByRole('radio', { name: /^1/ }).click()
+  await expect(map).toHaveAttribute('data-edges', '10')
+
+  // minimum strength: fewer lines
+  await panel.getByRole('slider').fill('0.95')
+  await expect.poll(async () => Number(await map.getAttribute('data-edges'))).toBeLessThan(10)
+  await panel.getByRole('slider').fill('0')
+  await expect(map).toHaveAttribute('data-edges', '10')
+
+  // scope: only neighbors in the selected topic
+  await panel.getByRole('combobox').selectOption('topic')
+  await expect.poll(async () => Number(await map.getAttribute('data-edges'))).toBeLessThanOrEqual(10)
+  await panel.getByRole('combobox').selectOption('all')
+
+  // kind D: related documents of the selected page's document
+  await expect.poll(async () => Number(await map.getAttribute('data-related'))).toBeGreaterThan(0)
+  await expect(page.getByTestId('selection-card')).toContainText(/Related: \S+ · \d+ %/)
+
+  // document focus: its pages (and its related documents' pages) keep their color
+  await page.getByTestId('selection-card').getByRole('button', { name: 'Focus this document' }).click()
+  await expect(page).toHaveURL(/[?&]doc=0a0b0c0d-1111-5222-8333-444455556666/)
+  await expect.poll(async () => Number(await map.getAttribute('data-focus'))).toBeGreaterThanOrEqual(15)
+  await expect(panel).toContainText('Document focus: ADB123456')
+  await panel.getByRole('button', { name: 'Clear focus' }).click()
+  await expect(map).toHaveAttribute('data-focus', '0')
+
+  // switching a kind off removes its lines
+  await panel.getByRole('checkbox', { name: 'Similar pages' }).click()
+  await expect(map).toHaveAttribute('data-edges', '0')
+  await expect(page).toHaveURL(/rel=/)
+})
+
+test('topic links (kind 3) show only when the map is zoomed out', async ({ page }) => {
+  await mockApi(page)
+  const tg = JSON.parse(fixture('map/t0/topic_graph.json').toString()) as { links: unknown[] }
+  await page.goto('/?mx=0.5&my=0.5&mz=0&rel=sim,doc,reldoc,topic')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-topic-links', String(tg.links.length))
+  await page.goto('/?mx=0.5&my=0.5&mz=3&rel=sim,doc,reldoc,topic')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  await expect(map).toHaveAttribute('data-topic-links', '0')
+})
+
+test('identical pages (CMDU): the card counts them; "Show identical pages" links them', async ({ page }) => {
+  const { DupGroups, DocPathShard } = await import('../src/map/m7formats')
+  const buf = (name: string) => {
+    const b = fixture(`map/t0/${name}`)
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
+  }
+  // the first duplicate group of t0 (3 pages of one document) and the position of its first page
+  const groups = DupGroups.parse(buf('dup_groups.bin'))
+  const { readdirSync } = await import('node:fs')
+  const dir = new URL('./fixtures/map/t0/docpaths/', import.meta.url)
+  let target: { pageIndex: number; x: number; y: number; topic: number; members: number[] } | null = null
+  for (const f of readdirSync(dir)) {
+    const shard = DocPathShard.parse(buf(`docpaths/${f}`))
+    for (const id of shard.docIds())
+      for (const p of shard.pathOf(id) ?? []) {
+        const m = groups.membersOf(p.pageIndex)
+        if (!target && m.length === 3) target = { ...p, members: m }
+      }
+  }
+  expect(target).not.toBeNull()
+  const t = target!
+  await mockApi(page)
+  await page.goto(
+    `/?mx=${t.x}&my=${t.y}&mz=3&sel=${t.pageIndex}_${t.x.toFixed(5)}_${t.y.toFixed(5)}_${t.topic}`,
+  )
+  const card = page.getByTestId('selection-card')
+  await expect(card).toContainText('2 identical pages elsewhere')
+  await card.getByRole('button', { name: 'Show identical pages' }).click()
+  await expect(page.getByTestId('map')).toHaveAttribute('data-dup-links', '2')
+  await expect(page).toHaveURL(/dups=1/)
+})
+
+test('a generation without relations.json: the panel says so and offers nothing', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/map/t0/relations.json', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/?mx=0.6&my=0.35&mz=3&sel=489_0.60000_0.35000_5')
+  await page.getByRole('button', { name: 'Relations' }).click()
+  await expect(page.getByTestId('relations-panel')).toContainText('This map has no relations yet.')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-edges', '0')
+})
+
+// ---- P5 step 5d: the live broker (202 jobs, broker errors, health, depth, images, sign-in) ----
+
+const JOB = '0193f6a2-7b5c-7d3e-9f10-00000000a001'
+
+/** A broker that answers a search with 202 and then the job views in `views`, in order. */
+async function mockJob(page: Page, views: string[], route = '**/api/search') {
+  const polls: string[] = []
+  await page.route(route, (r) =>
+    r.fulfill({
+      status: 202,
+      contentType: 'application/json',
+      headers: { 'Retry-After': '1' },
+      body: fixture('job-accepted.json'),
+    }),
+  )
+  await page.route('**/api/jobs/*', (r) => {
+    polls.push(new URL(r.request().url()).pathname)
+    const v = views.length > 1 ? views.shift()! : views[0]!
+    return r.fulfill({ status: 200, contentType: 'application/json', body: fixture(v) })
+  })
+  return polls
+}
+
+test('202: the browser polls the job (queued, running, done) and shows the results', async ({ page }) => {
+  await mockApi(page)
+  const polls = await mockJob(page, ['job-queued.json', 'job-running.json', 'job-search-done.json'])
+  await page.goto('/?q=radar')
+  await expect(page.getByText('Waiting in the queue…')).toBeVisible()
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  expect(polls).toEqual([`/api/jobs/${JOB}`, `/api/jobs/${JOB}`, `/api/jobs/${JOB}`])
+})
+
+test('a new query stops the polls of the old job', async ({ page }) => {
+  await mockApi(page)
+  const polls = await mockJob(page, ['job-running.json'])
+  await page.goto('/?q=radar')
+  await expect.poll(() => polls.length).toBeGreaterThan(0)
+  await page.unroute('**/api/search')
+  await page.route('**/api/search', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: fixture('search.json') }),
+  )
+  await page.getByRole('searchbox').fill('infrared')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  const n = polls.length
+  await page.waitForTimeout(2500)
+  expect(polls.length).toBe(n)
+})
+
+test('a job that fails shows its message', async ({ page }) => {
+  await mockApi(page)
+  await mockJob(page, ['job-error.json'])
+  await page.goto('/?q=radar')
+  await expect(
+    page.getByText('A part of the search service is not available. Try again later.'),
+  ).toBeVisible()
+})
+
+test('broker errors: quota with the limit and the reset time, offline with the map, a 401', async ({
+  page,
+}) => {
+  await mockApi(page, { search: [429, 'error-quota.json'] })
+  await page.goto('/?q=radar')
+  await expect(
+    page.getByText(/^You used your 250 searches for today\. The limit resets at .+\.$/),
+  ).toBeVisible()
+
+  await page.unroute('**/api/search')
+  await page.route('**/api/search', (r) =>
+    r.fulfill({ status: 503, contentType: 'application/json', body: fixture('error-home-offline.json') }),
+  )
+  await page.goto('/?q=offline')
+  await expect(page.getByText('Search is offline right now. The map still works.')).toBeVisible()
+  await expect(page.getByTestId('map')).toHaveAttribute('data-generation', 't0')
+})
+
+test('the status line: tier, searches used, the reset time; offline', async ({ page }) => {
+  await mockApi(page, { health: 'health-online.json' })
+  await page.goto('/')
+  await expect(page.getByTestId('status-line')).toHaveText(
+    /^Not signed in · 3 of 250 searches today · resets at .+$/,
+  )
+  await expect(
+    page.getByText(
+      'Searches are logged. Anonymous searches are kept for 90 days; signed-in searches are kept with the account.',
+    ),
+  ).toBeVisible()
+
+  await page.unroute('**/api/health')
+  await page.route('**/api/health', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: fixture('health-offline.json') }),
+  )
+  await page.reload()
+  await expect(page.getByTestId('status-line')).toHaveText(
+    'Search is offline right now. The map still works.',
+  )
+})
+
+test('overlay 202: the highlight comes from the polled job', async ({ page }) => {
+  await mockApi(page)
+  await mockJob(page, ['job-running.json', 'job-overlay-done.json'], '**/api/overlay/**')
+  await page.goto(`/page/${DOC}/4?rid=${search.request_id}`)
+  await expect(page.getByRole('slider', { name: 'Highlight' })).toBeVisible()
+})
+
+test('depth: only 5 and 10 until P5 5b; k=10 sends top_k 10; k=50 falls back to 10', async ({ page }) => {
+  const bodies = await mockApi(page)
+  await page.goto('/')
+  const depth = page.getByRole('combobox', { name: 'Results' })
+  await expect(depth.locator('option')).toHaveText(['5', '10'])
+  await page.getByRole('searchbox').fill('radar')
+  await depth.selectOption('10')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page).toHaveURL(/[?&]k=10/)
+  await expect.poll(() => bodies.at(-1)).toEqual({ query: 'radar', mode: 'auto', top_k: 10 })
+  await page.goto('/?q=radar&k=50')
+  await expect(depth).toHaveValue('10')
+})
+
+test('a page image that fails shows the reason and a Retry button, not a broken image', async ({ page }) => {
+  await mockApi(page)
+  let refuse = true
+  await page.unroute('**/api/page/**')
+  await page.route('**/api/page/**', (r) =>
+    refuse
+      ? r.fulfill({ status: 429, contentType: 'application/json', body: fixture('error-quota.json') })
+      : r.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') }),
+  )
+  await page.goto('/?q=radar')
+  const failed = page.getByTestId('image-failed').first()
+  await expect(failed).toContainText('Daily page limit used')
+  await expect(failed).toHaveAttribute('title', /You used your 250 page views for today/)
+  refuse = false
+  await failed.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByTestId('image-failed')).toHaveCount(2) // the other two still wait for their own Retry
+  await expect(page.locator('[data-rank="1"] img')).toBeVisible()
+})
+
+// ---- the mocked Cognito (issuer discovery, authorize, token, revoke, logout) ----
+
+const ISSUER = 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_E2Etest'
+const LOGIN = 'https://auth.dtic.vampirevampirevampire.com'
+const CORS = { 'Access-Control-Allow-Origin': '*' }
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const jwt = (claims: object) => `${b64({ alg: 'RS256', kid: 'e2e' })}.${b64(claims)}.c2lnbmF0dXJl`
+
+async function mockCognito(page: Page) {
+  const now = Math.floor(Date.now() / 1000)
+  const access = jwt({
+    iss: ISSUER,
+    token_use: 'access',
+    client_id: 'e2e-client',
+    sub: 'u1',
+    exp: now + 900,
+    iat: now,
+  })
+  await page.route(`${ISSUER}/.well-known/openid-configuration`, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: CORS,
+      body: JSON.stringify({
+        issuer: ISSUER,
+        authorization_endpoint: `${LOGIN}/oauth2/authorize`,
+        token_endpoint: `${LOGIN}/oauth2/token`,
+        end_session_endpoint: `${LOGIN}/logout`,
+        revocation_endpoint: `${LOGIN}/oauth2/revoke`,
+        jwks_uri: `${ISSUER}/.well-known/jwks.json`,
+        code_challenge_methods_supported: ['S256'],
+      }),
+    }),
+  )
+  const authorize: URL[] = []
+  await page.route(`${LOGIN}/oauth2/authorize?*`, (r) => {
+    const u = new URL(r.request().url())
+    authorize.push(u)
+    const back = new URL(u.searchParams.get('redirect_uri')!)
+    back.searchParams.set('code', 'e2e-code')
+    back.searchParams.set('state', u.searchParams.get('state')!)
+    return r.fulfill({ status: 302, headers: { Location: back.toString() } })
+  })
+  await page.route(`${LOGIN}/oauth2/token`, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: CORS,
+      body: JSON.stringify({
+        access_token: access,
+        id_token: jwt({
+          iss: ISSUER,
+          aud: 'e2e-client',
+          sub: 'u1',
+          email: 'member@example.test',
+          exp: now + 900,
+          iat: now,
+        }),
+        refresh_token: 'e2e-refresh',
+        token_type: 'Bearer',
+        expires_in: 900,
+      }),
+    }),
+  )
+  const revoked: string[] = []
+  await page.route(`${LOGIN}/oauth2/revoke`, (r) => {
+    revoked.push(r.request().postData() ?? '')
+    return r.fulfill({ status: 200, headers: CORS, body: '' })
+  })
+  await page.route(`${LOGIN}/logout?*`, (r) => {
+    const u = new URL(r.request().url())
+    return r.fulfill({ status: 302, headers: { Location: u.searchParams.get('logout_uri')! } })
+  })
+  return { access, authorize, revoked }
+}
+
+test('sign-in: code + PKCE, back on the same search, the access token on /api/*, sign-out', async ({
+  page,
+}) => {
+  await mockApi(page, { health: 'health-online.json' })
+  const auth = await mockCognito(page)
+  const sent: (string | null)[] = []
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/search') sent.push(r.headers()['authorization'] ?? null)
+  })
+  await page.goto('/?q=radar')
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  expect(sent).toEqual([null])
+
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(page.getByText('member@example.test')).toBeVisible()
+  // back on the search that was open, without the code and state
+  await expect(page).toHaveURL(/\/\?q=radar$/)
+  const a = auth.authorize[0]!
+  expect(a.searchParams.get('response_type')).toBe('code')
+  expect(a.searchParams.get('code_challenge_method')).toBe('S256')
+  expect(a.searchParams.get('client_id')).toBe('e2e-client')
+
+  await page.getByRole('searchbox').fill('infrared')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect.poll(() => sent.at(-1)).toBe(`Bearer ${auth.access}`)
+  // the token is in this tab's sessionStorage only
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('oidc')))).toEqual([])
+
+  // the broker refuses the token: expired, never a silent anonymous retry
+  await page.unroute('**/api/search')
+  await page.route('**/api/search', (r) =>
+    r.fulfill({ status: 401, contentType: 'application/json', body: fixture('error-unauthorized.json') }),
+  )
+  await page.getByRole('searchbox').fill('expired')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByText('Your sign-in has expired. Sign in again.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  // through Cognito's /logout and back: signed out, the stored user gone
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toHaveCount(0)
+  expect(auth.revoked.some((b) => b.includes('token=e2e-refresh'))).toBe(true)
+  expect(
+    await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('oidc.user'))),
+  ).toEqual([])
 })

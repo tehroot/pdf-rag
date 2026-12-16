@@ -44,7 +44,7 @@ export function HitRow(props: {
       <span className={styles.rank} aria-hidden>
         {hit.rank}
       </span>
-      <Link to={to} className={styles.thumbLink} tabIndex={-1} aria-hidden={hit.page_image == null}>
+      <div className={styles.thumbLink}>
         {hit.page_image && (
           <RetryImage
             className={styles.thumb}
@@ -52,9 +52,14 @@ export function HitRow(props: {
             alt=""
             loading="lazy"
             width={96}
+            wrap={(img) => (
+              <Link to={to} tabIndex={-1} aria-hidden>
+                {img}
+              </Link>
+            )}
           />
         )}
-      </Link>
+      </div>
       <div className={styles.body}>
         <Link to={to} className={styles.name}>
           {name}

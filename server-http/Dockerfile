@@ -7,15 +7,25 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 
-# Copy everything in. For incremental rebuild speed, this Dockerfile prioritises
-# correctness over layer caching; if build times become an issue, split the
-# POM-only copy + dependency resolution into a separate cached layer.
+# 1. POMs only, then the dependencies in their own layer. This layer changes only when a
+#    POM changes, so the layer cache (local Docker, and the GitHub Actions cache of the CI
+#    `docker` job) keeps it across source changes: fewer Maven Central downloads, fewer
+#    HTTP 429 refusals. Every <module> of the parent POM needs its pom.xml here, or Maven
+#    stops with "Child module ... does not exist" (server-search, added in P2).
 COPY pom.xml ./
-COPY core/ ./core/
+COPY core/pom.xml ./core/
 COPY server-stdio/pom.xml ./server-stdio/
-COPY server-http/ ./server-http/
+COPY server-search/pom.xml ./server-search/
+COPY server-http/pom.xml ./server-http/
+# The project's own modules (org.hayden) are not in a repository yet: exclude them.
+# quarkus:go-offline adds the Quarkus build-time (deployment) artifacts.
+RUN mvn -B -q -pl server-http -am -DexcludeGroupIds=org.hayden \
+        dependency:go-offline \
+    && mvn -B -q -pl server-http -am quarkus:go-offline
 
-# Build only what we need; -am pulls core in as a dependency.
+# 2. The sources, then the build. -am pulls core in as a dependency.
+COPY core/src ./core/src
+COPY server-http/src ./server-http/src
 RUN mvn -B -pl server-http -am package -DskipTests
 
 # --------------------------------------------------------------------------
