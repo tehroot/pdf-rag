@@ -204,7 +204,8 @@ class ColPaliPipelineTest {
         assertThat(body).contains("\"using\":\"pooled_rows\"");
         assertThat(body).contains("\"using\":\"pooled_cols\"");
         assertThat(body).contains("\"using\":\"original\"");
-        assertThat(body).contains("\"limit\":5");
+        // Rerank limit = topK + 16 (TIE_HEADROOM: the stable sort then cuts to topK).
+        assertThat(new ObjectMapper().readTree(body).path("limit").asInt()).isEqualTo(5 + 16);
         // Prefetch limit = 10 × topK = 50.
         assertThat(body).contains("\"limit\":50");
         // The rerank's rescoring is pinned, never left to the server default

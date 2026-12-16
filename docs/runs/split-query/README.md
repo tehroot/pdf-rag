@@ -213,4 +213,13 @@ the user):** the gate passes when, for each query, the score sequences are equal
 1e-4) and the set of ids with a score strictly above the k-th score is equal; report the
 raw id agreement next to it for information.
 
+**Follow-up (coordinator, 2026-12-15): a stable order in all paths.** `ColPaliPipeline` asks
+the rerank for `top_k + 16` (`TIE_HEADROOM`), sorts by score (descending) and point id
+(ascending), and cuts to `top_k`, in the single, split and fallback paths. The prefetch
+limits do not change. Local result on the same container pair, 100 queries (half
+filtered): identical lists 100/100 (top-1 1.000, top-10 overlap 1.000); mean single query
+2.10 ms at limit 10, 2.22 ms at limit 26. A tie group larger than 16 at the cut can still
+differ. With `rerank-rescore` true (not the production setting), the 16 extra results can
+add f32 reads; not measured.
+
 Host steps H1–H7: not started.
