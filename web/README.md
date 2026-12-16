@@ -153,7 +153,9 @@ flowchart LR
   split path, 20 on the single-instance path). When a fusion search has more hits than
   that, one line above the list says that the text match ranks the other results.
 - **Page images** load through `src/api/pageSlots.ts`: at most **4 page requests at once**
-  per tab (the page view's large image first). Each request that waits for a page copy holds
+  per tab (the page view's large image first), and at most **one start per second**: the
+  page route allows about 1 request/s site-wide, so a faster start only collects 429s
+  (live check 2026-12-16: 166 refused against 56 served, at the same speed). Each request that waits for a page copy holds
   one broker Lambda execution, and the account allows only a few at once (release check of
   web-v0.3.0: a depth-100 grid throttled the API). An image waits for a slot, loads with
   `fetch` (302 → the immutable `/pages/...` copy), and frees the slot when the request ends,
