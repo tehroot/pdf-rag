@@ -96,6 +96,7 @@ class SearchTraceTest {
         assertThat(t.vectors().visual()).hasDimensions(3, 2);
         assertThat(t.vectors().text()).containsExactly(0.1f, 0.2f, 0.3f);
         assertThat(t.timings().embedTextMs()).isGreaterThanOrEqualTo(0);
+        assertThat(t.visualDepth()).isEqualTo(2);       // the pages that the visual side ranked
 
         SearchHit d1 = t.response().hits().stream()
                 .filter(h -> "d1".equals(h.docId())).findFirst().orElseThrow();
@@ -145,6 +146,7 @@ class SearchTraceTest {
         assertThat(t.response().warnings()).hasSize(1);
         assertThat(t.vectors().visual()).isNull();
         assertThat(t.vectors().text()).isNotNull();
+        assertThat(t.visualDepth()).isZero();
         // One text embed only, also on the fallback path.
         mock.verify(1, postRequestedFor(urlEqualTo("/v1/embeddings")));
     }
@@ -158,6 +160,7 @@ class SearchTraceTest {
         assertThat(t.response().fusionMode()).isEqualTo("text_only");
         assertThat(t.vectors().visual()).isNull();
         assertThat(t.vectors().text()).hasSize(3);
+        assertThat(t.visualDepth()).isZero();
         mock.verify(0, postRequestedFor(urlEqualTo("/embed_query")));
     }
 
