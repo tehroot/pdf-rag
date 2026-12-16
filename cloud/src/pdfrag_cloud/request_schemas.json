@@ -68,7 +68,7 @@
           },
           "top_k": {
             "default": 5,
-            "maximum": 10,
+            "maximum": 100,
             "minimum": 1,
             "type": "integer"
           }
@@ -87,5 +87,5 @@
     1024
   ],
   "source": "openapi/search-v1.yaml",
-  "version": "1.0.0-draft.5"
+  "version": "1.0.0-draft.6"
 }
