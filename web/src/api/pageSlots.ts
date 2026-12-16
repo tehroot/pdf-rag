@@ -3,6 +3,9 @@
  * page copy holds one broker Lambda execution, and the account allows only a few at once: a
  * grid of 100 thumbnails must not take them all (release check of web-v0.3.0, 2026-12-16).
  *
+ * Starts are paced: at most one every PAGE_START_INTERVAL_MS, and at most PAGE_PARALLEL in
+ * flight (a page copy can take seconds).
+ *
  * An image asks for a slot and, when the slot is granted, loads with fetch (pageFetch). It gives
  * the slot back when that request ends, with an image or with an error, also when the image
  * unmounted first: the broker works on the request until it answers. An image that unmounts
@@ -12,6 +15,12 @@
 
 /** Page requests in flight at most, per browser tab. */
 export const PAGE_PARALLEL = 4
+/**
+ * The shortest time between two page-request starts, per tab. The broker's page route allows
+ * about 1 request/s site-wide (burst 1): a faster start only collects 429s and wastes requests
+ * (live check, 2026-12-16: 166 refused against 56 served with no pacing), at the same speed.
+ */
+export const PAGE_START_INTERVAL_MS = 1000
 /** A granted slot is freed after this time even without a load or error event. */
 export const SLOT_TIMEOUT_MS = 20_000
 
@@ -43,11 +52,25 @@ export class PageSlots {
   private readonly max: number
   private readonly timeoutMs: number
   private readonly timers: Timers
+  private readonly intervalMs: number
+  private readonly now: () => number
+  /** when the last request started; the next starts intervalMs after it at the earliest */
+  private lastStart = Number.NEGATIVE_INFINITY
+  /** the timer that starts the next request when the interval is over; null = none set */
+  private paceTimer: unknown = null
 
-  constructor(max = PAGE_PARALLEL, timeoutMs = SLOT_TIMEOUT_MS, timers: Timers = realTimers) {
+  constructor(
+    max = PAGE_PARALLEL,
+    timeoutMs = SLOT_TIMEOUT_MS,
+    timers: Timers = realTimers,
+    intervalMs = PAGE_START_INTERVAL_MS,
+    now: () => number = Date.now,
+  ) {
     this.max = max
     this.timeoutMs = timeoutMs
     this.timers = timers
+    this.intervalMs = intervalMs
+    this.now = now
   }
 
   /**
@@ -96,6 +119,18 @@ export class PageSlots {
 
   private next(): void {
     while (this.active < this.max && this.queue.length > 0) {
+      const wait = this.lastStart + this.intervalMs - this.now()
+      if (wait > 0) {
+        // too soon after the last start: one timer starts the next request (if any is left)
+        if (this.paceTimer == null) {
+          this.paceTimer = this.timers.set(() => {
+            this.paceTimer = null
+            this.next()
+          }, wait)
+        }
+        return
+      }
+      this.lastStart = this.now()
       ;(this.queue.shift() as Waiter).grant()
     }
   }

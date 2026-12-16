@@ -812,6 +812,8 @@ test('a page image that fails shows the reason and a Retry button, not a broken 
   const failed = page.getByTestId('image-failed').first()
   await expect(failed).toContainText('Daily page limit used')
   await expect(failed).toHaveAttribute('title', /You used your 250 page views for today/)
+  // the starts are paced (about 1 s apart): wait until all three thumbnails were refused
+  await expect(page.getByTestId('image-failed')).toHaveCount(3)
   refuse = false
   await failed.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByTestId('image-failed')).toHaveCount(2) // the other two still wait for their own Retry
@@ -945,21 +947,24 @@ test('sign-in: code + PKCE, back on the same search, the access token on /api/*,
 
 // ---- the account's Lambda limit (release check of web-v0.3.0): page-request slots, gateway 429 ----
 
-test('a depth-100 grid never has more than 4 page requests in flight, and the thumbnails still load', async ({
+test('a depth-100 grid: page requests start about 1 s apart, at most 4 in flight, and all load', async ({
   page,
 }) => {
+  test.setTimeout(120_000)
   await mockApi(page, { search: [200, 'search-100.json'] })
   let inFlight = 0
   let most = 0
   let served = 0
+  const starts: number[] = []
   await page.route('**/api/page/**', async (route) => {
     // the <img> shows the fetched image (live: the /pages/ copy from the browser cache); only
     // the fetch is the broker request that the limit is for
     if (route.request().resourceType() !== 'fetch')
       return route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
+    starts.push(Date.now())
     inFlight++
     most = Math.max(most, inFlight)
-    await new Promise((r) => setTimeout(r, 250)) // a slow page copy
+    await new Promise((r) => setTimeout(r, 2500)) // a slow page copy: several overlap
     served++
     inFlight--
     await route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
@@ -968,7 +973,7 @@ test('a depth-100 grid never has more than 4 page requests in flight, and the th
   await page.goto('/?q=infrared&view=grid')
   await expect(page.locator('[role="listitem"][data-rank]').first()).toBeVisible()
   // the first cards: every mounted thumbnail ends up loaded, none waits for ever
-  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 20_000 }).toBe(0)
+  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 60_000 }).toBe(0)
   const first = served
   expect(first).toBeGreaterThan(4)
   // scroll to the end: the new cards queue up too
@@ -976,9 +981,12 @@ test('a depth-100 grid never has more than 4 page requests in flight, and the th
     await page.mouse.wheel(0, 4000)
     await expect(page.locator('[data-rank="100"]')).toBeVisible({ timeout: 500 })
   }).toPass({ timeout: 15_000 })
-  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 20_000 }).toBe(0)
+  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 60_000 }).toBe(0)
   expect(served).toBeGreaterThan(first)
   expect(most).toBeLessThanOrEqual(4)
+  expect(most).toBeGreaterThan(1) // slow copies overlap: the pacing does not serialize them
+  const gaps = starts.slice(1).map((t, i) => t - (starts[i] as number))
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(900) // timer jitter allowed
   await expect(page.getByTestId('image-failed')).toHaveCount(0)
 })
 
