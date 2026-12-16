@@ -110,6 +110,10 @@
     "@aws-cdk/custom-resources:logApiResponseDataPropertyTrueDefault": false,
     "@aws-cdk/customresources:installLatestAwsSdkDefault": false,
     "@aws-cdk/s3-notifications:addS3TrustKeyPolicyForSnsSubscriptions": true,
-    "@aws-cdk/core:bootstrapQualifier": "pdfrag"
+    "@aws-cdk/core:bootstrapQualifier": "pdfrag",
+    "pdf-rag:siteDomain": "dtic.vampirevampirevampire.com",
+    "pdf-rag:authDomain": "auth.dtic.vampirevampirevampire.com",
+    "pdf-rag:enableAuthDomain": false,
+    "pdf-rag:noindex": true
   }
 }
