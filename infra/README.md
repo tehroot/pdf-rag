@@ -109,14 +109,20 @@ Known limits (2026-12-15):
 
 | Order | Stack (construct id) | Tool | Resources |
 |---|---|---|---|
-| 0 | `pdf-rag-cdk-exec` | `aws cloudformation deploy` | managed policies `pdf-rag-cfn-exec`, `pdf-rag-cfn-exec-edge`, `pdf-rag-boundary` |
+| 0 | `pdf-rag-cdk-exec` | `aws cloudformation deploy` (parameters `ProtectedDistributionArns`, `ProtectedApiArns`) | managed policies `pdf-rag-cfn-exec`, `pdf-rag-cfn-exec-edge`, `pdf-rag-cfn-exec-api`, `pdf-rag-boundary` |
 | 1 | `CDKToolkit-pdfrag` | `cdk bootstrap --template bootstrap/bootstrap-template.yaml` | staging bucket, ECR repo (empty), 5 roles, SSM version parameter |
 | 2 | `pdf-rag-query-log` (`QueryLog`) | `cdk deploy` | bucket `pdf-rag-query-log-<account>-us-east-1` |
 | 3 | `pdf-rag-cert` (`Cert`) | `cdk deploy` | ACM certificate `dtic.…` + `auth.dtic.…` |
-| 4 | `pdf-rag-site` (`Site`) | `cdk deploy` | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution, headers policy, SPA function |
-| 5 | `pdf-rag-owner-auth` (`OwnerAuth`) | `cdk deploy` | user pool `pdf-rag-owner`, client `pdf-rag-web`, group `owner`, custom domain `auth.dtic.…` (when `pdf-rag:enableAuthDomain` is true) |
-| 6 | `pdf-rag-github` (`GithubDeploy`) | `cdk deploy` | roles `pdf-rag-github-deploy`, `pdf-rag-site-deploy` |
-| 7 | `pdf-rag-budget` (`Budget`) | `cdk deploy -c budgetUsd=N -c budgetEmail=ADDRESS` | budget `pdf-rag-monthly` |
+| 4 | `pdf-rag-owner-auth` (`OwnerAuth`) | `cdk deploy` | user pool `pdf-rag-owner`, client `pdf-rag-web`, groups `owner`, `members`, custom domain `auth.dtic.…` (when `pdf-rag:enableAuthDomain` is true) |
+| 5 | `pdf-rag-api` (`Api`) | `cdk deploy Api --exclusively --parameters OriginSecret=… --parameters AnonKeySecret=…` | table `pdf-rag-jobs`, Lambda `pdf-rag-api` + role `pdf-rag-api-lambda`, HTTP API `pdf-rag-api`, IAM user `pdf-rag-search-worker` |
+| 6 | `pdf-rag-site` (`Site`) | `cdk deploy Site --exclusively --parameters OriginSecret=…` (the same value as Api) | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution (`/map/*`, `/pages/*`, `/api/*`), headers policy, SPA function, API cache and origin-request policies |
+| 7 | `pdf-rag-dashboard` (`Dashboard`) | `cdk deploy` | dashboard `pdf-rag-api` (traffic view) |
+| 8 | `pdf-rag-github` (`GithubDeploy`) | `cdk deploy` | roles `pdf-rag-github-deploy`, `pdf-rag-site-deploy` |
+| 9 | `pdf-rag-budget` (`Budget`) | `cdk deploy -c budgetUsd=N -c budgetEmail=ADDRESS` | budget `pdf-rag-monthly` |
+
+Dependencies: `Api` → `OwnerAuth` (pool ids); `Site` → `Api` (the `/api/*` origin), `Cert`;
+`Dashboard` → `Api`, `Site`. `Api` names the site bucket by its formula
+(`pdf-rag-site-<account>-<region>`), not by a reference, because `Site` depends on `Api`.
 
 Cross-stack values (certificate ARN, bucket name, distribution id) use
 `Fn::GetStackOutput`: a weak reference that CloudFormation reads at deploy time. If
@@ -129,11 +135,60 @@ a producer output changes (for example a new certificate), deploy its consumers 
 | site bucket | block public access, BucketOwnerEnforced, SSE-S3, TLS ≥ 1.2 only, versioning, old versions expire after 30 days, RETAIN | rollback of a bad deploy |
 | distribution | alias `dtic.…`, TLSv1.2_2021, http2and3, IPv6, redirect to https, compression on, CachingOptimized, PriceClass_100 (decision Q2), no WAF, no logging, no custom error pages | custom error pages would also hide missing map files |
 | `pdf-rag-site-headers` | HSTS 1 year + includeSubDomains, nosniff, frame DENY, referrer strict-origin-when-cross-origin, CSP (`lib/config.ts siteCsp`), X-Robots-Tag noindex (until launch, Q4) | roman's set; a policy, not a function (Q1, no invocation cost) |
-| `pdf-rag-site-spa` | viewer-request on the default behavior only: a path whose last segment has no `.` → `/index.html` | client routes; never on `/map/*` |
+| `pdf-rag-site-spa` | viewer-request on the default behavior only: a path whose last segment has no `.` → `/index.html`; never for `/api/`, `/map/`, `/pages/` | client routes |
+| `/api/*` behavior | HTTPS-only origin = the execute-api host, header `X-Origin-Verify` (NoEcho parameter `OriginSecret`), cache policy `pdf-rag-api` (Authorization in the key, TTL 0–1 s), origin-request policy `pdf-rag-api` (`CloudFront-Viewer-Address`, `Content-Type`, `Accept`, all query strings, no Host), all methods, no SPA function | public-search-v2 §3; the Lambda refuses a request without the header (403) |
+| `/pages/*` behavior | the bucket (no origin path), CachingOptimized, no SPA function; objects carry `immutable` | page images made by the worker |
+| query log in the site bucket | `log/account/` kept, `log/anonymous/` expires after 90 days (decision Q5); never served | public-search-v1 §4.6 |
+| `pdf-rag-jobs` | on demand, PK `id`, TTL `ttl`, deletion protection, RETAIN; GSI `dispatch-lease` (`dispatch`, `lease_until`, KEYS_ONLY, sparse) | roman's JobsTable |
+| `pdf-rag-api` Lambda | Python 3.13, arm64, 256 MB, 15 s; code `cloud/src/pdfrag_cloud` (no `worker.py`); log group 30 days | the 12 s wait + margin |
+| `pdf-rag-api` HTTP API | 5 routes, no authorizer (the Lambda checks tokens), stage 10 rps / burst 20, `GET /api/health` 2 / 5; no access log (it needs account-wide log-delivery rights on the shared account) | roman's throttles |
+| `pdf-rag-search-worker` | IAM user, inline policy: `GetItem`/`UpdateItem` on the table, `Query` on `dispatch-lease`, `PutObject` on `pages/*` and `log/*`; no access key in the template; boundary | roman's WorkerUser |
 | `pdf-rag-owner` pool | Essentials, no self sign-up, TOTP MFA required (no SMS), password ≥ 14, deletion protection, RETAIN; login domain `auth.dtic.…` only (no prefix domain, Q3) | corpus-map-heatmap-v1 §5.2 (A1) |
 | `pdf-rag-web` client | public, code grant + PKCE, access + ID token 15 min, refresh 12 h; callback = logout = `https://dtic.…/` and `http://localhost:5175/` (web/ dev server) | sign-in lands on the query page |
 | query log bucket | as the site bucket, no expiry | public-search-v1 §4.6; D7 |
 | `pdf-rag-monthly` | \$10, filter `user:project$pdf-rag`, e-mail at 80 % actual and 100 % forecast | |
+
+## Public search API (`pdf-rag-api`, public-search-v2)
+
+```mermaid
+flowchart LR
+  B[browser] -- "/api/*" --> CF[CloudFront] -- "X-Origin-Verify,<br/>CloudFront-Viewer-Address" --> API["HTTP API → Lambda pdf-rag-api"]
+  API -- "TransactWriteItems:<br/>quota + queue slot + job" --> T[("pdf-rag-jobs")]
+  W["pdf-rag-search-worker (C240)"] -- "poll 1 s, claim, renew, finish" --> T
+  W -- "127.0.0.1:8085" --> SS[server-search]
+  W -- "PutObject pages/, log/" --> S3[(site bucket)]
+  CF -- "/pages/*" --> S3
+```
+
+| Concept | Where | Notes |
+|---|---|---|
+| tiers: owner 2,500 / 50,000, member 500 / 20,000, anonymous 250 / 10,000 per day (searches / pages + overlays) | `cloud/src/pdfrag_cloud/jobs.py`, Lambda env `LIMIT_<TIER>_<SEARCHES|PAGES>` to override | anonymous key = HMAC(`AnonKeySecret`, UTC day + IPv6 /64 or IPv4 address) |
+| queue caps: members + anonymous share 20, the owner has a reserve of 10 | counters `a#queue`, `a#owner` | the worker's heartbeat reconciles a counter that leaks |
+| owner first | index classes `o`, `m`, `a`, polled in that order | roman's dispatch classes |
+| token check | `cloud/src/pdfrag_cloud/jwt.py` | RS256 only, kid from the JWKS, exact PKCS#1 v1.5, iss, `token_use=access`, `client_id`, exp/iat/nbf; a bad token is 401, never anonymous |
+| request checks | `cloud/src/pdfrag_cloud/schema.py` + `request_schemas.json` | copied from `openapi/search-v1.yaml` by `cloud/tools/build_schemas.py`; a test fails on drift |
+| home offline | heartbeat item `workers` older than 90 s | 503 `home_offline`, nothing queued |
+
+Secrets (NoEcho parameters, roman's model): `OriginSecret` of `pdf-rag-api` = `OriginSecret`
+of `pdf-rag-site`, and `AnonKeySecret`, each from `openssl rand -hex 32`, given at the first
+deploy only; later deploys and change sets keep the previous values. A `--parameters`
+prefix must be the STACK NAME (`pdf-rag-api:OriginSecret=…`), not the construct id; with one
+stack per deploy (`--exclusively`) use no prefix. To rotate the origin secret, deploy `Api`
+and `Site` with the new value in the same session (requests fail with 403 between the two).
+
+### Search worker on the C240 (each step needs the user's go)
+
+The procedure is in [docs/runs/p5-api/README.md](../docs/runs/p5-api/README.md) "Step A7
+procedure": system user `pdf-rag-worker`, a root-owned venv in `/opt/pdf-rag-search-worker`
+with hash-pinned dependencies (`deploy/search-worker/requirements.txt`), the env file
+`/etc/pdf-rag/search-worker.env` (root:root 0600, read by systemd only), and the sandboxed unit
+`deploy/search-worker/pdf-rag-search-worker.service` (the model is roman's `roman-cloud-worker`).
+
+The worker needs outbound HTTPS to DynamoDB and S3 us-east-1 only (roman's LAB egress
+rules for both exist) and `server-search` on `127.0.0.1:8085`.
+Each heartbeat reports whether `server-search` answers `/healthz`; the broker counts only a
+ready worker as online. Rotate the key as roman does (create the new key, update the env file,
+restart, delete the old key).
 
 ## Site deploy (GitHub Actions)
 
@@ -177,9 +232,16 @@ hold the account id, and secrets are masked in the public logs.
 
 ## Map publish (operator, SSO; each publish needs the user's go)
 
-The map build (P1) writes a generation to `/tank/map/<gen>/` on the C240. Only its
-publish set goes to S3: `meta.json`, `tiles/`, `pages/`, `docs.bin`. Never
-`lookup.bin` (server side only) or `build_report*`. No GitHub role can write `map/`.
+The map build (P1) writes a generation to `/tank/map/<gen>/` on the C240: `meta.json`,
+`docs.bin`, `tiles/`, `pages/`, and next to them `lookup.bin` and `build_report.*`. Only the
+publish set goes to S3: `meta.json`, `docs.bin`, `tiles/`, `pages/`. Never `lookup.bin`
+(server side only) or `build_report.*`. The staging copy therefore uses an INCLUDE filter
+(a new file in the generation stays out until it is added here). `index.json` and
+`meta.json` are the only JSON files of a generation; everything else is `.bin`. No GitHub
+role can write `map/`.
+
+First publish: g1 on 2026-12-16 by the coordinator (user's go) with this filter: 3,773
+objects, 45 MB; `lookup.bin` gives 403 at CloudFront; `map/current.json` last.
 
 Rules:
 
@@ -199,25 +261,30 @@ Rules:
 ```bash
 export AWS_PROFILE=pdf-rag AWS_REGION=us-east-1
 GEN=g1
-SRC=/tank/map/$GEN/publish_set          # path from worker A's build (P1 §4.1)
+SRC=/tank/map/$GEN                      # the generation folder of the map build (P1 §4.1)
 BUCKET=$(aws cloudformation describe-stacks --stack-name pdf-rag-site \
   --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
 DIST=$(aws cloudformation describe-stacks --stack-name pdf-rag-site \
   --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" --output text)
 
-# 1. Stage a copy: the publish set only, .bin files gzipped (gzip -n: no name or time in the header).
+# 1. Stage a copy: the publish set only (include filter), .bin files gzipped
+#    (gzip -n: no name or time in the header).
 STAGE=$(mktemp -d)
-rsync -a --exclude 'lookup.bin' --exclude 'build_report*' "$SRC/" "$STAGE/$GEN/"
+rsync -a --include 'meta.json' --include 'docs.bin' --include 'tiles/***' --include 'pages/***' \
+  --exclude '*' "$SRC/" "$STAGE/$GEN/"
+test -z "$(find "$STAGE" -name 'lookup.bin' -o -name 'build_report*')"   # must print nothing and pass
+# only .bin and .json files may go up (index.json and meta.json are the only JSON files)
+test -z "$(find "$STAGE/$GEN" -type f ! -name '*.bin' ! -name '*.json')"
 find "$STAGE/$GEN" -name '*.bin' -print0 | while IFS= read -r -d '' f; do
   gzip -9 -n -c "$f" > "$f.gz" && mv "$f.gz" "$f"
 done
-test -z "$(find "$STAGE" -name 'lookup.bin' -o -name 'build_report*')"   # must print nothing and pass
 
-# 2. Upload: .bin (gzip) and the rest (JSON), both immutable. No --delete.
+# 2. Upload: .bin (gzip) and the JSON files, both immutable. No --delete.
 aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*' --include '*.bin' \
   --content-type application/octet-stream --content-encoding gzip \
   --cache-control 'public, max-age=31536000, immutable' --no-progress
-aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*.bin' \
+aws s3 sync "$STAGE/$GEN" "s3://$BUCKET/map/$GEN/" --exclude '*' --include '*.json' \
+  --content-type application/json \
   --cache-control 'public, max-age=31536000, immutable' --no-progress
 
 # 3. Check: object count and size; no lookup.bin.
@@ -280,8 +347,11 @@ new template. Then show the diff to the user before `cdk bootstrap`.
 
 `bootstrap/exec-policy.yaml` permits only the resource types of the stacks above, in
 two managed policies (one managed policy holds at most 6,144 characters):
-`pdf-rag-cfn-exec` (CloudFormation reads, SSM, S3, Cognito, budgets, IAM) and
-`pdf-rag-cfn-exec-edge` (ACM, CloudFront). When a new resource type joins a pdf-rag
+`pdf-rag-cfn-exec` (CloudFormation reads, SSM, S3, Cognito, budgets, IAM roles),
+`pdf-rag-cfn-exec-edge` (ACM, CloudFront) and `pdf-rag-cfn-exec-api` (DynamoDB, Lambda,
+API Gateway, logs, dashboard, the worker IAM user). roman's HTTP API has no `project` tag:
+it is protected by ARN (stack 0 parameter `ProtectedApiArns`: the API and `<api>/*`), like
+roman's distribution (`ProtectedDistributionArns`). When a new resource type joins a pdf-rag
 stack (P5: EC2, SSM, CloudWatch Logs), add its actions with a name or tag scope, run
 IAM Access Analyzer `validate-policy`, check the size, and update stack 0 (with a
 go). A new policy ARN also needs `cdk bootstrap` again with the full

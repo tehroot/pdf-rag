@@ -1,8 +1,10 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import { ApiStack } from '../lib/api-stack';
 import { BudgetStack } from '../lib/budget-stack';
 import { CertStack } from '../lib/cert-stack';
+import { DashboardStack } from '../lib/dashboard-stack';
 import { BOUNDARY_POLICY_NAME, siteCsp } from '../lib/config';
 import { GithubDeployStack } from '../lib/github-deploy-stack';
 import { OwnerAuthStack } from '../lib/owner-auth-stack';
@@ -171,15 +173,17 @@ describe('CertStack + SiteStack', () => {
     });
   });
 
-  test('bucket policy: CloudFront reads site/* and map/* of this distribution only', () => {
+  test('bucket policy: CloudFront reads site/*, map/*, pages/* of this distribution only', () => {
     const pol = Object.values(ts.findResources('AWS::S3::BucketPolicy'))[0] as any;
     const st = pol.Properties.PolicyDocument.Statement;
-    const read = st.find((s: any) => s.Sid === 'CloudFrontReadsSiteAndMapOnly');
+    const read = st.find((s: any) => s.Sid === 'CloudFrontReadsSiteMapPagesOnly');
     expect(read.Action).toBe('s3:GetObject');
     expect(read.Principal).toEqual({ Service: 'cloudfront.amazonaws.com' });
     const res = JSON.stringify(read.Resource);
     expect(res).toContain('/site/*');
     expect(res).toContain('/map/*');
+    expect(res).toContain('/pages/*');
+    expect(res).not.toContain('/log/'); // the query log is never served
     expect(res).not.toMatch(/"\/\*"/); // never the whole bucket
     expect(read.Condition.StringEquals['AWS:SourceArn']).toBeDefined();
     // no other Allow (CDK's own OAC grant is suppressed by the imported view)
@@ -198,10 +202,11 @@ describe('CertStack + SiteStack', () => {
     expect(originPaths.sort()).toEqual(['', '/site']);
     expect(d.DefaultCacheBehavior.FunctionAssociations).toHaveLength(1);
     expect(d.DefaultCacheBehavior.ViewerProtocolPolicy).toBe('redirect-to-https');
-    expect(d.CacheBehaviors).toHaveLength(1);
-    expect(d.CacheBehaviors[0].PathPattern).toBe('/map/*');
-    expect(d.CacheBehaviors[0].FunctionAssociations).toBeUndefined();
-    expect(d.CacheBehaviors[0].ResponseHeadersPolicyId).toEqual(d.DefaultCacheBehavior.ResponseHeadersPolicyId);
+    expect(d.CacheBehaviors.map((b: any) => b.PathPattern)).toEqual(['/map/*', '/pages/*']); // no API: no /api/*
+    for (const b of d.CacheBehaviors) {
+      expect(b.FunctionAssociations).toBeUndefined();
+      expect(b.ResponseHeadersPolicyId).toEqual(d.DefaultCacheBehavior.ResponseHeadersPolicyId);
+    }
   });
 
   test('headers: HSTS, nosniff, DENY, referrer policy, CSP with Cognito, noindex', () => {
@@ -232,6 +237,145 @@ describe('CertStack + SiteStack', () => {
     expect(run('/page/abc/12')).toBe('/index.html');
     expect(run('/assets/index-abc123.js')).toBe('/assets/index-abc123.js');
     expect(run('/favicon.svg')).toBe('/favicon.svg');
+    // never for the API or the bucket paths (today /api/search must not become index.html)
+    expect(run('/api/search')).toBe('/api/search');
+    expect(run('/api/page/abc/3')).toBe('/api/page/abc/3');
+    expect(run('/map/g1/tiles/0/0/0')).toBe('/map/g1/tiles/0/0/0');
+    expect(run('/pages/abc/3/512')).toBe('/pages/abc/3/512');
+  });
+
+  test('query log: anonymous records expire after 90 days, account records are kept', () => {
+    const b = (Object.values(ts.findResources('AWS::S3::Bucket'))[0] as any).Properties;
+    const rules = b.LifecycleConfiguration.Rules;
+    const anon = rules.find((r: any) => r.Id === 'anonymous-query-log-90d');
+    expect(anon).toMatchObject({ Prefix: 'log/anonymous/', ExpirationInDays: 90, Status: 'Enabled' });
+    expect(rules.filter((r: any) => r.ExpirationInDays !== undefined)).toHaveLength(1);
+  });
+});
+
+describe('ApiStack + Site /api/* + Dashboard', () => {
+  const app = new App();
+  const cert = new CertStack(app, 'C', { env, siteDomain: 'dtic.example.com', authDomain: 'auth.dtic.example.com' });
+  const api = new ApiStack(app, 'A', { env, userPoolId: 'us-east-1_TEST', userPoolClientId: 'client' });
+  const site = new SiteStack(app, 'S', {
+    env,
+    siteDomain: 'dtic.example.com',
+    certificate: cert.certificate,
+    contentSecurityPolicy: siteCsp('us-east-1', 'auth.dtic.example.com'),
+    noindex: true,
+    apiDomain: api.apiDomain,
+  });
+  const dash = new DashboardStack(app, 'D', {
+    env,
+    apiId: api.api.apiId,
+    functionName: api.fn.functionName,
+    distributionId: site.distribution.distributionId,
+  });
+  for (const st of [api, site]) {
+    iam.PermissionsBoundary.of(st).apply(iam.ManagedPolicy.fromManagedPolicyName(st, 'Boundary', BOUNDARY_POLICY_NAME));
+  }
+  const ta = Template.fromStack(api);
+  const ts = Template.fromStack(site);
+
+  test('job table: on demand, TTL, sparse KEYS_ONLY index dispatch-lease, protected', () => {
+    ta.hasResource('AWS::DynamoDB::Table', {
+      DeletionPolicy: 'Retain',
+      Properties: Match.objectLike({
+        TableName: 'pdf-rag-jobs',
+        BillingMode: 'PAY_PER_REQUEST',
+        DeletionProtectionEnabled: true,
+        TimeToLiveSpecification: { AttributeName: 'ttl', Enabled: true },
+        KeySchema: [{ AttributeName: 'id', KeyType: 'HASH' }],
+        GlobalSecondaryIndexes: [
+          {
+            IndexName: 'dispatch-lease',
+            KeySchema: [
+              { AttributeName: 'dispatch', KeyType: 'HASH' },
+              { AttributeName: 'lease_until', KeyType: 'RANGE' },
+            ],
+            Projection: { ProjectionType: 'KEYS_ONLY' },
+          },
+        ],
+      }),
+    });
+  });
+
+  test('Lambda: Python 3.13 arm64, 15 s, origin check enforced, secrets from NoEcho parameters', () => {
+    const fn = (Object.values(ta.findResources('AWS::Lambda::Function'))[0] as any).Properties;
+    expect(fn).toMatchObject({ Runtime: 'python3.13', Architectures: ['arm64'], Timeout: 15, Handler: 'pdfrag_cloud.api.handler' });
+    expect(fn.Environment.Variables.ORIGIN_CHECK).toBe('enforce');
+    expect(fn.Environment.Variables.ORIGIN_SECRET).toEqual({ Ref: 'OriginSecret' });
+    expect(fn.Environment.Variables.ANON_KEY_SECRET).toEqual({ Ref: 'AnonKeySecret' });
+    const params = ta.toJSON().Parameters;
+    expect(params.OriginSecret).toMatchObject({ NoEcho: true, MinLength: 32 });
+    expect(params.AnonKeySecret).toMatchObject({ NoEcho: true, MinLength: 32 });
+  });
+
+  test('HTTP API: 5 routes, no authorizer, stage 10 rps / burst 20, health 2 / 5', () => {
+    const keys = Object.values(ta.findResources('AWS::ApiGatewayV2::Route')).map((r: any) => r.Properties.RouteKey);
+    expect(keys.sort()).toEqual(
+      [
+        'GET /api/health',
+        'GET /api/jobs/{id}',
+        'GET /api/overlay/{request_id}/{doc_id}/{page}',
+        'GET /api/page/{doc_id}/{page}',
+        'POST /api/search',
+      ].sort(),
+    );
+    ta.resourceCountIs('AWS::ApiGatewayV2::Authorizer', 0);
+    ta.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      StageName: '$default',
+      DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 },
+      RouteSettings: { 'GET /api/health': { ThrottlingBurstLimit: 5, ThrottlingRateLimit: 2 } },
+    });
+  });
+
+  test('worker user: table, its index, pages/ and log/ only; no access key; boundary', () => {
+    ta.resourceCountIs('AWS::IAM::AccessKey', 0);
+    const user = Object.values(ta.findResources('AWS::IAM::User'))[0] as any;
+    expect(user.Properties.UserName).toBe('pdf-rag-search-worker');
+    expect(JSON.stringify(user.Properties.PermissionsBoundary)).toContain('policy/pdf-rag-boundary');
+    const pol = Object.values(ta.findResources('AWS::IAM::Policy')).find((p: any) => p.Properties.Users) as any;
+    const st = pol.Properties.PolicyDocument.Statement;
+    const actions = st.flatMap((s: any) => [].concat(s.Action));
+    expect(actions.sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 's3:PutObject'].sort());
+    const s3 = JSON.stringify(st.find((s: any) => s.Sid === 'PagesAndQueryLog').Resource);
+    expect(s3).toContain('/pages/*');
+    expect(s3).toContain('/log/*');
+    expect(s3).not.toContain('/site/');
+    expect(s3).not.toContain('/map/');
+    expect(JSON.stringify(st.find((s: any) => s.Sid === 'FindClaimableJobs').Resource)).toContain('/index/dispatch-lease');
+  });
+
+  test('Lambda role: no write to S3, pages/ read only, boundary', () => {
+    const role = (Object.values(ta.findResources('AWS::IAM::Role'))[0] as any).Properties;
+    expect(role.RoleName).toBe('pdf-rag-api-lambda');
+    expect(JSON.stringify(role.PermissionsBoundary)).toContain('policy/pdf-rag-boundary');
+    const fnPol = Object.values(ta.findResources('AWS::IAM::Policy')).find((p: any) => p.Properties.Roles) as any;
+    const acts = fnPol.Properties.PolicyDocument.Statement.flatMap((s: any) => [].concat(s.Action));
+    expect(acts.filter((a: string) => a.startsWith('s3:'))).toEqual(['s3:GetObject', 's3:ListBucket']);
+  });
+
+  test('site /api/*: HTTPS origin with X-Origin-Verify, viewer address forwarded, no Host, no SPA', () => {
+    const d = (Object.values(ts.findResources('AWS::CloudFront::Distribution'))[0] as any).Properties.DistributionConfig;
+    const b = d.CacheBehaviors.find((x: any) => x.PathPattern === '/api/*');
+    expect(b.FunctionAssociations).toBeUndefined();
+    expect(b.AllowedMethods).toContain('POST');
+    const o = d.Origins.find((x: any) => x.Id === b.TargetOriginId);
+    expect(o.CustomOriginConfig.OriginProtocolPolicy).toBe('https-only');
+    expect(o.OriginCustomHeaders).toEqual([{ HeaderName: 'X-Origin-Verify', HeaderValue: { Ref: 'OriginSecret' } }]);
+    const orp = (Object.values(ts.findResources('AWS::CloudFront::OriginRequestPolicy'))[0] as any).Properties
+      .OriginRequestPolicyConfig;
+    expect(orp.HeadersConfig.Headers).toContain('CloudFront-Viewer-Address');
+    expect(orp.HeadersConfig.Headers.map((h: string) => h.toLowerCase())).not.toContain('host');
+    const cp = (Object.values(ts.findResources('AWS::CloudFront::CachePolicy'))[0] as any).Properties.CachePolicyConfig;
+    expect(cp.MaxTTL).toBe(1);
+    expect(cp.ParametersInCacheKeyAndForwardedToOrigin.HeadersConfig.Headers).toEqual(['Authorization']);
+    expect(ts.toJSON().Parameters.OriginSecret).toMatchObject({ NoEcho: true });
+  });
+
+  test('dashboard pdf-rag-api exists', () => {
+    Template.fromStack(dash).hasResourceProperties('AWS::CloudWatch::Dashboard', { DashboardName: 'pdf-rag-api' });
   });
 });
 
@@ -320,6 +464,7 @@ describe('OwnerAuthStack', () => {
     });
     t.resourceCountIs('AWS::Cognito::UserPoolDomain', 0); // no domain until D1
     t.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'owner' });
+    t.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'members' });
   });
 
   test('client: public, code grant only, 15 min tokens, revocation on', () => {

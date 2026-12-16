@@ -1,0 +1,3 @@
+# The search-worker runtime dependency (cloud/pyproject.toml). Compile:
+#   uv pip compile --python-version 3.13 --python-platform x86_64-unknown-linux-gnu --generate-hashes requirements.in -o requirements.txt
+boto3>=1.35,<2

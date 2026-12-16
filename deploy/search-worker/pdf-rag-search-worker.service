@@ -1,0 +1,59 @@
+# pdf-rag public search: the home search-worker on the C240 (docs/runs/p5-api/README.md, step A7).
+# Template, not installed. Install only with the user's go:
+#   sudo install -m 644 -o root -g root pdf-rag-search-worker.service /etc/systemd/system/
+# Model: roman's live roman-cloud-worker.service on the same host (own user, root-owned env file
+# with mode 0600 read by systemd only, strict sandbox).
+[Unit]
+Description=pdf-rag public search: home search worker, DynamoDB job table -> server-search 127.0.0.1:8085 -> S3 (user pdf-rag-worker, sandboxed)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=pdf-rag-worker
+Group=pdf-rag-worker
+UMask=0077
+WorkingDirectory=/opt/pdf-rag-search-worker
+# HOME for botocore; the worker writes nothing there.
+StateDirectory=pdf-rag-search-worker
+Environment=HOME=/var/lib/pdf-rag-search-worker
+# PDF_RAG_JOBS_TABLE, PDF_RAG_SITE_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+# (IAM user pdf-rag-search-worker). root:root, mode 0600: systemd reads it before it drops to User=.
+EnvironmentFile=/etc/pdf-rag/search-worker.env
+ExecStart=/opt/pdf-rag-search-worker/.venv/bin/pdf-rag-search-worker --name c240 --search-url http://127.0.0.1:8085
+Restart=on-failure
+RestartSec=30
+Nice=5
+# Measured: roman's worker peaks at 122 MB. This worker holds at most 2 jobs (a result <= 350 KB,
+# a page PNG of a few MB).
+MemoryHigh=256M
+MemoryMax=384M
+TasksMax=64
+# --- sandbox (as roman-cloud-worker) ---
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+# The worker needs no file of the corpus, the Qdrant keys (/srv/pdf-rag/.env), roman's files or its
+# own key file (the key arrives as environment variables).
+InaccessiblePaths=-/srv -/tank -/etc/roman -/etc/pdf-rag -/opt/roman-pipeline
+
+[Install]
+WantedBy=multi-user.target
