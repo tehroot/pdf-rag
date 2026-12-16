@@ -81,6 +81,81 @@ Same origin, the production layout (plan §4.1, M6): `/map/current.json` =
 - The map view (deck.gl `OrthographicView` + `TileLayer`) loads lazily, after the search
   page (deck.gl is about 1 MB of the bundle).
 
+## Map selection (M7 step 1)
+
+- A click on a dot SELECTS its page: an orange ring, and a card at the bottom left with
+  "ACCESSION, page N" (page shard + `docs.bin`) and the topic terms ("no text" for a topic
+  without terms). **Open page**, Enter on the focused map, or a double click opens the page
+  (without `rid`). A click on a search mark selects its hit (its row stays marked); **Open**
+  opens it with `rid`.
+- Hover on a dot shows its topic terms.
+- Escape clears the selection, then leaves the full map; a click on the empty map clears it.
+- URL (U1): `sel=<page index>_<x>_<y>_<topic>` for a dot, `hit=<rank>` for a search mark.
+- **Document path (kind 2):** with `docpaths` listed in the generation's `relations.json`,
+  the selected page's (or hit's) document is drawn in page order as an orange line with end
+  marks; the card says "Document: N pages on the map". One `docpaths/{xx}.bin` GET per
+  document shard. `relations.json` 404 (or an unknown format version) = no relations.
+- **Topics filter (step 1b):** the **Topics** button opens a panel over the map. Words match
+  topics by term prefix (any word, or all words with the switch); a region adds its topics;
+  a checkbox each drops a wrong match. The chosen topics keep their color with the hit topics
+  of a search; the rest fade. A topic without terms ("no text") never matches a word but a
+  region can choose it. URL: `tq`, `tand=1`, `treg`, `topics=<ids>`.
+- **Relations (step 3):** the **Relations** button opens a panel over the map with the kinds
+  that the generation's `relations.json` lists: Similar pages (CMEG, teal lines from the
+  selected page to its 10 neighbors; 2 hops adds theirs, at most 200 lines), Same document
+  (the path), Related documents (CMDG: their pages and centers in violet, crimson when they
+  share identical pages), Topic links (the topic graph, only when the map is zoomed out;
+  off by default). Minimum strength (similarity for kind 1, strength for D and 3), scope
+  (all, the selected topic or region, the search hits). The card shows "N identical pages
+  elsewhere" (CMDU) with **Show identical pages**, the top related documents, and **Focus
+  this document** (its pages and its related documents' pages keep their color). URL: `rel`,
+  `rmin`, `hops`, `scope`, `doc`, `dups`. Never all edges at once.
+- Page positions by page index come from `positions/` (CMPO) when `relations.json` lists it,
+  else from the chain page shard → `docpaths` shard. `relations.json` is a mutable manifest:
+  fetched with revalidation, and new kinds can appear (unknown kinds are ignored).
+
+## The live broker (P5 step 5d)
+
+```mermaid
+flowchart LR
+  UI["SearchPage, PageView"] --> Q["queries.ts (TanStack)"]
+  Q --> C["client.ts: Authorization header,<br/>ApiFailure (code, limit, reset_at, Retry-After)"]
+  C --> J["jobs.ts settle(): 200 → body;<br/>202 → GET /api/jobs/{id} every 1 s, 120 s cap"]
+  A["auth/AuthProvider + oidc.ts (lazy chunk)"] -- "access token (token.ts)" --> C
+  IMG["RetryImage"] -- "&lt;img&gt; /api/page → 302; on error pageProbe()" --> C
+```
+
+- **Jobs.** `POST /api/search` and `GET /api/overlay/...` answer 200, or 202 `JobAccepted`
+  after 12 s; the client polls `GET /api/jobs/{job_id}` every second (a larger Retry-After
+  wins). A new query aborts the old poll (TanStack Query's signal). The client stops after
+  120 s ("The search takes longer than usual"). The broker has **no cancel route**: a job
+  that the client leaves still runs and still counts; the worker drops jobs older than 120 s.
+  "Waiting in the queue…" shows while the job is `queued`.
+- **Errors** (`search/messages.ts`): `unauthorized` → "Your sign-in has expired" (never a
+  silent anonymous retry); `quota_exceeded` → the limit and the reset time in local time;
+  `home_offline` → "Search is offline right now. The map still works."; `busy` → try again
+  (no automatic retry: only network faults are retried, a refused or failed job is not).
+- **Sign-in** (`src/auth/`): oidc-client-ts, authorization code + PKCE, public client.
+  `VITE_AUTH_ISSUER`, `VITE_AUTH_CLIENT_ID`, `VITE_AUTH_LOGIN_URL` at build time; empty =
+  no sign-in. The callback is `/` (the query page): the provider finishes the sign-in and
+  returns to the saved path. The broker accepts the **access** token only. The user (with
+  the refresh token, 12 h) is in this tab's sessionStorage; access tokens (15 min) renew
+  from the refresh token. Sign-out revokes the refresh token and goes through Cognito's
+  `/logout`. Dev sign-in works only on **http://localhost:5175/** (the registered dev
+  callback), not on 127.0.0.1.
+- **Status line** from `GET /api/health`: tier, searches used of the limit, the reset time;
+  page views only above 80 % of their limit; "offline". Nothing when the route does not
+  answer (the dev server has no `/api/health`).
+- **Depth:** `Results` 5 / 10 (`top_k`, URL `k`). `DEPTH_MAX` in `src/search/depth.ts` is
+  10 until P5 step 5b (depth 100) is on main; then 25, 50, 100 show.
+- **Page images** stay a plain `<img>` (decision for v1, Option A): an `<img>` sends no
+  token, so a signed-in person's page views count on the anonymous key (10,000 a day). A
+  failed image asks the same URL why (`fetch` with `redirect: 'manual'`) and shows the
+  reason with a **Retry** button, never a broken image. Later (Option B): fetch with the
+  token, then show the final `/pages/...` URL (needs a cacheable `/pages/*`).
+- The broker schemas (`JobAccepted`, `JobView`, `PageCopy`, `BrokerHealth`, the broker
+  error codes) are `x-broker-only` in `openapi/search-v1.yaml` (draft 5).
+
 ## Content-Security-Policy
 
 `csp.txt` (one line) is the CSP the built app needs; it is the source for the production
@@ -108,6 +183,11 @@ The Cognito dev callback is `http://localhost:5175/`; the dev server listens on
   opens its page (M6), the generation follows the response (L3); the CSP is active.
 - `tests/mapFormats.test.ts`: the map readers against fixtures that WORKER A's encoders
   (`mapbuild/formats.py`) wrote, so the byte layout is proven on both sides of P1/P3.
+- 5d in `e2e/mocked.spec.ts`: 202 polling, a new query stops the old polls, a failed job,
+  quota / offline messages, the status line and the logging notice, an overlay job, the
+  depth control, the image placeholder with Retry, and the sign-in against a mocked Cognito
+  (discovery, authorize with PKCE, token, the Bearer header, a 401, revoke and logout).
+  The e2e build has test `VITE_AUTH_*` values (`playwright.config.ts`).
 - `e2e/live.spec.ts` (local): one benchmark query end to end; checks that no search
   response in the browser has `internal`.
 
@@ -116,10 +196,15 @@ The Cognito dev callback is `http://localhost:5175/`; the dev server listens on
 ```
 dev/        brokerProxy.ts (+ test)       the dev stand-in for the broker
 src/app/    App (routes), Layout, tokens.css (light + dark from the system setting)
-src/api/    schema.gen.ts (generated), types, client (fetch + errors), queries (TanStack)
-src/search/ SearchPage, SearchBox, HitRow, URL state (?q, ?mode)
+src/api/    schema.gen.ts (generated), types, client (fetch + errors), jobs (202 + poll),
+            queries (TanStack)
+src/auth/   config (VITE_AUTH_*), token holder, AuthProvider, AccountMenu, oidc.ts (lazy)
+src/search/ SearchPage, SearchBox, HitRow, StatusLine, depth, messages,
+            URL state (?q, ?mode, ?k)
 src/overlay PageView (/page/:docId/:page?rid=&q=), OverlayCanvas, decode
-src/map/    formats.ts (CMTL / CMPG / CMDC readers), data.ts (fetches, generation rule),
+src/map/    formats.ts (CMTL / CMPG / CMDC readers), m7formats.ts (CMEG / CMDU / CMDG / CMDP,
+            topic graph), data.ts (fetches, generation rule, relations.json), selection.ts,
+            topicFilter.ts, TopicsPanel, SelectionCard,
             MapPane, MapView (deck.gl), marks.ts, view.ts, colors.ts
 dev/        mapStatic.ts (+ test): /map/* for dev and preview
 tests/      Vitest (jsdom for components)

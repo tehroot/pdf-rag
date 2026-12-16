@@ -26,6 +26,7 @@ the Claude Docs doc "Vector-space map and Xeon Phi search strategies" (Strategie
 | M4 | Tile format | A quadtree of small binary tiles + `meta.json`, immutable per generation. Reconsider PMTiles at 17 M. | 2026-12-15 |
 | M5 | Page → map lookup | A file per generation (`lookup.bin`, next to the tiles), loaded into `server-search` RAM. Not in the Qdrant payload. See §4.2. | 2026-12-15 |
 | M6 | Dot → page (map browse) | The page table of a generation (page index → point id, doc_id, page number) is public, published with the tiles. A click on any dot opens its page through `GET /v1/page`; no new `server-search` route. Possible because all documents are public (D10 closed). | 2026-12-15 |
+| M7 | Relationships on the map | Three edge kinds per generation: page similarity (k nearest in the 320-dim space), document paths (page order), topic graph; plus document-level relations derived from them, and a filter panel. Citations (from text) and co-search (from traffic) wait. See §4.5. | 2026-12-16 |
 | L1 | The page of a hit | The best matching page hit from fusion, else `page_start`. `SearchHit` carries the page number (core change). See §4.3. | 2026-12-15 |
 | L2 | Coordinates per hit | The public mapper in `server-search` adds `map: {x, y, topic}` per hit, or `null` ("not on map"). | 2026-12-15 |
 | L3 | Map generation | A `map_generation` field, separate from the index `generation`. The broker result cache key includes it. | 2026-12-15 |
@@ -565,6 +566,316 @@ their prefetch vectors depend on the other pages in the ingest batch. They also 
 rerank work. Proposed later ticket: strip the padding rows in the sidecar at ingest,
 and measure the effect on recall with the 50 benchmark queries. M1 is not affected
 (zero rows do not change the direction of the mean).
+
+### 4.5 Relationships between pages and documents (M7, decided 2026-12-16)
+
+The user wants lines between the dots, and a way to filter the map view by the
+relationships between documents. Kinds 1–3 now; 4 and 5 later.
+
+```mermaid
+flowchart LR
+  S["page summaries g1 (935k × 320)"] -- "FAISS GPU kNN, k = 10 (A4500)" --> E1["1 page edges<br/>page → 10 nearest pages + similarity"]
+  PT["page table (public, M6)"] --> E2["2 document paths<br/>page order inside a document"]
+  E1 -- "aggregate per topic pair" --> E3["3 topic graph<br/>967 nodes, weighted links"]
+  E1 -- "aggregate per document pair" --> ED["document relations<br/>doc → top related docs + strength"]
+  E1 & E2 & E3 & ED --> UI["web/: edge layers + filter panel"]
+  TX["chunk text"] -. "later: kind 4, citations (text extraction, no user data)" .-> UI
+  QL["query log"] -. "later: kind 5, co-search (needs traffic, P4)" .-> UI
+```
+
+| # | A line means | Built by | Public file (immutable per generation) | Size at g1 (estimate) |
+|---|---|---|---|---|
+| 1 | the two pages are near in the real 320-dim space (cosine), not only on the 2-D map | `mapbuild edges` (FAISS GPU, exact or IVF with recall ≥ 0.99, measured) | `edges/{shard}.bin`, by page index like `pages/` | k = 10: 9.3 M edges, about 47 MB (u32 page index + u8 similarity) |
+| 2 | next page of the same document | `mapbuild docpaths`: the page table maps page → document only, and the page positions are spread over the tiles, so the browser cannot build a document's path from the existing files (found by worker B, 2026-12-16) | `docpaths/{00..ff}.bin` (CMDP), sharded by the first byte of `doc_id`: a document index (doc_id, first record, page count) + 16 B page records in page order (page number, page index, x, y, topic) | about 15 MB, about 58 KB per shard: one GET per selected document |
+| 3 | two topics are related: the share of kind-1 edges between them | `mapbuild topic-graph` | `topic_graph.json` | 967 nodes, a few thousand weighted links, < 1 MB |
+| D | two documents are related: the number of kind-1 edges between their pages, normalized by their page counts | `mapbuild doc-graph` | `doc_graph.bin` (per document: the top 20 related documents + strength) | 12,163 × 20, about 1.5 MB |
+
+Interaction (accepted 2026-12-16): a click on a dot **selects** it (a ring and a card:
+"page N of ACCESSION", the topic terms or "no text", Open page / Clear); Enter, a double
+click or the card's button opens the page. This changes M6 ("a click opens"). A hover
+shows the topic terms. The relations panel is an overlay inside the map, toggled from the
+map bar, and shows only the kinds whose files exist in `meta.json`.
+
+Display rules (all edges at once are an unreadable blot of 9 M lines):
+
+- On selection: a selected dot shows its 10 page edges; a selected document shows its page
+  path and its related documents (their pages highlighted, their centers linked).
+- At low zoom: the topic graph between topic centers (line width = strength).
+- For a search: the edges among the current hits only.
+- A page edge that crosses the map shows where the 2-D layout misleads (the layout keeps
+  only about 19.5 % of the true 15 nearest neighbours).
+
+Filter panel (web/, URL state as U1):
+
+| Filter | Effect |
+|---|---|
+| relation kinds | show or hide: similar pages, same document, related documents, topic links |
+| minimum strength | a slider on the similarity (kind 1) or the relation strength (D, 3) |
+| hops | 1 or 2 hops from the selection (2 hops = neighbors of neighbors, capped) |
+| scope | all, the selected topic, the selected region, the current search hits |
+| document focus | a selected document: its pages, its path, its related documents; others fade |
+
+Formats: worker A writes the byte layouts into this section before the code, as for
+CMTL/CMPG/CMDC; the build runs on the A4500 for g1 (a g1 extension, no new layout or
+topics). Publish: the same operator step as the tiles, `map/g1/` gets the new files,
+then nothing else changes (`current.json` stays g1).
+
+#### 4.5.1 M7 file formats (worker A, 2026-12-16; P1 writes them, `web/` reads them)
+
+All numbers are little-endian. "Page index" is the M6 page index (Hilbert order, the
+`pages/` shards); "doc index" is the position of a document in `docs.bin` (sorted by
+`doc_id` bytes). Each file has a header with a magic and a version; a change needs a new
+version number. The body is a struct of arrays, so each u32 block starts at a 4-byte
+boundary and the browser can map it as a `Uint32Array` without a copy.
+
+Measured on g1 before the build (20,000 pages, exact): the nearest-neighbor cosine
+similarity is 0.60–1.0 (median 0.90 at rank 1, 0.83 at rank 10). **About 11 % of the pages
+have at least one exact duplicate** (another page with the same summary, cosine
+≥ 0.99999), and about 10 % of all edges join exact duplicates (very likely blank and
+repeated pages, and duplicate documents). An exact search of all pages takes about 1 min on
+the A4500, so the build uses exact kNN (FAISS `GpuIndexFlatIP`), not IVF.
+
+**Exact-duplicate groups** (coordinator review 2026-12-16): pages with cosine
+$\ge 0.99999$ are the same page content. The build does not spend neighbor slots on them:
+
+```mermaid
+flowchart LR
+  X["summaries by page index"] -- "pass 1: exact kNN, k = 64" --> P["pairs with cosine ≥ 0.99999"]
+  P -- "connected components" --> G["groups; group id = smallest page index"]
+  G --> R["dedup index: unique pages + the group id page of each group"]
+  X -- "pass 2: exact kNN against the dedup index, k + 2" --> N["drop the own page / own group → k distinct neighbors"]
+```
+
+- Each page gets $k$ distinct neighbors (no padding at g1). A neighbor that is a group is
+  its group id page; `dup_group` and `dup_groups.bin` give the other members ("N identical
+  pages").
+- The build report gives the group count, the largest group, the pages in groups, the top
+  10 groups with one example page each, and `missed_duplicate_links` (pass-2 neighbors
+  still $\ge 0.99999$: a group that pass 1 did not join; must be 0).
+
+**Page edges CMEG, version 1 (kind 1).** `edges/{s}.bin`, the same shards as `pages/`:
+shard $s$ holds the pages with page index $4096 s$ to $4096 s + 4095$.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMEG` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | $k$, u16: edges per page (10 at g1) |
+| 8 | 4 | first page index of the shard, u32 |
+| 12 | 4 | $n$, u32: pages in the shard |
+| 16 | 4 | $lo$, f32: similarity at $q = 0$ (0.5 at g1) |
+| 20 | 4 | $hi$, f32: similarity at $q = 255$ (1.0 at g1) |
+| 24 | $4nk$ | neighbor page indices, u32, row-major: page $i$ has entries $ik$ … $ik + k - 1$ |
+| $24 + 4nk$ | $4n$ | `dup_group`, u32 per page: the group id (smallest page index of its exact-duplicate group, the page itself for the group id page), `0xFFFFFFFF` if the page is unique |
+| $24 + 4nk + 4n$ | $nk$ | similarities, u8, the same order as the neighbors |
+
+- The $k$ neighbors of a page are its $k$ nearest distinct page contents by cosine of the
+  summaries (own page and own group excluded, a group counted once as its group id page),
+  sorted by similarity (high first), ties by page index (low first). Edges are directed:
+  the reverse edge is not guaranteed. An empty slot is `0xFFFFFFFF` with $q = 0$.
+- Similarity: $q = \mathrm{round}\left(255 \cdot \mathrm{clamp}\left(\frac{s - lo}{hi - lo}, 0, 1\right)\right)$
+  (round half up); decode $s \approx lo + q \cdot (hi - lo) / 255$; step about 0.002.
+- Size: $24 + 54 \cdot 4096$ = 221,208 B per full shard; 229 shards, about 50.5 MB at g1.
+
+Golden vector (2 pages, $k = 3$, first page index 4096, $lo = 0.5$, $hi = 1.0$), 62 bytes:
+
+| Page | Neighbors | `dup_group` | Similarities | $q$ |
+|---|---|---|---|---|
+| 4096 | 7, 4097, none | 4096 | 1.0, 0.75, (0) | 255, 128, 0 |
+| 4097 | 1, 2, 3 | none | 0.9, 0.5, 0.6 | 204, 0, 51 |
+
+```text
+434d45470100030000100000020000000000003f0000803f0700000001100000
+ffffffff01000000020000000300000000100000ffffffffff8000cc0033
+```
+
+(The second row is not sorted by similarity: the vector tests the byte layout only.)
+
+**Duplicate groups CMDU, version 1.** `dup_groups.bin`, one file (CSR): the members of each
+group, so the UI can list "N identical pages" without loading all edge shards.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMDU` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | reserved = 0 |
+| 8 | 4 | $G$, u32: groups |
+| 12 | 4 | $M$, u32: pages in groups |
+| 16 | $4G$ | group ids, u32, ascending |
+| $16 + 4G$ | $4(G + 1)$ | offsets, u32: group $j$ has members $[off_j, off_{j+1})$ |
+| $20 + 8G$ | $4M$ | member page indices, u32, ascending inside a group |
+
+Golden vector (groups 3 = {3, 9} and 4096 = {4096, 4100, 5000}), 56 bytes:
+
+```text
+434d445501000000020000000500000003000000001000000000000002000000
+050000000300000009000000001000000410000088130000
+```
+
+**Topic graph (kind 3).** `topic_graph.json`:
+
+```json
+{"format": "cmtopicgraph", "version": 1, "generation": "g1", "k": 10,
+ "weight": "w = (n_ab / (k s_a) + n_ba / (k s_b)) / 2",
+ "threshold": {"top_per_topic": 5, "min_w": 0.02},
+ "nodes": [{"id": 0, "region": 3, "size": 932, "center": [0.41, 0.63], "self": 0.71}],
+ "links": [{"a": 0, "b": 17, "w": 0.083, "n": 1547}]}
+```
+
+- $n_{ab}$ = kind-1 edges from pages of topic $a$ to pages of topic $b$; $s_a$ = pages
+  of topic $a$. The weight $w$ is the mean of the two directional shares: the share of
+  $a$'s edges that point into $b$, and the reverse. $w \in [0, 1]$. `n` = $n_{ab} + n_{ba}$.
+- `self` = $n_{aa} / (k s_a)$: the share of a topic's edges that stay inside it
+  (cohesion). `center` and `region` are the values of `meta.json`.
+- A link is kept if it is among the 5 strongest links of $a$ or of $b$, or if
+  $w \ge 0.02$; so each topic has at least one link. Links have $a < b$ and are sorted by
+  $w$ (high first). The build report gives the link count and the density. (Proposal:
+  the values change after the first data if the graph is too dense or too sparse.)
+
+**Document relations CMDG, version 1 (kind D).** `doc_graph.bin`, one file.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMDG` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | $m$, u16: slots per document (20 at g1) |
+| 8 | 4 | $c$, u32: documents (= the entry count of `docs.bin`) |
+| 12 | 4 | reserved = 0 |
+| 16 | $4cm$ | related doc indices, u32, row-major: document $d$ has slots $dm$ … $dm + m - 1$ |
+| $16 + 4cm$ | $2cm$ | strength, u16, the same order: $q = \mathrm{round}(65535 \cdot w)$, round half up |
+| $16 + 6cm$ | $2cm$ | `dup`, u16, the same order: the exact-duplicate groups the two documents share (capped at 65535); > 0 = "duplicate", not only "related" |
+
+- Strength of documents $a$ and $b$: $w = \frac{1}{2}\left(\frac{e_{ab}}{k p_a} + \frac{e_{ba}}{k p_b}\right)$,
+  with $e_{ab}$ = kind-1 edges from pages of $a$ to pages of $b$ and $p_a$ = pages of $a$.
+  The mean of the two directional shares, the same rule as the topic graph. $w \in [0, 1]$;
+  $w = 1$ means that all edges of both documents point into the other one (for example a
+  duplicate document). A large document beside a small one does not get a high strength
+  only because of its size.
+- An edge to a group id page counts once for each document of the group (all copies of a
+  page get the relation, not only the one with the smallest page index).
+- **Common groups:** a group in more than 20 documents (blank pages, standard forms) is
+  common content, not a sign that documents are related. The document graph leaves it out:
+  edges from or to its pages do not count, and it is not a shared duplicate. The report
+  gives their count. (The topic graph keeps all edges.)
+- The slots hold the related documents with $e_{ab} + e_{ba} \ge 2$ (one edge alone is
+  noise) or `dup` > 0, $b \ne a$, sorted by strength (high first), ties by doc index (low
+  first). Empty slot: `0xFFFFFFFF` with $q = 0$ and `dup` 0. The relation is symmetric in
+  $w$, but each document keeps only its own top $m$.
+- Size: $16 + 8 \cdot 20 \cdot 12{,}163$ = 1,946,096 B at g1.
+
+Golden vector (3 documents, $m = 2$), 64 bytes:
+
+| Doc | Slots | Strength | $q$ | `dup` |
+|---|---|---|---|---|
+| 0 | 1, empty | 0.5, (0) | 0x8000, 0 | 3, 0 |
+| 1 | 0, 2 | 0.5, 0.25 | 0x8000, 0x4000 | 3, 0 |
+| 2 | 1, 0 | 1.0, 0.125 | 0xFFFF, 0x2000 | 0, 1 |
+
+```text
+434d444701000200030000000000000001000000ffffffff0000000002000000
+01000000000000000080000000800040ffff0020030000000300000000000100
+```
+
+**Document paths CMDP, version 1 (kind 2).** The page table maps page → document only, and
+the positions are spread over the tiles, so the path of a document needs its own file
+(found by worker B). `docpaths/{00..ff}.bin`: 256 shards by the first byte of `doc_id`
+(two lower-case hex digits).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMDP` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | record size, u16 = 16 |
+| 8 | 4 | $D$, u32: documents in the shard |
+| 12 | 4 | $P$, u32: page records in the shard |
+| 16 | $24D$ | document index, sorted by `doc_id` bytes (binary search): `doc_id` 16 B, first record u32 (an index into the records of this shard), page count u32 |
+| $16 + 24D$ | $16P$ | page records, per document in page-number order: page number u32, page index u32, x u16, y u16, topic u16, reserved u16 = 0 |
+
+- x and y are the u16 values of `lookup.bin` ($x = u / 65535$, map space, y down).
+- About 15.3 MB in total at g1 (shards 25–128 KB, median 43 pages per document, largest
+  1,765 pages). Page numbers are unique inside a document (checked: 0 repeats).
+
+Golden vector (document `0123abcd-…-00000000000a` with pages 1 and 2, document
+`f0e1d2c3-…-655443322110` with page 4), 112 bytes:
+
+| Document | Page number | Page index | x | y | Topic |
+|---|---|---|---|---|---|
+| `0123abcd…` | 1 | 5 | 16384 | 16384 | 7 |
+| `0123abcd…` | 2 | 9 | 0 | 65535 | 7 |
+| `f0e1d2c3…` | 4 | 4096 | 65535 | 0 | 42 |
+
+```text
+434d44500100100002000000030000000123abcd00005000800000000000000a
+0000000002000000f0e1d2c3b4a559688776655443322110020000000100000001000000
+05000000004000400700000002000000090000000000ffff070000000400000000100000
+ffff00002a000000
+```
+
+**Page positions CMPO, version 1.** The browser needs the map position of each neighbor of
+an edge by page index, and no public file gives it (the tiles are by area, `lookup.bin` is
+server side; found by worker B). `positions/{s}.bin`, the same shards as `pages/` and
+`edges/` (shard $s$ = page index $4096 s$ … $4096 s + 4095$).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `CMPO` |
+| 4 | 2 | format version, u16 = 1 |
+| 6 | 2 | record size, u16 = 8 |
+| 8 | 4 | first page index of the shard, u32 |
+| 12 | 4 | $n$, u32: pages in the shard |
+| 16 | $8n$ | per page, in page index order: x u16, y u16 (the `lookup.bin` fixed point, $x = u / 65535$), topic u16, reserved u16 = 0 |
+
+- 32,784 B per full shard; 229 shards, 7,482,336 B at g1. The values are the same as in
+  `lookup.bin` and `docpaths/` (the build reads them from the published `lookup.bin`).
+
+Golden vector (first page index 4096; pages (16384, 49151, topic 7) and (65535, 0, topic
+966)), 32 bytes:
+
+```text
+434d504f0100080000100000020000000040ffbf07000000ffff0000c6030000
+```
+
+**Relations manifest (public), `relations.json`.** `meta.json` of a generation is immutable
+(CloudFront serves `map/g1/*` with a one-year `immutable` cache), so it cannot announce the
+M7 files. The browser reads `relations.json` in the generation folder; **a 404 means "no
+relations for this generation"**, so older generations keep working. Built by
+`mapbuild relations` from `m7.json`.
+
+**Cache rule (coordinator, 2026-12-16, before any released client read it):**
+`relations.json` is a **mutable** manifest, because kinds can be added to a generation
+later (positions now, citations later). Serve it with `Cache-Control: no-cache`
+(revalidated by ETag) and invalidate it on each update. The data files it lists stay
+immutable (one-year `immutable` cache); a new kind adds new files and never changes old
+ones. The manifest carries `"cache_rule"` with this text.
+
+```json
+{"format": "cmrelations", "version": 1, "generation": "g1",
+ "hash_rule": "sha256 = of the file; for a folder: sha256 of the concatenated lower-case hex sha256 of its files in shard order",
+ "cache_rule": "this manifest is mutable (no-cache, ETag); the files it lists are immutable",
+ "files": {
+  "edges": {"format": "CMEG", "version": 1, "path": "edges/{shard}.bin", "shards": 229,
+            "pages_per_shard": 4096, "k": 10, "lo": 0.5, "hi": 1.0, "bytes": 50486532, "sha256": "3c8450c1…"},
+  "dup_groups": {"format": "CMDU", "version": 1, "path": "dup_groups.bin", "groups": 17096,
+                 "pages": 122750, "bytes": 627788, "sha256": "888e88a9…"},
+  "topic_graph": {"format": "cmtopicgraph", "version": 1, "path": "topic_graph.json",
+                  "nodes": 967, "links": 3351, "bytes": 331285, "sha256": "e6993506…"},
+  "doc_graph": {"format": "CMDG", "version": 1, "path": "doc_graph.bin", "m": 20,
+                "docs": 12163, "bytes": 1946096, "sha256": "b60447b0…"},
+  "docpaths": {"format": "CMDP", "version": 1, "path": "docpaths/{xx}.bin", "shards": 256,
+               "shard_key": "first byte of doc_id, 2 lower-case hex digits",
+               "bytes": 15253352, "sha256": "e64995d9…"},
+  "positions": {"format": "CMPO", "version": 1, "path": "positions/{shard}.bin", "shards": 229,
+                "pages_per_shard": 4096, "bytes": 7482336, "sha256": "e923d5e6…"}},
+ "params": {"duplicate_cos": 0.99999, "common_group_docs": 20, "doc_min_edges": 2,
+            "topic_top_per_topic": 5, "topic_min_w": 0.02}}
+```
+
+(The g1 values; the file has the full 64-digit hashes.)
+
+**M7 publish set** (the operator step adds it to the g1 folder and to S3 `map/g1/`):
+`relations.json` (mutable), `edges/`, `dup_groups.bin`, `topic_graph.json`, `doc_graph.bin`,
+`docpaths/`, `positions/`. All are public. `meta.json` is not rewritten (the generation stays
+immutable). `m7.json` and the `*.stats.json` files are the build report: not published.
 
 ## 5. Front end (F, decided; the stack is a proposal)
 

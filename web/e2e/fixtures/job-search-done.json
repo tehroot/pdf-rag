@@ -1,0 +1,88 @@
+{
+  "job_id": "0193f6a2-7b5c-7d3e-9f10-00000000a001",
+  "kind": "search",
+  "status": "done",
+  "created": 1797400000.25,
+  "finished": 1797400014.5,
+  "result": {
+    "request_id": "0193f6a2-7b5c-7d3e-9f10-123456789abc",
+    "generation": "fixture-2026-12-15",
+    "map_generation": null,
+    "models": {
+      "visual": {
+        "name": "TomoroAI/tomoro-colqwen3-embed-4b",
+        "revision": "bf790bd8780b098b86453444632a184bb770be1a"
+      },
+      "text": {
+        "name": "bge-small-en-v1.5"
+      }
+    },
+    "mode": "fusion",
+    "confidence": "high",
+    "warnings": [],
+    "hits": [
+      {
+        "rank": 1,
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "accession": "ADA459530",
+        "title": null,
+        "page": 4,
+        "page_start": 3,
+        "page_end": 4,
+        "text": "Contrast limited adaptive histogram equalization applied to the long-wave infrared imagery.",
+        "score": 0.0325,
+        "confidence": "high",
+        "page_image": {
+          "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+          "page": 4
+        },
+        "map": null
+      },
+      {
+        "rank": 2,
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "accession": "ADB123456",
+        "title": "Infrared focal plane arrays",
+        "page": 1,
+        "page_start": 1,
+        "page_end": 1,
+        "text": "Microscanning improves the sampling of a focal plane array.",
+        "score": 0.0164,
+        "confidence": "medium",
+        "page_image": {
+          "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+          "page": 1
+        },
+        "map": null
+      },
+      {
+        "rank": 3,
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "accession": null,
+        "title": null,
+        "page": 7,
+        "page_start": 7,
+        "page_end": 7,
+        "text": null,
+        "score": 0.0161,
+        "confidence": "low",
+        "page_image": {
+          "doc_id": "11111111-2222-5333-8444-555555555555",
+          "page": 7
+        },
+        "map": {
+          "x": 0.25,
+          "y": 0.75,
+          "topic": 7
+        }
+      }
+    ],
+    "timings": {
+      "total_ms": 8824,
+      "embed_visual_ms": 558,
+      "embed_text_ms": 25,
+      "text_ms": 368,
+      "visual_ms": 7706
+    }
+  }
+}

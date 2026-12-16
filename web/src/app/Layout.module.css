@@ -17,3 +17,25 @@
      the page view limits its own width for reading */
   padding: var(--space-4) var(--space-6) var(--space-8);
 }
+
+.account {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.accountName,
+.accountNote {
+  color: var(--text-muted);
+}
+
+.accountButton {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}

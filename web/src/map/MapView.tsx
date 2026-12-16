@@ -1,115 +1,284 @@
 import { OrthographicView, type OrthographicViewState, type PickingInfo } from '@deck.gl/core'
 import { TileLayer } from '@deck.gl/geo-layers'
-import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import DeckGL from '@deck.gl/react'
 import { useMemo, useState } from 'react'
-import { dotColors, dotRadii } from './colors'
-import { fetchTile, pageOf } from './data'
+import { applyFocus, dotColors, dotRadii } from './colors'
+import { fetchTile } from './data'
 import type { Tile } from './formats'
+import type { PathPage } from './m7formats'
+import type { Line, RelationView } from './relationsView'
 import styles from './MapView.module.css'
 import { WORLD, type Mark } from './view'
 
 export interface MapViewProps {
   generation: string
   zmax: number
-  perShard: number
   present: ReadonlySet<string>
   marks: Mark[]
   activeRank: number | null
   onActiveRank: (rank: number | null) => void
-  onOpenMark: (rank: number) => void
-  onOpenPage: (docId: string, page: number) => void
+  /** the selection ring (map space), or null */
+  ring: { x: number; y: number } | null
+  /** the selected document's pages in page order (kind 2), or null */
+  path: PathPage[] | null
+  /** a click on a dot selects its page; a double click selects and opens */
+  onSelectPage: (s: { pageIndex: number; x: number; y: number; topic: number }, open: boolean) => void
+  /** a click on a search mark selects its hit; a double click selects and opens */
+  onSelectMark: (rank: number, open: boolean) => void
+  /** a click on the empty map clears the selection */
+  onClear: () => void
+  /** Enter on the focused map opens the selection */
+  onOpen: () => void
+  /** the Relations layers (M7 step 3), or null */
+  relations: RelationView | null
+  /** topics chosen in the topic filter (step 1b): they keep their color with the hit topics; null = no filter */
+  chosenTopics: number[] | null
+  /** hover label of a topic ("no text" when it has no terms) */
+  labelOf: (topic: number) => string
   viewState: OrthographicViewState
   onViewState: (v: OrthographicViewState) => void
 }
 
 const view = new OrthographicView({ id: 'map', flipY: true })
 
+/** Topic links (kind 3) show only below this zoom: at the scale of the whole map. */
+export const TOPIC_ZOOM = 2
+
+const line = (
+  id: string,
+  data: Line[],
+  color: [number, number, number, number],
+  width: (w: number) => number,
+) =>
+  new LineLayer<Line>({
+    id,
+    data,
+    getSourcePosition: (l) => [l.from[0] * WORLD, l.from[1] * WORLD],
+    getTargetPosition: (l) => [l.to[0] * WORLD, l.to[1] * WORLD],
+    getColor: color,
+    widthUnits: 'pixels',
+    getWidth: (l) => width(l.w),
+  })
+
 export function MapView(p: MapViewProps) {
-  const [busy, setBusy] = useState(false)
-  const hitTopics = useMemo(() => new Set(p.marks.map((m) => m.topic)), [p.marks])
+  const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null)
+  // the topics that keep their color: the hit topics of a search and the chosen topics (step 1b)
+  const chosenKey = p.chosenTopics?.join(',') ?? ''
+  const hitTopics = useMemo(
+    () => new Set([...p.marks.map((m) => m.topic), ...(chosenKey ? chosenKey.split(',').map(Number) : [])]),
+    [p.marks, chosenKey],
+  )
   const hitKey = [...hitTopics].sort((a, b) => a - b).join(',')
+  const { generation, zmax, present, marks, activeRank, path, relations } = p
+  // the ring as a stable object: the parent builds a new one on every render
+  const ringX = p.ring?.x ?? null
+  const ringY = p.ring?.y ?? null
+  const ring = useMemo(() => (ringX != null && ringY != null ? { x: ringX, y: ringY } : null), [ringX, ringY])
+  const lowZoom = (p.viewState.zoom as number) < TOPIC_ZOOM
+  // the focus set and its trigger key, once per result array (the query keeps it stable)
+  const focusPages = relations?.focusPages ?? null
+  const focus = useMemo(() => (focusPages ? new Set(focusPages) : null), [focusPages])
+  const focusKey = useMemo(() => (focusPages ? focusPages.join(',') : ''), [focusPages])
 
-  const layers = [
-    new TileLayer<Tile | null>({
-      id: `tiles-${p.generation}`,
-      tileSize: WORLD,
-      minZoom: 0,
-      maxZoom: p.zmax,
-      extent: [0, 0, WORLD, WORLD],
-      getTileData: ({ index, signal }) =>
-        p.present.has(`${index.z}/${index.x}/${index.y}`)
-          ? fetchTile(p.generation, index.z, index.x, index.y, signal)
-          : null,
-      pickable: true,
-      updateTriggers: { renderSubLayers: hitKey },
-      renderSubLayers: (props) => {
-        const t = props.data as Tile | null
-        if (!t) return null
-        const positions = new Float32Array(t.count * 2)
-        for (let i = 0; i < t.count; i++) {
-          positions[i * 2] = (t.x[i] ?? 0) * WORLD
-          positions[i * 2 + 1] = (t.y[i] ?? 0) * WORLD
-        }
-        return new ScatterplotLayer({
-          id: `${props.id}-dots`,
-          data: {
-            length: t.count,
-            attributes: {
-              getPosition: { value: positions, size: 2 },
-              getFillColor: { value: dotColors(t.topic, hitTopics), size: 4, normalized: true },
-              getRadius: { value: dotRadii(t.topic, hitTopics), size: 1 },
+  // Memoized: the hover label changes on every mouse move and must not rebuild the layers.
+  const layers = useMemo(
+    () => [
+      new TileLayer<Tile | null>({
+        id: `tiles-${generation}`,
+        tileSize: WORLD,
+        minZoom: 0,
+        maxZoom: zmax,
+        extent: [0, 0, WORLD, WORLD],
+        getTileData: ({ index, signal }) =>
+          present.has(`${index.z}/${index.x}/${index.y}`)
+            ? fetchTile(generation, index.z, index.x, index.y, signal)
+            : null,
+        pickable: true,
+        updateTriggers: { renderSubLayers: `${hitKey}|${focusKey}` },
+        renderSubLayers: (props) => {
+          const t = props.data as Tile | null
+          if (!t) return null
+          const positions = new Float32Array(t.count * 2)
+          for (let i = 0; i < t.count; i++) {
+            positions[i * 2] = (t.x[i] ?? 0) * WORLD
+            positions[i * 2 + 1] = (t.y[i] ?? 0) * WORLD
+          }
+          return new ScatterplotLayer({
+            id: `${props.id}-dots`,
+            data: {
+              length: t.count,
+              attributes: {
+                getPosition: { value: positions, size: 2 },
+                getFillColor: {
+                  value: focus
+                    ? applyFocus(dotColors(t.topic, hitTopics), t.pageIndex, focus)
+                    : dotColors(t.topic, hitTopics),
+                  size: 4,
+                  normalized: true,
+                },
+                getRadius: { value: dotRadii(t.topic, hitTopics), size: 1 },
+              },
             },
-          },
-          radiusUnits: 'pixels',
-          pickable: true,
-          updateTriggers: { getFillColor: hitKey, getRadius: hitKey },
-        })
-      },
-    }),
-    new ScatterplotLayer<Mark>({
-      id: 'marks',
-      data: p.marks,
-      getPosition: (m) => [m.x * WORLD, m.y * WORLD],
-      radiusUnits: 'pixels',
-      // solid marks with a white rim, so they stand out on any dot color; the active one is larger and darker
-      getRadius: (m) => (m.rank === p.activeRank ? 15 : 12),
-      stroked: true,
-      lineWidthUnits: 'pixels',
-      getLineWidth: 2,
-      getFillColor: (m) => (m.rank === p.activeRank ? [12, 52, 110, 255] : [29, 95, 184, 255]),
-      getLineColor: [255, 255, 255, 255],
-      pickable: true,
-      updateTriggers: { getRadius: p.activeRank, getFillColor: p.activeRank },
-    }),
-    new TextLayer<Mark>({
-      id: 'mark-numbers',
-      data: p.marks,
-      getPosition: (m) => [m.x * WORLD, m.y * WORLD],
-      getText: (m) => String(m.rank),
-      getSize: (m) => (m.rank === p.activeRank ? 14 : 12),
-      getColor: [255, 255, 255, 255],
-      fontWeight: 700,
-      updateTriggers: { getSize: p.activeRank },
-    }),
-  ]
+            radiusUnits: 'pixels',
+            pickable: true,
+            updateTriggers: { getFillColor: `${hitKey}|${focusKey}`, getRadius: hitKey },
+          })
+        },
+      }),
+      // the document path (kind 2): its pages in page order. Under the other relation lines and
+      // light: a long document crosses the whole map and must not hide them.
+      new PathLayer<{ points: [number, number][] }>({
+        id: 'doc-path',
+        data: path && path.length > 1 ? [{ points: path.map((q) => [q.x * WORLD, q.y * WORLD]) }] : [],
+        getPath: (d) => d.points,
+        widthUnits: 'pixels',
+        getWidth: 1.5,
+        getColor: [230, 85, 13, 120],
+        jointRounded: true,
+        capRounded: true,
+      }),
+      new ScatterplotLayer<PathPage>({
+        id: 'doc-path-ends',
+        data: path && path.length > 0 ? [path[0] as PathPage, path[path.length - 1] as PathPage] : [],
+        getPosition: (q) => [q.x * WORLD, q.y * WORLD],
+        radiusUnits: 'pixels',
+        getRadius: 5,
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 1.5,
+        getFillColor: [230, 85, 13, 255],
+        getLineColor: [255, 255, 255, 255],
+      }),
+      // M7 relation layers, over the path, under the marks and the ring
+      line(
+        'topic-links',
+        lowZoom ? (relations?.topicLinks ?? []) : [],
+        [110, 110, 120, 150],
+        (w) => 0.5 + w * 8,
+      ),
+      new ScatterplotLayer<[number, number]>({
+        id: 'related-pages',
+        data: relations?.related.flatMap((r) => r.pages) ?? [],
+        getPosition: (q) => [q[0] * WORLD, q[1] * WORLD],
+        radiusUnits: 'pixels',
+        getRadius: 3.5,
+        getFillColor: [123, 63, 196, 220],
+      }),
+      line('related-links', relations?.relatedLinks ?? [], [123, 63, 196, 200], (w) => 1 + w * 5),
+      new ScatterplotLayer<{ center: [number, number]; dup: number }>({
+        id: 'related-centers',
+        data: relations?.related ?? [],
+        getPosition: (r) => [r.center[0] * WORLD, r.center[1] * WORLD],
+        radiusUnits: 'pixels',
+        getRadius: 6,
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 1.5,
+        // a related document that shares exact-duplicate pages is marked crimson
+        getFillColor: (r) => (r.dup > 0 ? [200, 30, 60, 255] : [123, 63, 196, 255]),
+        getLineColor: [255, 255, 255, 255],
+      }),
+      line(
+        'page-edges',
+        relations?.pageEdges ?? [],
+        [0, 140, 130, 220],
+        (w) => 0.5 + Math.max(0, (w - 0.5) / 0.5) * 3.5,
+      ),
+      line('dup-links', relations?.dupLinks ?? [], [200, 30, 60, 220], () => 1.5),
+      new ScatterplotLayer<Mark>({
+        id: 'marks',
+        data: marks,
+        getPosition: (m) => [m.x * WORLD, m.y * WORLD],
+        radiusUnits: 'pixels',
+        // solid marks with a white rim, so they stand out on any dot color; the active one is larger and darker
+        getRadius: (m) => (m.rank === activeRank ? 15 : 12),
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 2,
+        getFillColor: (m) => (m.rank === activeRank ? [12, 52, 110, 255] : [29, 95, 184, 255]),
+        getLineColor: [255, 255, 255, 255],
+        pickable: true,
+        updateTriggers: { getRadius: activeRank, getFillColor: activeRank },
+      }),
+      new TextLayer<Mark>({
+        id: 'mark-numbers',
+        data: marks,
+        getPosition: (m) => [m.x * WORLD, m.y * WORLD],
+        getText: (m) => String(m.rank),
+        getSize: (m) => (m.rank === activeRank ? 14 : 12),
+        getColor: [255, 255, 255, 255],
+        fontWeight: 700,
+        updateTriggers: { getSize: activeRank },
+      }),
+      // the selection: an orange ring with a white rim, distinct from the blue search marks
+      new ScatterplotLayer<{ x: number; y: number }>({
+        id: 'selection',
+        data: ring ? [ring] : [],
+        getPosition: (r) => [r.x * WORLD, r.y * WORLD],
+        radiusUnits: 'pixels',
+        getRadius: 17,
+        filled: false,
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 4,
+        getLineColor: [230, 85, 13, 255],
+      }),
+      new ScatterplotLayer<{ x: number; y: number }>({
+        id: 'selection-rim',
+        data: ring ? [ring] : [],
+        getPosition: (r) => [r.x * WORLD, r.y * WORLD],
+        radiusUnits: 'pixels',
+        getRadius: 20,
+        filled: false,
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 2,
+        getLineColor: [255, 255, 255, 230],
+      }),
+    ],
+    [
+      generation,
+      zmax,
+      present,
+      marks,
+      activeRank,
+      ring,
+      path,
+      relations,
+      lowZoom,
+      focus,
+      focusKey,
+      hitTopics,
+      hitKey,
+    ],
+  )
 
-  async function onClick(info: PickingInfo) {
+  function onClick(info: PickingInfo, tapCount: number) {
+    const open = tapCount >= 2
     if (info.layer?.id === 'marks' && info.object) {
-      p.onOpenMark((info.object as Mark).rank)
+      p.onSelectMark((info.object as Mark).rank, open)
       return
     }
     const tile = (info as PickingInfo & { tile?: { content?: Tile | null } }).tile?.content
     const idx = info.index
-    if (!tile || idx < 0) return
+    if (!info.picked || !tile || idx < 0) {
+      p.onClear()
+      return
+    }
     const pageIndex = tile.pageIndex[idx]
     if (pageIndex == null) return
-    setBusy(true)
-    try {
-      const entry = await pageOf(p.generation, pageIndex, p.perShard)
-      if (entry) p.onOpenPage(entry.docId, entry.page)
-    } finally {
-      setBusy(false)
+    p.onSelectPage({ pageIndex, x: tile.x[idx] ?? 0, y: tile.y[idx] ?? 0, topic: tile.topic[idx] ?? 0 }, open)
+  }
+
+  function onHover(info: PickingInfo) {
+    p.onActiveRank(info.layer?.id === 'marks' && info.object ? (info.object as Mark).rank : null)
+    const tile = (info as PickingInfo & { tile?: { content?: Tile | null } }).tile?.content
+    if (info.picked && tile && info.index >= 0 && info.layer?.id !== 'marks') {
+      const topic = tile.topic[info.index] ?? 0
+      setHover({ x: info.x, y: info.y, text: p.labelOf(topic) })
+    } else if (hover) {
+      setHover(null)
     }
   }
 
@@ -120,23 +289,44 @@ export function MapView(p: MapViewProps) {
       data-generation={p.generation}
       data-marks={p.marks.length}
       data-active-rank={p.activeRank ?? ''}
+      data-path-pages={p.path?.length ?? 0}
+      data-emphasis={hitKey}
+      data-edges={relations?.pageEdges.length ?? 0}
+      data-related={relations?.related.length ?? 0}
+      data-topic-links={lowZoom ? (relations?.topicLinks.length ?? 0) : 0}
+      data-dup-links={relations?.dupLinks.length ?? 0}
+      data-focus={relations?.focusPages?.length ?? 0}
       data-view={JSON.stringify({ target: p.viewState.target, zoom: p.viewState.zoom })}
-      aria-busy={busy}
+      tabIndex={0}
+      aria-label="Map of the archive. Click a dot to select it; Enter opens the selection."
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          p.onOpen()
+        }
+      }}
     >
       <DeckGL
         views={view}
         viewState={p.viewState}
-        controller={{ dragRotate: false }}
+        controller={{ dragRotate: false, doubleClickZoom: false }}
         layers={layers}
         onViewStateChange={({ viewState }) => p.onViewState(viewState as OrthographicViewState)}
-        onHover={(info) =>
-          p.onActiveRank(info.layer?.id === 'marks' && info.object ? (info.object as Mark).rank : null)
-        }
-        onClick={(info) => void onClick(info)}
+        onHover={onHover}
+        onClick={(info, event) => onClick(info, (event as { tapCount?: number }).tapCount ?? 1)}
         getCursor={({ isHovering, isDragging }) =>
           isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'
         }
       />
+      {hover && (
+        <div
+          className={styles.hover}
+          style={{ left: hover.x + 12, top: hover.y + 12 }}
+          data-testid="hover-label"
+        >
+          {hover.text}
+        </div>
+      )}
     </div>
   )
 }

@@ -194,6 +194,34 @@ export class DocTable {
     return new DocTable(count, bytes)
   }
 
+  /** The doc index (position in docs.bin) of a document, or -1. */
+  indexOf(docId: string): number {
+    const key = uuidToBytes(docId)
+    let lo = 0
+    let hi = this.count - 1
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1
+      const c = compareBytes(this.bytes, 16 + mid * DOC_ENTRY_BYTES, key)
+      if (c < 0) lo = mid + 1
+      else if (c > 0) hi = mid - 1
+      else return mid
+    }
+    return -1
+  }
+
+  /** The doc_id at a doc index (the order of CMDG), or null. */
+  docIdAt(index: number): string | null {
+    return Number.isInteger(index) && index >= 0 && index < this.count
+      ? bytesToUuid(this.bytes, 16 + index * DOC_ENTRY_BYTES)
+      : null
+  }
+
+  /** The accession at a doc index, or null. */
+  accessionAt(index: number): string | null {
+    const id = this.docIdAt(index)
+    return id ? this.accession(id) : null
+  }
+
   /** The accession of a document, or null (no entry, or no accession: 16 zero bytes). */
   accession(docId: string): string | null {
     const key = uuidToBytes(docId)

@@ -52,7 +52,7 @@ class ReadOnlyQdrantIT {
     @BeforeEach
     void start() throws Exception {
         assumeTrue(url != null && adminKey != null && readKey != null, "local read-only Qdrant not configured");
-        mock = new WireMockServer(options().dynamicPort());
+        mock = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         mock.start();
         admin = client(adminKey);
         reader = client(readKey);

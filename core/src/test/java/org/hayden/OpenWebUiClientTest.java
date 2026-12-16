@@ -32,9 +32,9 @@ class OpenWebUiClientTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
-        client = newClient(server.baseUrl(), "test-key");
+        client = newClient(("http://127.0.0.1:" + server.port()), "test-key");
     }
 
     @AfterEach

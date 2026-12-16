@@ -1,0 +1,17 @@
+{
+  "status": "offline",
+  "queue": {
+    "jobs": 0,
+    "cap": 20
+  },
+  "tier": "anonymous",
+  "limits": {
+    "searches": 250,
+    "pages": 10000
+  },
+  "used": {
+    "searches": 0,
+    "pages": 0
+  },
+  "reset_at": 1797465600
+}

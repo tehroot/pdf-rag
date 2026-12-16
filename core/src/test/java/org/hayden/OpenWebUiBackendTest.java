@@ -34,9 +34,9 @@ class OpenWebUiBackendTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
-        backend = newBackend(server.baseUrl());
+        backend = newBackend(("http://127.0.0.1:" + server.port()));
     }
 
     @AfterEach

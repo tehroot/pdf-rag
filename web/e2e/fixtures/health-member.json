@@ -1,0 +1,17 @@
+{
+  "status": "online",
+  "queue": {
+    "jobs": 0,
+    "cap": 20
+  },
+  "tier": "member",
+  "limits": {
+    "searches": 500,
+    "pages": 20000
+  },
+  "used": {
+    "searches": 12,
+    "pages": 19000
+  },
+  "reset_at": 1797465600
+}

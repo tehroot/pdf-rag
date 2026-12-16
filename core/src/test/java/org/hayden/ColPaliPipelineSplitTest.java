@@ -71,13 +71,13 @@ class ColPaliPipelineSplitTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        main = new WireMockServer(options().dynamicPort());
-        pooled = new WireMockServer(options().dynamicPort());
+        main = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
+        pooled = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         main.start();
         pooled.start();
         tmpRoot = Files.createTempDirectory("colpali-split-");
-        pipeline = newPipeline(main.baseUrl(), tmpRoot.toString());
-        QdrantClient pooledClient = new QdrantClient(pooled.baseUrl(), "pooled-key", 5, 10,
+        pipeline = newPipeline(("http://127.0.0.1:" + main.port()), tmpRoot.toString());
+        QdrantClient pooledClient = new QdrantClient(("http://127.0.0.1:" + pooled.port()), "pooled-key", 5, 10,
                 JSON, null, "rest");
         setField(pipeline, "pooled", new PooledQdrant(pooledClient, Duration.ofMillis(300)));
     }
@@ -150,7 +150,7 @@ class ColPaliPipelineSplitTest {
         JsonNode rerank = JSON.readTree(main.getAllServeEvents().get(0).getRequest().getBody());
         assertThat(rerank.has("prefetch")).isFalse();
         assertThat(rerank.path("using").asText()).isEqualTo("original");
-        assertThat(rerank.path("limit").asInt()).isEqualTo(5);
+        assertThat(rerank.path("limit").asInt()).isEqualTo(5 + 16);   // topK + TIE_HEADROOM
         assertThat(rerank.path("params").path("quantization").path("rescore").isBoolean()).isTrue();
         assertThat(rerank.path("params").path("quantization").path("rescore").asBoolean()).isFalse();
         JsonNode must = rerank.path("filter").path("must");
@@ -183,6 +183,129 @@ class ColPaliPipelineSplitTest {
         stubMainMultistage();
 
         assertFallback(pipeline.searchPagesDetailed(req(null), QV));
+    }
+
+    private java.util.concurrent.atomic.AtomicLong fakeClock() throws Exception {
+        java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000_000_000L);
+        setField(pipeline, "nanoClock", (java.util.function.LongSupplier) now::get);
+        return now;
+    }
+
+    private void stubPooledBatch(int status) {
+        pooled.stubFor(post(urlEqualTo("/collections/docs_pages_pooled/points/query/batch"))
+                .willReturn(status == 200
+                        ? aResponse().withStatus(200).withBody("{\"result\":[{\"points\":[{\"id\":\"A\",\"score\":0.9}]},{\"points\":[]}]}")
+                        : aResponse().withStatus(status).withBody("err")));
+    }
+
+    private int pooledCalls() {
+        return pooled.findAll(postRequestedFor(urlEqualTo("/collections/docs_pages_pooled/points/query/batch"))).size();
+    }
+
+    @Test
+    void breaker_instanceFault_opens_skipsDuringHold_halfOpenProbe_closesOnSuccess() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 30L);
+        java.util.concurrent.atomic.AtomicLong now = fakeClock();
+        stubMainMultistage();
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"has_id\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "0.9", 3, 3) + "]}}")));
+        stubPooledBatch(503);
+
+        assertFallback(pipeline.searchPagesDetailed(req(null), QV));          // fault: opens
+        assertThat(pooledCalls()).isEqualTo(1);
+
+        now.addAndGet(29_000_000_000L);                                        // inside the hold
+        ColPaliPipeline.PageSearch held = pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(held.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_FALLBACK);
+        assertThat(held.warnings()).containsExactly(ColPaliPipeline.SPLIT_FALLBACK_WARNING);
+        assertThat(held.hits()).hasSize(1);
+        assertThat(pooledCalls()).isEqualTo(1);                                // skipped, no wait
+
+        now.addAndGet(2_000_000_000L);                                         // hold over: probe
+        pipeline.searchPagesDetailed(req(null), QV);                           // probe fails: open again
+        assertThat(pooledCalls()).isEqualTo(2);
+        pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(pooledCalls()).isEqualTo(2);                                // open again: skipped
+
+        now.addAndGet(31_000_000_000L);
+        stubPooledBatch(200);                                                  // the instance is back
+        ColPaliPipeline.PageSearch probe = pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(probe.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SPLIT);
+        assertThat(probe.warnings()).isEmpty();
+        pipeline.searchPagesDetailed(req(null), QV);                           // closed: split again
+        assertThat(pooledCalls()).isEqualTo(4);
+    }
+
+    @Test
+    void breaker_probeThrowingAnError_releasesTheProbeSlot() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 30L);
+        java.util.concurrent.atomic.AtomicLong now = fakeClock();
+        stubMainMultistage();
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"has_id\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "0.9", 3, 3) + "]}}")));
+        stubPooledBatch(503);
+        pipeline.searchPagesDetailed(req(null), QV);                           // opens the breaker
+        Object working = readField(pipeline, "pooled");
+
+        QdrantClient throwing = new QdrantClient(("http://127.0.0.1:" + pooled.port()), "k", 5, 10, JSON, null, "rest") {
+            @Override
+            public List<List<String>> queryBatchIds(String c, List<QdrantClient.PrefetchSpec> s,
+                                                    Map<String, Object> f, Duration t) {
+                throw new OutOfMemoryError("test");
+            }
+        };
+        setField(pipeline, "pooled", new PooledQdrant(throwing, Duration.ofMillis(300)));
+        now.addAndGet(31_000_000_000L);                                        // hold over: probe
+        assertThatThrownBy(() -> pipeline.searchPagesDetailed(req(null), QV))
+                .isInstanceOf(OutOfMemoryError.class);
+
+        // The slot is free again: the next search probes (and closes the breaker on success).
+        setField(pipeline, "pooled", working);
+        stubPooledBatch(200);
+        ColPaliPipeline.PageSearch next = pipeline.searchPagesDetailed(req(null), QV);
+        assertThat(next.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SPLIT);
+    }
+
+    @Test
+    void breaker_missingPooledCollection_doesNotOpen() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 30L);
+        fakeClock();
+        stubMainMultistage();
+        stubPooledBatch(404);
+
+        assertFallback(pipeline.searchPagesDetailed(req(null), QV));
+        pipeline.searchPagesDetailed(req(null), QV);
+
+        assertThat(pooledCalls()).isEqualTo(2);                                // tried both times
+    }
+
+    @Test
+    void breaker_holdZero_triesThePooledInstanceEveryTime() throws Exception {
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 0L);
+        fakeClock();
+        stubMainMultistage();
+        stubPooledBatch(500);
+
+        pipeline.searchPagesDetailed(req(null), QV);
+        pipeline.searchPagesDetailed(req(null), QV);
+
+        assertThat(pooledCalls()).isEqualTo(2);
+    }
+
+    @Test
+    void isInstanceFault_ioAndTimeoutAnd5xx_butNot4xx() {
+        assertThat(ColPaliPipeline.isInstanceFault(new IngestException("I/O error calling Qdrant"))).isTrue();
+        assertThat(ColPaliPipeline.isInstanceFault(new org.hayden.backend.qdrant.QdrantHttpException("x", 503))).isTrue();
+        assertThat(ColPaliPipeline.isInstanceFault(new org.hayden.backend.qdrant.QdrantHttpException("x", 404))).isFalse();
+        assertThat(ColPaliPipeline.isInstanceFault(new org.hayden.backend.qdrant.QdrantHttpException("x", 400))).isFalse();
     }
 
     @Test
@@ -247,6 +370,35 @@ class ColPaliPipelineSplitTest {
         assertThat(pipeline.searchPagesDetailed(req(null), QV).path())
                 .isEqualTo(ColPaliPipeline.PageSearch.PATH_SINGLE);
         assertThat(pipeline.splitStatus()).isEqualTo("off");
+    }
+
+    @Test
+    void tiedScores_sameOrderInSingleAndSplitPaths_scoreThenIdAscending() throws Exception {
+        // Qdrant returns the tied points in a different order per path; both come out B < C < D.
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"prefetch\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "40.0", 1, 1) + "," + HIT.formatted("D", "38.0", 4, 4) + ","
+                        + HIT.formatted("C", "38.0", 3, 3) + "," + HIT.formatted("B", "38.0", 2, 2) + "]}}")));
+        main.stubFor(post(urlEqualTo("/collections/docs_pages/points/query"))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"has_id\""))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"points\":["
+                        + HIT.formatted("A", "40.0", 1, 1) + "," + HIT.formatted("C", "38.0", 3, 3) + ","
+                        + HIT.formatted("B", "38.0", 2, 2) + "," + HIT.formatted("D", "38.0", 4, 4) + "]}}")));
+        pooled.stubFor(post(urlEqualTo("/collections/docs_pages_pooled/points/query/batch"))
+                .willReturn(aResponse().withStatus(200).withBody("""
+                        {"result":[{"points":[{"id":"A","score":1},{"id":"B","score":1}]},
+                                   {"points":[{"id":"C","score":1},{"id":"D","score":1}]}]}""")));
+        SearchRequest top3 = new SearchRequest("qdrant", "docs", "q", 3, null);
+
+        List<Integer> single = pipeline.searchPagesDetailed(top3, QV).hits().stream()
+                .map(h -> h.pageNumber()).toList();
+        setField(pipeline, "splitQuery", true);
+        ColPaliPipeline.PageSearch split = pipeline.searchPagesDetailed(top3, QV);
+
+        assertThat(split.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SPLIT);
+        assertThat(single).containsExactly(1, 2, 3);   // A, then the tie B, C (D cut)
+        assertThat(split.hits().stream().map(h -> h.pageNumber()).toList()).isEqualTo(single);
     }
 
     // ---- write path ---------------------------------------------------------
@@ -433,6 +585,12 @@ class ColPaliPipelineSplitTest {
             doc.save(out);
             return new FetchedFile("test.pdf", "application/pdf", out.toByteArray());
         }
+    }
+
+    private static Object readField(Object target, String name) throws Exception {
+        Field f = target.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(target);
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

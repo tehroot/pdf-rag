@@ -1,8 +1,27 @@
 import type { OrthographicViewState } from '@deck.gl/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { SearchResponse } from '../api/types'
-import { pickGeneration, useCurrentGeneration, useGeneration } from './data'
+import {
+  pageOf,
+  pickGeneration,
+  topicLabel,
+  useCurrentGeneration,
+  useDocPath,
+  useDocTable,
+  useGeneration,
+  usePageEntry,
+  useRelations,
+} from './data'
+import { parseSelection, withSelection, type Selection } from './selection'
+import { SelectionCard } from './SelectionCard'
+import { parseTopicFilter, withTopicFilter } from './topicFilter'
+import { TopicsPanel } from './TopicsPanel'
+import { parseRelFilter, withRelFilter, type RelKind } from './relFilter'
+import { RelationsPanel } from './RelationsPanel'
+import { computeRelations } from './relationsView'
+import { hitName, matchLabel } from '../search/labels'
 import { marksOf } from './marks'
 import { MapView } from './MapView'
 import { fitView, WORLD } from './view'
@@ -29,6 +48,145 @@ export function MapPane(props: {
   const generation = pickGeneration(current.data ?? null, props.response?.map_generation)
   const gen = useGeneration(generation)
   const marks = useMemo(() => marksOf(props.response, generation), [props.response, generation])
+
+  // ---- selection (M7 step 1) -------------------------------------------------------------
+  const selection = parseSelection(params)
+  const selPage = selection?.kind === 'page' ? selection : null
+  const selHit =
+    selection?.kind === 'hit' ? (props.response?.hits.find((h) => h.rank === selection.rank) ?? null) : null
+  const perShard = gen.data?.meta.pages.per_shard ?? 4096
+  const entry = usePageEntry(gen.data ? generation : null, selPage?.pageIndex ?? null, perShard)
+  const docs = useDocTable(generation, selPage != null && gen.data != null)
+  // the ring of the selection; MapView keys its layers on the numbers, not on this object
+  const hitMark = selHit ? marks.find((k) => k.rank === selHit.rank) : undefined
+  const ring = selPage ? { x: selPage.x, y: selPage.y } : hitMark ? { x: hitMark.x, y: hitMark.y } : null
+
+  // kind 2: the selected document's path, when this generation has docpaths (relations.json)
+  const relations = useRelations(gen.data ? generation : null)
+  const hasPaths = relations.data?.files.docpaths != null
+  const selDocId = selPage ? (entry.data?.docId ?? null) : (selHit?.doc_id ?? null)
+  const docPath = useDocPath(generation, selDocId, hasPaths)
+  const pathLine =
+    hasPaths && selDocId
+      ? docPath.path
+        ? `Document: ${docPath.path.length} ${docPath.path.length === 1 ? 'page' : 'pages'} on the map`
+        : docPath.isPending
+          ? 'Document: loading its pages…'
+          : 'Document: not on the map'
+      : null
+
+  // ---- topic interest filter (M7 step 1b) ------------------------------------------------
+  const topicFilter = parseTopicFilter(params)
+  const [panel, setPanel] = useState<'topics' | 'relations' | null>(
+    topicFilter.chosen != null ? 'topics' : null,
+  )
+
+  // ---- Relations (M7 step 3) ------------------------------------------------------------------
+  const relFilter = parseRelFilter(params)
+  const files = relations.data?.files ?? {}
+  const availableKinds: RelKind[] = [
+    ...(files.edges ? (['sim'] as const) : []),
+    ...(files.docpaths ? (['doc'] as const) : []),
+    ...(files.doc_graph && files.docpaths ? (['reldoc'] as const) : []),
+    ...(files.topic_graph ? (['topic'] as const) : []),
+  ]
+  const relHits = useMemo(
+    () =>
+      (props.response?.map_generation === generation ? (props.response?.hits ?? []) : []).flatMap((h) =>
+        h.map ? [{ docId: h.doc_id, page: h.page, x: h.map.x, y: h.map.y }] : [],
+      ),
+    [props.response, generation],
+  )
+  const relSel = selPage
+    ? {
+        pageIndex: selPage.pageIndex,
+        docId: entry.data?.docId ?? null,
+        page: entry.data?.page ?? null,
+        topic: selPage.topic,
+        x: selPage.x,
+        y: selPage.y,
+      }
+    : selHit && ring
+      ? {
+          pageIndex: null,
+          docId: selHit.doc_id,
+          page: selHit.page,
+          topic: selHit.map?.topic ?? -1,
+          x: ring.x,
+          y: ring.y,
+        }
+      : null
+  const relKey = JSON.stringify([relSel, relHits.map((h) => `${h.docId}:${h.page}`), relFilter, files])
+  const relView = useQuery({
+    queryKey: ['map', 'relview', generation, relKey],
+    queryFn: () =>
+      computeRelations({
+        gen: generation as string,
+        perShard,
+        meta: gen.data!.meta,
+        available: {
+          edges: !!files.edges,
+          dups: !!files.dup_groups,
+          docGraph: !!files.doc_graph,
+          topicGraph: !!files.topic_graph,
+          docpaths: !!files.docpaths,
+          positions: !!files.positions,
+        },
+        sel: relSel,
+        hits: relHits,
+        filter: relFilter,
+      }),
+    enabled: gen.data != null && relations.data != null && generation != null,
+    staleTime: Infinity,
+    placeholderData: (prev) => prev,
+  })
+  const setRel = (patch: Partial<typeof relFilter>) =>
+    setParams(withRelFilter(params, { ...relFilter, ...patch }), { replace: true })
+  const focusName = relFilter.focusDoc ? (docs.data?.accession(relFilter.focusDoc) ?? null) : null
+  const docActions = (docId: string | null) => {
+    const actions: { label: string; onClick: () => void; pressed?: boolean }[] = []
+    const dupCount = relView.data?.dupCount ?? 0
+    if (selPage && dupCount > 0)
+      actions.push({
+        label: relFilter.dups ? 'Hide identical pages' : 'Show identical pages',
+        pressed: relFilter.dups,
+        onClick: () => setRel({ dups: !relFilter.dups }),
+      })
+    if (docId && availableKinds.includes('doc'))
+      actions.push(
+        relFilter.focusDoc === docId
+          ? { label: 'Clear focus', pressed: true, onClick: () => setRel({ focusDoc: null }) }
+          : { label: 'Focus this document', onClick: () => setRel({ focusDoc: docId }) },
+      )
+    return actions
+  }
+  const relLines = (): string[] => {
+    const v = relView.data
+    if (!v) return []
+    const out: string[] = []
+    if (selPage && v.dupCount != null && v.dupCount > 0)
+      out.push(`${v.dupCount} identical ${v.dupCount === 1 ? 'page' : 'pages'} elsewhere`)
+    for (const r of v.related.slice(0, 3))
+      out.push(
+        `Related: ${r.accession ?? 'untitled'} · ${Math.round(r.strength * 100)} %${r.dup > 0 ? ' · duplicate' : ''}`,
+      )
+    return out
+  }
+
+  const select = (s: Selection | null) => setParams(withSelection(params, s), { replace: true })
+
+  async function openSelection(s: Selection | null = selection) {
+    if (s?.kind === 'hit') {
+      const to = props.hitLink(s.rank)
+      if (to) navigate(to)
+    } else if (s?.kind === 'page' && generation) {
+      const e =
+        entry.data && selPage?.pageIndex === s.pageIndex
+          ? entry.data
+          : await pageOf(generation, s.pageIndex, perShard)
+      if (e) navigate(`/page/${e.docId}/${e.page}`)
+    }
+  }
 
   const [size, setSize] = useState<[number, number] | null>(null)
   const observer = useRef<ResizeObserver | null>(null)
@@ -82,6 +240,22 @@ export function MapPane(props: {
             ? 'These results are not on the map.'
             : `${notOnMap} of ${total} results are not on the map.`}
         </p>
+        <button
+          type="button"
+          className={styles.expand}
+          aria-expanded={panel === 'relations'}
+          onClick={() => setPanel(panel === 'relations' ? null : 'relations')}
+        >
+          Relations
+        </button>
+        <button
+          type="button"
+          className={styles.expand}
+          aria-expanded={panel === 'topics'}
+          onClick={() => setPanel(panel === 'topics' ? null : 'topics')}
+        >
+          {topicFilter.chosen != null ? `Topics (${topicFilter.chosen.length})` : 'Topics'}
+        </button>
         <button type="button" className={styles.expand} onClick={() => props.onFull(!props.full)}>
           {props.full ? (total > 0 ? 'Show results' : 'Exit full map') : 'Expand map'}
         </button>
@@ -91,18 +265,79 @@ export function MapPane(props: {
           <MapView
             generation={gen.data.meta.generation}
             zmax={gen.data.index.zmax}
-            perShard={gen.data.meta.pages.per_shard}
             present={gen.data.present}
             marks={marks}
-            activeRank={props.activeRank}
+            activeRank={props.activeRank ?? (selection?.kind === 'hit' ? selection.rank : null)}
             onActiveRank={props.onActiveRank}
-            onOpenMark={(rank) => {
-              const to = props.hitLink(rank)
-              if (to) navigate(to)
+            ring={ring}
+            chosenTopics={topicFilter.chosen}
+            path={hasPaths && relFilter.kinds.includes('doc') ? docPath.path : null}
+            relations={relView.data ?? null}
+            onSelectPage={(s, open) => {
+              const next: Selection = { kind: 'page', ...s }
+              select(next)
+              if (open) void openSelection(next)
             }}
-            onOpenPage={(docId, page) => navigate(`/page/${docId}/${page}`)}
+            onSelectMark={(rank, open) => {
+              const next: Selection = { kind: 'hit', rank }
+              select(next)
+              if (open) void openSelection(next)
+            }}
+            onClear={() => selection && select(null)}
+            onOpen={() => void openSelection()}
+            labelOf={(t) => topicLabel(gen.data?.meta, t)}
             viewState={viewState}
             onViewState={setViewState}
+          />
+        )}
+        {gen.data && panel === 'relations' && (
+          <RelationsPanel
+            available={availableKinds}
+            filter={relFilter}
+            focusName={focusName}
+            capped={relView.data?.capped ?? false}
+            onChange={(f) => setParams(withRelFilter(params, f), { replace: true })}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {gen.data && panel === 'topics' && (
+          <TopicsPanel
+            meta={gen.data.meta}
+            filter={topicFilter}
+            onChange={(f) => setParams(withTopicFilter(params, f), { replace: true })}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {gen.data && selPage && (
+          <SelectionCard
+            title={
+              entry.data
+                ? `${docs.data?.accession(entry.data.docId) ?? 'Untitled document'}, page ${entry.data.page}`
+                : 'Selected page'
+            }
+            lines={[
+              `Topic: ${topicLabel(gen.data.meta, selPage.topic)}`,
+              ...(pathLine ? [pathLine] : []),
+              ...relLines(),
+            ]}
+            actions={docActions(entry.data?.docId ?? null)}
+            openLabel="Open page"
+            onOpen={entry.data ? () => void openSelection() : null}
+            onClear={() => select(null)}
+          />
+        )}
+        {gen.data && selHit && (
+          <SelectionCard
+            title={`${selHit.rank}. ${hitName(selHit)}`}
+            lines={[
+              `page ${selHit.page}${matchLabel(selHit.confidence) ? ` · ${matchLabel(selHit.confidence)}` : ''}`,
+              ...(pathLine ? [pathLine] : []),
+              ...relLines(),
+            ]}
+            openLabel="Open"
+            onOpen={() => void openSelection()}
+            actions={docActions(selHit.doc_id)}
+            onClear={() => select(null)}
           />
         )}
       </div>

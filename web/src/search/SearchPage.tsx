@@ -1,9 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { useSearch } from '../api/queries'
+import { useSearchParams } from 'react-router'
+import { searchStatusKey, useSearch } from '../api/queries'
+import { useJobStatus } from '../api/jobs'
+import { hasSelection, parseSelection, withSelection } from '../map/selection'
 import { failureText } from './messages'
 import { Results } from './Results'
 import { hitLink } from './links'
 import { SearchBox } from './SearchBox'
+import { StatusLine } from './StatusLine'
 import { useListRatio } from './split'
 import { Splitter } from './Splitter'
 import { ViewToggle } from './ViewToggle'
@@ -14,18 +19,39 @@ import styles from './SearchPage.module.css'
 const MapPane = lazy(() => import('../map/MapPane').then((m) => ({ default: m.MapPane })))
 
 export function SearchPage() {
-  const { query, mode, view, mapFull, submit, setView, setMapFull } = useSearchUrl()
+  const { query, mode, depth, view, mapFull, submit, setView, setMapFull } = useSearchUrl()
   const [ratio, setRatio] = useListRatio()
   const box = useRef<HTMLDivElement>(null)
 
-  // Escape leaves the full map
+  const [params, setParams] = useSearchParams()
+  const selection = parseSelection(params)
+  const selectedRank = selection?.kind === 'hit' ? selection.rank : null
+
+  // Escape clears the map selection first, then leaves the full map. The handler reads the URL
+  // at the key press, not from the last render: a second Escape right after the first must see
+  // the cleared selection even before React has rendered it.
   useEffect(() => {
-    if (!mapFull) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMapFull(false)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const now = new URLSearchParams(window.location.search)
+      if (hasSelection(now)) {
+        setParams(withSelection(now, null), { replace: true })
+      } else if (now.get('map') === 'full') {
+        now.delete('map')
+        setParams(now)
+      }
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mapFull, setMapFull])
-  const result = useSearch(query, mode)
+  }, [setParams])
+  const result = useSearch(query, mode, depth)
+  const jobStatus = useJobStatus(searchStatusKey(query, mode, depth))
+  // the counters of the status line change with each search that ends
+  const client = useQueryClient()
+  const settled = result.dataUpdatedAt + result.errorUpdatedAt
+  useEffect(() => {
+    if (settled > 0) void client.invalidateQueries({ queryKey: ['health'] })
+  }, [settled, client])
   // The hit under the pointer, in the list or on the map (L4: list and map linked).
   const [activeRank, setActiveRank] = useState<number | null>(null)
   const data = result.data
@@ -37,9 +63,22 @@ export function SearchPage() {
       style={{ '--list': `${ratio}fr`, '--map': `${1 - ratio}fr` } as CSSProperties}
     >
       <div className={styles.listColumn} hidden={mapFull}>
-        <SearchBox key={`${query}|${mode}`} query={query} mode={mode} onSubmit={submit} />
+        <SearchBox
+          key={`${query}|${mode}|${depth}`}
+          query={query}
+          mode={mode}
+          depth={depth}
+          onSubmit={submit}
+        />
+        <p className={styles.notice}>
+          Searches are logged. Anonymous searches are kept for 90 days; signed-in searches are kept with the
+          account.
+        </p>
+        <StatusLine />
         <section aria-live="polite" className={styles.results}>
-          {query && result.isPending && <p className={styles.status}>Searching…</p>}
+          {query && result.isPending && (
+            <p className={styles.status}>{jobStatus === 'queued' ? 'Waiting in the queue…' : 'Searching…'}</p>
+          )}
           {result.isError && <p className={styles.error}>{failureText(result.error)}</p>}
           {data && (
             <>
@@ -58,7 +97,7 @@ export function SearchPage() {
                     view={view}
                     requestId={data.request_id}
                     query={query}
-                    activeRank={activeRank}
+                    activeRank={activeRank ?? selectedRank}
                     onActive={setActiveRank}
                   />
                 </>
