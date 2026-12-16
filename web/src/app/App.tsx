@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router'
+import { AuthProvider } from '../auth/AuthProvider'
 import { PageView } from '../overlay/PageView'
 import { SearchPage } from '../search/SearchPage'
 import { Layout } from './Layout'
@@ -20,7 +21,9 @@ export function App({ client = new QueryClient() }: { client?: QueryClient }) {
   return (
     <QueryClientProvider client={client}>
       <BrowserRouter>
-        <AppRoutes />
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   )

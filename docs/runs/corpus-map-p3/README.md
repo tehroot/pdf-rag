@@ -155,6 +155,29 @@ This changes M6 ("click opens"). Checks: Vitest 55, mocked e2e 14 (under the CSP
 - e2e: 3 workers (2 on CI) and a 10 s expect timeout: the map tests render WebGL in software.
 - Checks: Vitest 81, mocked e2e 21 (repeated runs green), tsc, oxlint, Prettier.
 
+## 2f. P5 step 5d: the UI for the live broker (2026-12-16, branch web/p5-live-api)
+
+- Design accepted by the coordinator and the user (scratchpad design, Q1–Q6). Contract:
+  draft 5 from `origin/infra/p5-api` (PR #8; worker C's `JobAccepted`, `JobView`,
+  `PageCopy`, `BrokerHealth`), copied byte for byte, so the merge of #8 is clean. Also
+  #8's `server-search` `ContractTest` (it skips the `x-broker-only` error codes); without it
+  the Java contract test fails on draft 5. server-search tests: 54 run, 0 failed.
+- Seen once: `core` `ColPaliPipelineSplitTest.pooledWriteOff_ingestNeverCallsPooled` got a
+  WireMock 404 in a full `-am` run; 3 reruns pass. Not related to this change (no core code).
+- Built: 202 + job polling (1 s, 120 s cap, abort on a new query), one message per broker
+  error, Cognito sign-in (oidc-client-ts 3.5.0, lazy chunk 17 KB gzip; one dependency,
+  jwt-decode), the status line from `/api/health`, the logging notice, the depth control
+  (max 10 until 5b), an image placeholder with the reason and Retry.
+- Decisions for v1: page images stay `<img>` (Option A; signed-in page views count on the
+  anonymous key); Option B (fetch with the token, cacheable `/pages/*`) is a later
+  improvement. No cancel route: a job the client leaves still runs and counts.
+- Notice text (plan v2 §8 Q5 default): "Searches are logged. Anonymous searches are kept
+  for 90 days; signed-in searches are kept with the account."
+- Checks: Vitest 105, mocked e2e 30 (three runs green, under the CSP), tsc, oxlint,
+  Prettier, the dist scan. Dev stack: `top_k` 10 sent, 10 marks, no failed image.
+- Not tested: a sign-in against the real Cognito (needs a person; dev callback
+  `http://localhost:5175/`) and the live broker (home worker offline at the time).
+
 ## 3. Notes for P5 (no P3 change)
 
 - **Bind a request_id to its client.** The broker should accept an overlay request only
