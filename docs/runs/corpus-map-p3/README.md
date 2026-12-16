@@ -101,6 +101,32 @@ real data).
 
 Checks: Vitest 51, mocked e2e 13 (all under the production CSP), tsc, oxlint, Prettier.
 
+## 2c. M7 step 1: map selection (2026-12-16, branch web/m7-selection)
+
+Design accepted by the coordinator (plan §4.5; the kind-2 data gap → a `docpaths/` file
+from worker A). Step 1 needs no new data: a click on a dot selects (ring + card with the
+accession from `docs.bin` and the topic terms, "no text" when empty), Enter / double click /
+**Open page** opens; a search mark selects its hit; hover shows the topic; Escape clears.
+This changes M6 ("click opens"). Checks: Vitest 55, mocked e2e 14 (under the CSP).
+
+## 2d. M7 step 2 (document paths) and step 1b (topics filter), 2026-12-16
+
+- Readers for worker A's final M7 formats (plan §4.5.1): CMEG, CMDU, CMDG, CMDP and the
+  topic graph JSON; all four golden vectors decode exactly. The synthetic `t0` got all M7
+  files from worker A's encoders ([scripts/make_map_generation.py](scripts/make_map_generation.py));
+  the old `t0` files stay byte-identical. `relations.json` follows the real cmrelations v1
+  shape; a kind counts only for a known format and version.
+- Step 2: the selected document's path (one shard GET). Dev view: the real g1 M7 files
+  copied read only into `web/public-data/map/g1/` (not `lookup.bin`, `m7.json`, reports).
+- Step 1b: the topics filter (words, all-words switch, region, checkboxes; URL `tq`, `tand`,
+  `treg`, `topics`). A bug found by the e2e and fixed: an empty `topics=` was read as topic 0.
+- Also fixed: a second Escape right after the first read stale URL params (the handler now
+  reads the URL at key time); two e2e timing races (lazy map chunk and software WebGL under
+  5 workers).
+- Key switch S4/S5 (worker D, 22:17–22:22): the dev unit restarted with the read-only key;
+  check after: healthz ready, `map_generation` g1, search, page image and overlay all OK.
+- Checks: Vitest 76, mocked e2e 17 (3 runs in a row green), tsc, oxlint.
+
 ## 3. Notes for P5 (no P3 change)
 
 - **Bind a request_id to its client.** The broker should accept an overlay request only
