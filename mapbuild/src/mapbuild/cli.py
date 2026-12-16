@@ -13,6 +13,7 @@
   mapbuild topic-graph --gen-dir G --out OUT                   M7 kind 3
   mapbuild doc-graph   --gen-dir G --out OUT                   M7 kind D
   mapbuild docpaths    --gen-dir G --out OUT                   M7 kind 2
+  mapbuild positions   --gen-dir G --out OUT                   positions by page index (CMPO)
   mapbuild m7-report   --gen-dir G --out OUT
   mapbuild relations   --gen-dir G --out OUT                   public manifest relations.json
 
@@ -31,7 +32,7 @@ def main(argv=None):
     if argv and argv[0] == "export-chunks":
         from .export_chunks import main as m
         return m(argv[1:])
-    if argv and argv[0] in ("edges", "topic-graph", "doc-graph", "docpaths", "m7-report", "relations"):
+    if argv and argv[0] in ("edges", "topic-graph", "doc-graph", "docpaths", "positions", "m7-report", "relations"):
         return _m7(argv)
 
     ap = argparse.ArgumentParser(prog="mapbuild")
@@ -145,6 +146,8 @@ def _m7(argv):
         m7.doc_graph(a.gen_dir, a.out, a.slots, a.min_edges, a.common_docs)
     elif argv[0] == "docpaths":
         m7.docpaths(a.gen_dir, a.out)
+    elif argv[0] == "positions":
+        m7.positions(a.gen_dir, a.out)
     elif argv[0] == "relations":
         m7.relations(a.gen_dir, a.out)
     else:

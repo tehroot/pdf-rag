@@ -410,3 +410,27 @@ def decode_docpath_shard(buf):
     docs = np.frombuffer(buf, DOCPATH_DOC, D, DOCPATH_HEADER)
     recs = np.frombuffer(buf, DOCPATH_REC, P, DOCPATH_HEADER + 24 * D)
     return {"docs": docs, "records": recs}
+
+
+POSITIONS_MAGIC = b"CMPO"
+POSITIONS_HEADER = 16
+POSITION_REC = np.dtype([("x", "<u2"), ("y", "<u2"), ("topic", "<u2"), ("reserved", "<u2")])
+assert POSITION_REC.itemsize == 8
+
+
+def encode_positions_shard(first, x16, y16, topic):
+    """CMPO v1: map position and topic per page index (the same shards as pages/ and edges/).
+    x16, y16 = the lookup.bin u16 fixed point (x = u / 65535)."""
+    r = np.empty(len(x16), POSITION_REC)
+    r["x"], r["y"], r["topic"], r["reserved"] = x16, y16, topic, 0
+    head = POSITIONS_MAGIC + struct.pack("<HHII", 1, 8, first, len(r))
+    return head + r.tobytes()
+
+
+def decode_positions_shard(buf):
+    if buf[:4] != POSITIONS_MAGIC:
+        raise ValueError("not a CMPO file")
+    ver, rs, first, n = struct.unpack_from("<HHII", buf, 4)
+    if (ver, rs) != (1, 8) or len(buf) != POSITIONS_HEADER + 8 * n:
+        raise ValueError("positions version/length")
+    return {"first": first, "records": np.frombuffer(buf, POSITION_REC, n, POSITIONS_HEADER)}

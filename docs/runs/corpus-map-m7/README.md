@@ -59,7 +59,7 @@ ssh big-dumb 'tar -C /srv/map-gpu/g1 -cf - m7' | ssh c240 'tar -C /tank/map/work
 
 ### Tests
 
-34 pytest tests pass (Mac). Golden vectors of CMEG, CMDU, CMDG and CMDP (§4.5.1) also pass
+36 pytest tests pass (Mac). Golden vectors of CMEG, CMDU, CMDG and CMDP (§4.5.1) also pass
 on big-dumb. An end-to-end test builds a synthetic generation with a copied document and a
 blank page in 30 documents, and checks the groups, the distinct neighbors, the document
 graph (the copy is the top relation with `dup` = 12; the blank group makes no duplicates)
@@ -128,11 +128,35 @@ asked for it) lists the five items below with their hashes and the build paramet
 
 | Path | Bytes | sha256 |
 |---|---|---|
-| `relations.json` | 1,590 | `fc4f0a423d673c6f74dac7701dbf5407c00eb6bfee947ca3798c8bdeefb8956b` |
+| `relations.json` (mutable since 2026-12-16; this row = the current version with `positions`) | 1,927 | `ff25ee47484025a74fcdf4a225feddcaf9a3fc26f8c3cae192ddc43b66c42519` |
 | `edges/` (229) | 50,486,532 | of the shard hashes `3c8450c12563e48319ccf2be76837dc7f92170f51ca79a42dbbbe72a708833d4` |
 | `dup_groups.bin` | 627,788 | `888e88a94bb16b3f997d2672e7d16affe5fc8a0a0496e770533fc79ff6da7d1d` |
 | `topic_graph.json` | 331,285 | `e6993506d4d9fa47d6f0030d8d3fa802c81b5d406e2c950a6a272d0b26a8b128` |
 | `doc_graph.bin` | 1,946,096 | `b60447b00a80c3ecb1382da439f9b9a1f0d424cdc41df645d5758ca641ae6c17` |
 | `docpaths/` (256) | 15,253,352 | of the file hashes `e64995d9385fcd4659ca973cde46ccd71e2fac17e5e8f1367315c923023c43ca` |
 
+| `positions/` (229) | 7,482,336 | of the shard hashes `e923d5e62b3466a9a6419059a4735994ca3805804df706f80eeaa5b9dd3406a5` |
+
 `m7.json` and the `*.stats.json` files are the report; they are not in the publish set.
+
+### Positions (added 2026-12-16, branch `corpus-map/m7-positions`)
+
+Worker B found that the browser cannot place the neighbors of an edge: no public file gives
+the map position by page index. `positions/{s}.bin` (CMPO, plan §4.5.1) gives x, y and topic
+per page index, read from the published `lookup.bin`.
+
+```bash
+# C240, unit map-g1-positions (MemoryMax=16G): 5.5 s, peak 1.2 GB
+M=~/map-work/mapbuild/.venv/bin/mapbuild; G=/tank/map/g1; O=/tank/map/work/g1/edges
+$M positions --gen-dir $G --out $O
+$M m7-report --gen-dir $G --out $O
+$M relations --gen-dir $G --out $O
+```
+
+- Before the run: copies of the published `relations.json`
+  (`relations.published-2026-12-16.json`, sha256 `fc4f0a42…`) and of `m7.json` in the work
+  folder.
+- After the run: the five earlier kinds in `relations.json` are unchanged (format, bytes,
+  sha256), the parameters are unchanged; new: `positions` and `cache_rule`.
+- `relations.json` is mutable from now on (coordinator rule, plan §4.5.1): `no-cache` with
+  ETag, invalidated on each update; the data files stay immutable.
