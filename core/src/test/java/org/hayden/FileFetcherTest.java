@@ -27,7 +27,7 @@ class FileFetcherTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
         fetcher = newFetcher();
     }
@@ -46,7 +46,7 @@ class FileFetcherTest {
                         .withHeader("Content-Type", "application/pdf")
                         .withBody(payload)));
 
-        FetchedFile f = fetcher.fromUrl(server.baseUrl() + "/docs/sample.pdf", null);
+        FetchedFile f = fetcher.fromUrl(("http://127.0.0.1:" + server.port()) + "/docs/sample.pdf", null);
 
         assertThat(f.filename()).isEqualTo("sample.pdf");
         assertThat(f.contentType()).isEqualTo("application/pdf");
@@ -61,7 +61,7 @@ class FileFetcherTest {
                         .withHeader("Content-Type", "text/plain; charset=utf-8")
                         .withBody("hi")));
 
-        FetchedFile f = fetcher.fromUrl(server.baseUrl() + "/hello.txt", null);
+        FetchedFile f = fetcher.fromUrl(("http://127.0.0.1:" + server.port()) + "/hello.txt", null);
 
         assertThat(f.contentType()).isEqualTo("text/plain");
     }
@@ -71,7 +71,7 @@ class FileFetcherTest {
         server.stubFor(get(urlEqualTo("/raw"))
                 .willReturn(aResponse().withStatus(200).withBody("data")));
 
-        FetchedFile f = fetcher.fromUrl(server.baseUrl() + "/raw", "renamed.pdf");
+        FetchedFile f = fetcher.fromUrl(("http://127.0.0.1:" + server.port()) + "/raw", "renamed.pdf");
 
         assertThat(f.filename()).isEqualTo("renamed.pdf");
         assertThat(f.contentType()).isEqualTo("application/pdf");
@@ -82,7 +82,7 @@ class FileFetcherTest {
         server.stubFor(get(urlEqualTo("/missing"))
                 .willReturn(aResponse().withStatus(404).withBody("nope")));
 
-        assertThatThrownBy(() -> fetcher.fromUrl(server.baseUrl() + "/missing", null))
+        assertThatThrownBy(() -> fetcher.fromUrl(("http://127.0.0.1:" + server.port()) + "/missing", null))
                 .isInstanceOf(IngestException.class)
                 .hasMessageContaining("HTTP 404");
     }
