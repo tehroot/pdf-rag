@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "busy",
+    "message": "The service is busy. Retry later."
+  }
+}
