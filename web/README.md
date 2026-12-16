@@ -146,8 +146,12 @@ flowchart LR
 - **Status line** from `GET /api/health`: tier, searches used of the limit, the reset time;
   page views only above 80 % of their limit; "offline". Nothing when the route does not
   answer (the dev server has no `/api/health`).
-- **Depth:** `Results` 5 / 10 (`top_k`, URL `k`). `DEPTH_MAX` in `src/search/depth.ts` is
-  10 until P5 step 5b (depth 100) is on main; then 25, 50, 100 show.
+- **Depth (P5 step 5b):** `Results` 5 / 10 / 25 / 50 / 100 (`top_k`, URL `k`; contract
+  draft 6). The map numbers marks 1–10; deeper hits get a small plain mark (hover and click
+  still work), and the active hit always shows its number. The response gives
+  `visual_depth`, the pages that the visual side ranked (server-search: at most 200 on the
+  split path, 20 on the single-instance path). When a fusion search has more hits than
+  that, one line above the list says that the text match ranks the other results.
 - **Page images** stay a plain `<img>` (decision for v1, Option A): an `<img>` sends no
   token, so a signed-in person's page views count on the anonymous key (10,000 a day). A
   failed image asks the same URL why (`fetch` with `redirect: 'manual'`) and shows the

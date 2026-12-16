@@ -505,6 +505,133 @@ class ColPaliPipelineSplitTest {
         pooled.verify(1, deleteRequestedFor(urlEqualTo("/collections/docs_pages_pooled")));
     }
 
+    // ---- result depth (P5 5b, public-search-v2 §2a) -------------------------
+
+    /** The server-search values: 200 pages on the split path, 20 elsewhere, prefetch 400. */
+    private void serverSearchCaps() throws Exception {
+        setField(pipeline, "visualMaxPages", 200);
+        setField(pipeline, "visualMaxPagesSingle", 20);
+        setField(pipeline, "prefetchMax", 400);
+    }
+
+    @Test
+    void depthCaps_offByDefault_mcpKeepsTheFullDepth() throws Exception {
+        stubMainMultistage();
+
+        pipeline.searchPagesDetailed(reqK(200), QV);
+
+        JsonNode q = lastBody(main, "/collections/docs_pages/points/query");
+        assertThat(prefetchLimits(q)).containsExactly(2000, 2000);   // 10 x 200, no cap
+        assertThat(q.path("limit").asInt()).isEqualTo(200 + 16);
+    }
+
+    @Test
+    void depthCaps_split_deepSearch_200Pages_prefetch400() throws Exception {
+        serverSearchCaps();
+        setField(pipeline, "splitQuery", true);
+        stubPooledBatch(200);
+        stubMainMultistage();
+
+        ColPaliPipeline.PageSearch r = pipeline.searchPagesDetailed(reqK(200), QV);   // top_k 100
+
+        assertThat(r.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SPLIT);
+        JsonNode batch = JSON.readTree(pooled.getAllServeEvents().get(0).getRequest().getBody());
+        for (JsonNode s : batch.path("searches")) assertThat(s.path("limit").asInt()).isEqualTo(400);
+        assertThat(lastBody(main, "/collections/docs_pages/points/query").path("limit").asInt())
+                .isEqualTo(200 + 16);
+    }
+
+    @Test
+    void depthCaps_split_topK10_unchanged() throws Exception {
+        serverSearchCaps();
+        setField(pipeline, "splitQuery", true);
+        stubPooledBatch(200);
+        stubMainMultistage();
+
+        pipeline.searchPagesDetailed(reqK(20), QV);   // top_k 10 -> 20 pages, as today
+
+        JsonNode batch = JSON.readTree(pooled.getAllServeEvents().get(0).getRequest().getBody());
+        for (JsonNode s : batch.path("searches")) assertThat(s.path("limit").asInt()).isEqualTo(200);
+        assertThat(lastBody(main, "/collections/docs_pages/points/query").path("limit").asInt())
+                .isEqualTo(20 + 16);
+    }
+
+    @Test
+    void depthCaps_singlePath_deepSearch_cappedAt20Pages() throws Exception {
+        serverSearchCaps();
+        stubMainMultistage();
+
+        ColPaliPipeline.PageSearch r = pipeline.searchPagesDetailed(reqK(200), QV);
+
+        assertThat(r.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_SINGLE);
+        JsonNode q = lastBody(main, "/collections/docs_pages/points/query");
+        assertThat(prefetchLimits(q)).containsExactly(200, 200);   // 10 x 20: top_k 10 today
+        assertThat(q.path("limit").asInt()).isEqualTo(20 + 16);
+    }
+
+    @Test
+    void depthCaps_splitFallback_usesTheSingleCap() throws Exception {
+        serverSearchCaps();
+        setField(pipeline, "splitQuery", true);
+        stubPooledBatch(500);
+        stubMainMultistage();
+
+        ColPaliPipeline.PageSearch r = pipeline.searchPagesDetailed(reqK(200), QV);
+
+        assertFallback(r);
+        JsonNode batch = JSON.readTree(pooled.getAllServeEvents().get(0).getRequest().getBody());
+        for (JsonNode s : batch.path("searches")) assertThat(s.path("limit").asInt()).isEqualTo(400);
+        JsonNode q = lastBody(main, "/collections/docs_pages/points/query");
+        assertThat(prefetchLimits(q)).containsExactly(200, 200);
+        assertThat(q.path("limit").asInt()).isEqualTo(20 + 16);
+    }
+
+    @Test
+    void depthCaps_breakerOpen_skipsPooled_andUsesTheSingleCap() throws Exception {
+        serverSearchCaps();
+        setField(pipeline, "splitQuery", true);
+        setField(pipeline, "splitFallbackHoldSeconds", 30L);
+        fakeClock();
+        stubPooledBatch(503);
+        stubMainMultistage();
+        pipeline.searchPagesDetailed(reqK(20), QV);   // the fault opens the breaker
+        main.resetRequests();
+        pooled.resetRequests();
+
+        ColPaliPipeline.PageSearch r = pipeline.searchPagesDetailed(reqK(200), QV);
+
+        assertThat(r.path()).isEqualTo(ColPaliPipeline.PageSearch.PATH_FALLBACK);
+        pooled.verify(0, anyRequestedFor(anyUrl()));
+        JsonNode q = lastBody(main, "/collections/docs_pages/points/query");
+        assertThat(prefetchLimits(q)).containsExactly(200, 200);
+        assertThat(q.path("limit").asInt()).isEqualTo(20 + 16);
+    }
+
+    @Test
+    void cap_zeroOrLess_meansNoCap() {
+        assertThat(ColPaliPipeline.cap(200, 0)).isEqualTo(200);
+        assertThat(ColPaliPipeline.cap(200, -1)).isEqualTo(200);
+        assertThat(ColPaliPipeline.cap(200, 20)).isEqualTo(20);
+        assertThat(ColPaliPipeline.cap(10, 20)).isEqualTo(10);
+    }
+
+    private static SearchRequest reqK(int pages) {
+        return new SearchRequest("qdrant", "docs", "q", pages, null);
+    }
+
+    private static JsonNode lastBody(WireMockServer server, String url) throws IOException {
+        List<com.github.tomakehurst.wiremock.stubbing.ServeEvent> events = server.getAllServeEvents().stream()
+                .filter(e -> e.getRequest().getUrl().equals(url)).toList();
+        assertThat(events).isNotEmpty();
+        return JSON.readTree(events.get(0).getRequest().getBody());   // newest first
+    }
+
+    private static List<Integer> prefetchLimits(JsonNode query) {
+        List<Integer> out = new ArrayList<>();
+        query.path("prefetch").forEach(p -> out.add(p.path("limit").asInt()));
+        return out;
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     private void assertFallback(ColPaliPipeline.PageSearch r) {

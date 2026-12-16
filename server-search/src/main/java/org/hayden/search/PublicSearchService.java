@@ -56,7 +56,7 @@ public class PublicSearchService {
     @ConfigProperty(name = "search.limits.query-max-chars", defaultValue = "300")
     int queryMaxChars;
 
-    @ConfigProperty(name = "search.limits.top-k-max", defaultValue = "10")
+    @ConfigProperty(name = "search.limits.top-k-max", defaultValue = "100")
     int topKMax;
 
     @ConfigProperty(name = "search.limits.top-k-default", defaultValue = "5")
@@ -123,6 +123,7 @@ public class PublicSearchService {
                     t.response().confidence(),
                     PublicHitMapper.warningCodes(t.response().warnings()),
                     hits,
+                    t.visualDepth(),
                     new SearchResponseBody.Timings(total,
                             t.vectors().visual() == null ? null : st.embedVisualMs(),
                             t.vectors().text() == null ? null : st.embedTextMs(),

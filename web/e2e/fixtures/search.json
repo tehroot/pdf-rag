@@ -56,6 +56,7 @@
       "map": { "x": 0.25, "y": 0.75, "topic": 7 }
     }
   ],
+  "visual_depth": 6,
   "timings": {
     "total_ms": 8824,
     "embed_visual_ms": 558,

@@ -8,3 +8,10 @@ export function marksOf(response: SearchResponse | undefined, drawn: string | nu
     h.map ? [{ rank: h.rank, x: h.map.x, y: h.map.y, topic: h.map.topic }] : [],
   )
 }
+
+/** Ranks 1 to NUMBERED_MARKS get a numbered mark; deeper hits (depth 25–100) get a small plain mark. */
+export const NUMBERED_MARKS = 10
+
+/** The marks that show their rank: the first NUMBERED_MARKS and the active one. */
+export const numberedMarks = (marks: Mark[], activeRank: number | null): Mark[] =>
+  marks.filter((m) => m.rank <= NUMBERED_MARKS || m.rank === activeRank)

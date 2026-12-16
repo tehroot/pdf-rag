@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: pdf-rag public search
-  version: 1.0.0-draft.5
+  version: 1.0.0-draft.6
   summary: Public search contract (C1). The one source for server-search, the broker and web/.
   description: |
     DRAFT 2 (2026-12-15, worker B, phase P2). Draft 1 accepted by the coordinator
@@ -28,6 +28,9 @@ info:
       fall-back to anonymous). 429 `quota_exceeded`: the caller's daily quota
       (`limit`, `reset_at`) is used. 503 `home_offline`: the home search worker
       sent no heartbeat for 90 s. 503 `busy`: the job queue is full.
+
+    Draft 6 (2026-12-16, worker B, P5 step 5b, public-search-v2 §2a): `top_k` 1–100,
+    up to 100 hits, and `visual_depth` in the search response.
 
     Owner routes are not in this file (`openapi/owner-v1.yaml`, §5.2).
     The heat export (§3.5) is added in P4.
@@ -247,7 +250,7 @@ components:
           type: string
           default: dtic_archive
           pattern: '^[A-Za-z0-9_-]{1,64}$'
-        top_k: { type: integer, minimum: 1, maximum: 10, default: 5 }
+        top_k: { type: integer, minimum: 1, maximum: 100, default: 5 }
         mode: { type: string, enum: [auto, text_only], default: auto }
         deadline_ms:
           description: Absolute deadline, Unix epoch milliseconds. Work that starts after it gets 504.
@@ -260,7 +263,7 @@ components:
       description: The public response (what the broker returns).
       type: object
       additionalProperties: false
-      required: [request_id, generation, map_generation, models, mode, confidence, warnings, hits, timings]
+      required: [request_id, generation, map_generation, models, mode, confidence, warnings, hits, visual_depth, timings]
       properties:
         request_id: { $ref: '#/components/schemas/RequestId' }
         generation:
@@ -291,8 +294,16 @@ components:
             enum: [visual_unavailable, no_visual_index, visual_split_fallback]
         hits:
           type: array
-          maxItems: 10
+          maxItems: 100
           items: { $ref: '#/components/schemas/Hit' }
+        visual_depth:
+          description: |
+            The number of pages that the visual side ranked (public-search-v2 §2a);
+            0 when it did not run. The visual side ranks at most 200 pages (20 when the
+            split query is not live), so hits after this depth have only the text signal.
+          type: integer
+          minimum: 0
+          maximum: 200
         timings: { $ref: '#/components/schemas/Timings' }
 
     SearchResponseInternal:
@@ -302,7 +313,7 @@ components:
         the response.
       type: object
       additionalProperties: false
-      required: [request_id, generation, map_generation, models, mode, confidence, warnings, hits, timings, internal]
+      required: [request_id, generation, map_generation, models, mode, confidence, warnings, hits, visual_depth, timings, internal]
       properties:
         request_id: { $ref: '#/components/schemas/SearchResponse/properties/request_id' }
         generation: { $ref: '#/components/schemas/SearchResponse/properties/generation' }
@@ -312,6 +323,7 @@ components:
         confidence: { $ref: '#/components/schemas/SearchResponse/properties/confidence' }
         warnings: { $ref: '#/components/schemas/SearchResponse/properties/warnings' }
         hits: { $ref: '#/components/schemas/SearchResponse/properties/hits' }
+        visual_depth: { $ref: '#/components/schemas/SearchResponse/properties/visual_depth' }
         timings: { $ref: '#/components/schemas/SearchResponse/properties/timings' }
         internal:
           type: object
@@ -325,7 +337,7 @@ components:
       additionalProperties: false
       required: [rank, doc_id, accession, title, page, page_start, page_end, text, score, confidence, page_image, map]
       properties:
-        rank: { type: integer, minimum: 1, maximum: 10 }
+        rank: { type: integer, minimum: 1, maximum: 100 }
         doc_id: { $ref: '#/components/schemas/DocId' }
         accession:
           description: From the file name (for example ADA459530). Null when the name has none.
