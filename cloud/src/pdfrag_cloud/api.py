@@ -349,6 +349,27 @@ def route(event: dict, context=None) -> dict:
 
 
 def handler(event: dict, context=None) -> dict:
+    t0 = time.time()
+    r = _handle(event, context)
+    log_request(event, context, r, t0)
+    return r
+
+
+def log_request(event: dict, context, r: dict, t0: float) -> None:
+    """One log line per request, for the run time of each route (the hold times of the route
+    throttles in infra/lib/api-stack.ts). Only the route template, never the path with its ids, the
+    address or the caller. Logs Insights:
+      filter req = "api" | stats count(), pct(ms, 50), pct(ms, 99), max(ms) by route
+    """
+    try:
+        print(json.dumps({"req": "api", "route": event.get("routeKey") or "-", "status": r.get("statusCode"),
+                          "ms": round((time.time() - t0) * 1000, 1),
+                          "rid": getattr(context, "aws_request_id", None)}, separators=(",", ":")))
+    except Exception:  # noqa: BLE001 - a log line never changes the answer
+        pass
+
+
+def _handle(event: dict, context=None) -> dict:
     try:
         return route(event, context)
     except ApiError as e:
