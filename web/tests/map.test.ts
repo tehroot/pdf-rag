@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SearchResponse } from '../src/api/types'
 import search from '../e2e/fixtures/search.json'
 import searchMap from '../e2e/fixtures/search-map.json'
-import { dotColors, topicRgb } from '../src/map/colors'
+import { dotColors, dotRadii, topicRgb } from '../src/map/colors'
 import { pickGeneration } from '../src/map/data'
 import { marksOf } from '../src/map/marks'
 import { fitView, WORLD } from '../src/map/view'
@@ -53,8 +53,19 @@ describe('topic colors', () => {
   it('neighbor topics get different hues; non-hit topics fade when there are hits', () => {
     expect(topicRgb(1)).not.toEqual(topicRgb(2))
     const c = dotColors(new Uint16Array([5, 6]), new Set([5]))
-    expect(c[3]).toBe(220)
-    expect(c[7]).toBe(45)
+    expect(c[3]).toBe(255)
+    expect(c[7]).toBe(35)
     expect(dotColors(new Uint16Array([6]), new Set())[3]).toBe(220)
+    expect(Array.from(dotRadii(new Uint16Array([5, 6]), new Set([5])))).toEqual([3.5, 2.5])
+  })
+})
+
+describe('grid columns', () => {
+  it('fits as many cards of at least 180 px as the width allows, at least one', async () => {
+    const { columnsFor } = await import('../src/search/grid')
+    expect(columnsFor(0)).toBe(1)
+    expect(columnsFor(179)).toBe(1)
+    expect(columnsFor(376)).toBe(2)
+    expect(columnsFor(800)).toBe(4)
   })
 })

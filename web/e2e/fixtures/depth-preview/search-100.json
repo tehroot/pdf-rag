@@ -1,0 +1,1726 @@
+{
+  "request_id": "0193f6a2-7b5c-7d3e-9f10-0000000000dd",
+  "generation": "fixture-2026-12-15",
+  "map_generation": null,
+  "models": {
+    "visual": {
+      "name": "TomoroAI/tomoro-colqwen3-embed-4b",
+      "revision": "bf790bd8780b098b86453444632a184bb770be1a"
+    },
+    "text": {
+      "name": "bge-small-en-v1.5"
+    }
+  },
+  "mode": "fusion",
+  "confidence": "high",
+  "warnings": [],
+  "hits": [
+    {
+      "rank": 1,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 1,
+      "page_start": 1,
+      "page_end": 1,
+      "text": "Result 1: a matching passage on page 1.",
+      "score": 0.0329,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 1
+      },
+      "map": null
+    },
+    {
+      "rank": 2,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 2,
+      "page_start": 2,
+      "page_end": 2,
+      "text": "Result 2: a matching passage on page 2.",
+      "score": 0.0328,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 2
+      },
+      "map": null
+    },
+    {
+      "rank": 3,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 3,
+      "page_start": 3,
+      "page_end": 3,
+      "text": "Result 3: a matching passage on page 3.",
+      "score": 0.0327,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 3
+      },
+      "map": null
+    },
+    {
+      "rank": 4,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 4,
+      "page_start": 4,
+      "page_end": 4,
+      "text": "Result 4: a matching passage on page 4.",
+      "score": 0.0326,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 4
+      },
+      "map": null
+    },
+    {
+      "rank": 5,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 5,
+      "page_start": 5,
+      "page_end": 5,
+      "text": "Result 5: a matching passage on page 5.",
+      "score": 0.0325,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 5
+      },
+      "map": null
+    },
+    {
+      "rank": 6,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 6,
+      "page_start": 6,
+      "page_end": 6,
+      "text": "Result 6: a matching passage on page 6.",
+      "score": 0.0324,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 6
+      },
+      "map": null
+    },
+    {
+      "rank": 7,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 7,
+      "page_start": 7,
+      "page_end": 7,
+      "text": "Result 7: a matching passage on page 7.",
+      "score": 0.0323,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 7
+      },
+      "map": null
+    },
+    {
+      "rank": 8,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 8,
+      "page_start": 8,
+      "page_end": 8,
+      "text": "Result 8: a matching passage on page 8.",
+      "score": 0.0322,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 8
+      },
+      "map": null
+    },
+    {
+      "rank": 9,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 9,
+      "page_start": 9,
+      "page_end": 9,
+      "text": "Result 9: a matching passage on page 9.",
+      "score": 0.0321,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 9
+      },
+      "map": null
+    },
+    {
+      "rank": 10,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 10,
+      "page_start": 10,
+      "page_end": 10,
+      "text": "Result 10: a matching passage on page 10.",
+      "score": 0.032,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 10
+      },
+      "map": null
+    },
+    {
+      "rank": 11,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 11,
+      "page_start": 11,
+      "page_end": 11,
+      "text": "Result 11: a matching passage on page 11.",
+      "score": 0.0319,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 11
+      },
+      "map": null
+    },
+    {
+      "rank": 12,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 12,
+      "page_start": 12,
+      "page_end": 12,
+      "text": "Result 12: a matching passage on page 12.",
+      "score": 0.0318,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 12
+      },
+      "map": null
+    },
+    {
+      "rank": 13,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 13,
+      "page_start": 13,
+      "page_end": 13,
+      "text": "Result 13: a matching passage on page 13.",
+      "score": 0.0317,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 13
+      },
+      "map": null
+    },
+    {
+      "rank": 14,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 14,
+      "page_start": 14,
+      "page_end": 14,
+      "text": "Result 14: a matching passage on page 14.",
+      "score": 0.0316,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 14
+      },
+      "map": null
+    },
+    {
+      "rank": 15,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 15,
+      "page_start": 15,
+      "page_end": 15,
+      "text": "Result 15: a matching passage on page 15.",
+      "score": 0.0315,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 15
+      },
+      "map": null
+    },
+    {
+      "rank": 16,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 16,
+      "page_start": 16,
+      "page_end": 16,
+      "text": "Result 16: a matching passage on page 16.",
+      "score": 0.0314,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 16
+      },
+      "map": null
+    },
+    {
+      "rank": 17,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 17,
+      "page_start": 17,
+      "page_end": 17,
+      "text": "Result 17: a matching passage on page 17.",
+      "score": 0.0313,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 17
+      },
+      "map": null
+    },
+    {
+      "rank": 18,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 18,
+      "page_start": 18,
+      "page_end": 18,
+      "text": "Result 18: a matching passage on page 18.",
+      "score": 0.0312,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 18
+      },
+      "map": null
+    },
+    {
+      "rank": 19,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 19,
+      "page_start": 19,
+      "page_end": 19,
+      "text": "Result 19: a matching passage on page 19.",
+      "score": 0.0311,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 19
+      },
+      "map": null
+    },
+    {
+      "rank": 20,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 20,
+      "page_start": 20,
+      "page_end": 20,
+      "text": "Result 20: a matching passage on page 20.",
+      "score": 0.031,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 20
+      },
+      "map": null
+    },
+    {
+      "rank": 21,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 21,
+      "page_start": 21,
+      "page_end": 21,
+      "text": "Result 21: a matching passage on page 21.",
+      "score": 0.0309,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 21
+      },
+      "map": null
+    },
+    {
+      "rank": 22,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 22,
+      "page_start": 22,
+      "page_end": 22,
+      "text": "Result 22: a matching passage on page 22.",
+      "score": 0.0308,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 22
+      },
+      "map": null
+    },
+    {
+      "rank": 23,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 23,
+      "page_start": 23,
+      "page_end": 23,
+      "text": "Result 23: a matching passage on page 23.",
+      "score": 0.0307,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 23
+      },
+      "map": null
+    },
+    {
+      "rank": 24,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 24,
+      "page_start": 24,
+      "page_end": 24,
+      "text": "Result 24: a matching passage on page 24.",
+      "score": 0.0306,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 24
+      },
+      "map": null
+    },
+    {
+      "rank": 25,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 25,
+      "page_start": 25,
+      "page_end": 25,
+      "text": "Result 25: a matching passage on page 25.",
+      "score": 0.0305,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 25
+      },
+      "map": null
+    },
+    {
+      "rank": 26,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 26,
+      "page_start": 26,
+      "page_end": 26,
+      "text": "Result 26: a matching passage on page 26.",
+      "score": 0.0304,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 26
+      },
+      "map": null
+    },
+    {
+      "rank": 27,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 27,
+      "page_start": 27,
+      "page_end": 27,
+      "text": "Result 27: a matching passage on page 27.",
+      "score": 0.0303,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 27
+      },
+      "map": null
+    },
+    {
+      "rank": 28,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 28,
+      "page_start": 28,
+      "page_end": 28,
+      "text": "Result 28: a matching passage on page 28.",
+      "score": 0.0302,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 28
+      },
+      "map": null
+    },
+    {
+      "rank": 29,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 29,
+      "page_start": 29,
+      "page_end": 29,
+      "text": "Result 29: a matching passage on page 29.",
+      "score": 0.0301,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 29
+      },
+      "map": null
+    },
+    {
+      "rank": 30,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 30,
+      "page_start": 30,
+      "page_end": 30,
+      "text": "Result 30: a matching passage on page 30.",
+      "score": 0.03,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 30
+      },
+      "map": null
+    },
+    {
+      "rank": 31,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 31,
+      "page_start": 31,
+      "page_end": 31,
+      "text": "Result 31: a matching passage on page 31.",
+      "score": 0.0299,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 31
+      },
+      "map": null
+    },
+    {
+      "rank": 32,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 32,
+      "page_start": 32,
+      "page_end": 32,
+      "text": "Result 32: a matching passage on page 32.",
+      "score": 0.0298,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 32
+      },
+      "map": null
+    },
+    {
+      "rank": 33,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 33,
+      "page_start": 33,
+      "page_end": 33,
+      "text": "Result 33: a matching passage on page 33.",
+      "score": 0.0297,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 33
+      },
+      "map": null
+    },
+    {
+      "rank": 34,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 34,
+      "page_start": 34,
+      "page_end": 34,
+      "text": "Result 34: a matching passage on page 34.",
+      "score": 0.0296,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 34
+      },
+      "map": null
+    },
+    {
+      "rank": 35,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 35,
+      "page_start": 35,
+      "page_end": 35,
+      "text": "Result 35: a matching passage on page 35.",
+      "score": 0.0295,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 35
+      },
+      "map": null
+    },
+    {
+      "rank": 36,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 36,
+      "page_start": 36,
+      "page_end": 36,
+      "text": "Result 36: a matching passage on page 36.",
+      "score": 0.0294,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 36
+      },
+      "map": null
+    },
+    {
+      "rank": 37,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 37,
+      "page_start": 37,
+      "page_end": 37,
+      "text": "Result 37: a matching passage on page 37.",
+      "score": 0.0293,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 37
+      },
+      "map": null
+    },
+    {
+      "rank": 38,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 38,
+      "page_start": 38,
+      "page_end": 38,
+      "text": "Result 38: a matching passage on page 38.",
+      "score": 0.0292,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 38
+      },
+      "map": null
+    },
+    {
+      "rank": 39,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 39,
+      "page_start": 39,
+      "page_end": 39,
+      "text": "Result 39: a matching passage on page 39.",
+      "score": 0.0291,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 39
+      },
+      "map": null
+    },
+    {
+      "rank": 40,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 40,
+      "page_start": 40,
+      "page_end": 40,
+      "text": "Result 40: a matching passage on page 40.",
+      "score": 0.029,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 40
+      },
+      "map": null
+    },
+    {
+      "rank": 41,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 41,
+      "page_start": 41,
+      "page_end": 41,
+      "text": "Result 41: a matching passage on page 41.",
+      "score": 0.0289,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 41
+      },
+      "map": null
+    },
+    {
+      "rank": 42,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 42,
+      "page_start": 42,
+      "page_end": 42,
+      "text": "Result 42: a matching passage on page 42.",
+      "score": 0.0288,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 42
+      },
+      "map": null
+    },
+    {
+      "rank": 43,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 43,
+      "page_start": 43,
+      "page_end": 43,
+      "text": "Result 43: a matching passage on page 43.",
+      "score": 0.0287,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 43
+      },
+      "map": null
+    },
+    {
+      "rank": 44,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 44,
+      "page_start": 44,
+      "page_end": 44,
+      "text": "Result 44: a matching passage on page 44.",
+      "score": 0.0286,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 44
+      },
+      "map": null
+    },
+    {
+      "rank": 45,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 45,
+      "page_start": 45,
+      "page_end": 45,
+      "text": "Result 45: a matching passage on page 45.",
+      "score": 0.0285,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 45
+      },
+      "map": null
+    },
+    {
+      "rank": 46,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 46,
+      "page_start": 46,
+      "page_end": 46,
+      "text": "Result 46: a matching passage on page 46.",
+      "score": 0.0284,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 46
+      },
+      "map": null
+    },
+    {
+      "rank": 47,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 47,
+      "page_start": 47,
+      "page_end": 47,
+      "text": "Result 47: a matching passage on page 47.",
+      "score": 0.0283,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 47
+      },
+      "map": null
+    },
+    {
+      "rank": 48,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 48,
+      "page_start": 48,
+      "page_end": 48,
+      "text": "Result 48: a matching passage on page 48.",
+      "score": 0.0282,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 48
+      },
+      "map": null
+    },
+    {
+      "rank": 49,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 49,
+      "page_start": 49,
+      "page_end": 49,
+      "text": "Result 49: a matching passage on page 49.",
+      "score": 0.0281,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 49
+      },
+      "map": null
+    },
+    {
+      "rank": 50,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 50,
+      "page_start": 50,
+      "page_end": 50,
+      "text": "Result 50: a matching passage on page 50.",
+      "score": 0.028,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 50
+      },
+      "map": null
+    },
+    {
+      "rank": 51,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 51,
+      "page_start": 51,
+      "page_end": 51,
+      "text": "Result 51: a matching passage on page 51.",
+      "score": 0.0279,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 51
+      },
+      "map": null
+    },
+    {
+      "rank": 52,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 52,
+      "page_start": 52,
+      "page_end": 52,
+      "text": "Result 52: a matching passage on page 52.",
+      "score": 0.0278,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 52
+      },
+      "map": null
+    },
+    {
+      "rank": 53,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 53,
+      "page_start": 53,
+      "page_end": 53,
+      "text": "Result 53: a matching passage on page 53.",
+      "score": 0.0277,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 53
+      },
+      "map": null
+    },
+    {
+      "rank": 54,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 54,
+      "page_start": 54,
+      "page_end": 54,
+      "text": "Result 54: a matching passage on page 54.",
+      "score": 0.0276,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 54
+      },
+      "map": null
+    },
+    {
+      "rank": 55,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 55,
+      "page_start": 55,
+      "page_end": 55,
+      "text": "Result 55: a matching passage on page 55.",
+      "score": 0.0275,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 55
+      },
+      "map": null
+    },
+    {
+      "rank": 56,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 56,
+      "page_start": 56,
+      "page_end": 56,
+      "text": "Result 56: a matching passage on page 56.",
+      "score": 0.0274,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 56
+      },
+      "map": null
+    },
+    {
+      "rank": 57,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 57,
+      "page_start": 57,
+      "page_end": 57,
+      "text": "Result 57: a matching passage on page 57.",
+      "score": 0.0273,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 57
+      },
+      "map": null
+    },
+    {
+      "rank": 58,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 58,
+      "page_start": 58,
+      "page_end": 58,
+      "text": "Result 58: a matching passage on page 58.",
+      "score": 0.0272,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 58
+      },
+      "map": null
+    },
+    {
+      "rank": 59,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 59,
+      "page_start": 59,
+      "page_end": 59,
+      "text": "Result 59: a matching passage on page 59.",
+      "score": 0.0271,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 59
+      },
+      "map": null
+    },
+    {
+      "rank": 60,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 60,
+      "page_start": 60,
+      "page_end": 60,
+      "text": "Result 60: a matching passage on page 60.",
+      "score": 0.027,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 60
+      },
+      "map": null
+    },
+    {
+      "rank": 61,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 61,
+      "page_start": 61,
+      "page_end": 61,
+      "text": "Result 61: a matching passage on page 61.",
+      "score": 0.0269,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 61
+      },
+      "map": null
+    },
+    {
+      "rank": 62,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 62,
+      "page_start": 62,
+      "page_end": 62,
+      "text": "Result 62: a matching passage on page 62.",
+      "score": 0.0268,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 62
+      },
+      "map": null
+    },
+    {
+      "rank": 63,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 63,
+      "page_start": 63,
+      "page_end": 63,
+      "text": "Result 63: a matching passage on page 63.",
+      "score": 0.0267,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 63
+      },
+      "map": null
+    },
+    {
+      "rank": 64,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 64,
+      "page_start": 64,
+      "page_end": 64,
+      "text": "Result 64: a matching passage on page 64.",
+      "score": 0.0266,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 64
+      },
+      "map": null
+    },
+    {
+      "rank": 65,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 65,
+      "page_start": 65,
+      "page_end": 65,
+      "text": "Result 65: a matching passage on page 65.",
+      "score": 0.0265,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 65
+      },
+      "map": null
+    },
+    {
+      "rank": 66,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 66,
+      "page_start": 66,
+      "page_end": 66,
+      "text": "Result 66: a matching passage on page 66.",
+      "score": 0.0264,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 66
+      },
+      "map": null
+    },
+    {
+      "rank": 67,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 67,
+      "page_start": 67,
+      "page_end": 67,
+      "text": "Result 67: a matching passage on page 67.",
+      "score": 0.0263,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 67
+      },
+      "map": null
+    },
+    {
+      "rank": 68,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 68,
+      "page_start": 68,
+      "page_end": 68,
+      "text": "Result 68: a matching passage on page 68.",
+      "score": 0.0262,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 68
+      },
+      "map": null
+    },
+    {
+      "rank": 69,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 69,
+      "page_start": 69,
+      "page_end": 69,
+      "text": "Result 69: a matching passage on page 69.",
+      "score": 0.0261,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 69
+      },
+      "map": null
+    },
+    {
+      "rank": 70,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 70,
+      "page_start": 70,
+      "page_end": 70,
+      "text": "Result 70: a matching passage on page 70.",
+      "score": 0.026,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 70
+      },
+      "map": null
+    },
+    {
+      "rank": 71,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 71,
+      "page_start": 71,
+      "page_end": 71,
+      "text": "Result 71: a matching passage on page 71.",
+      "score": 0.0259,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 71
+      },
+      "map": null
+    },
+    {
+      "rank": 72,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 72,
+      "page_start": 72,
+      "page_end": 72,
+      "text": "Result 72: a matching passage on page 72.",
+      "score": 0.0258,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 72
+      },
+      "map": null
+    },
+    {
+      "rank": 73,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 73,
+      "page_start": 73,
+      "page_end": 73,
+      "text": "Result 73: a matching passage on page 73.",
+      "score": 0.0257,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 73
+      },
+      "map": null
+    },
+    {
+      "rank": 74,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 74,
+      "page_start": 74,
+      "page_end": 74,
+      "text": "Result 74: a matching passage on page 74.",
+      "score": 0.0256,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 74
+      },
+      "map": null
+    },
+    {
+      "rank": 75,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 75,
+      "page_start": 75,
+      "page_end": 75,
+      "text": "Result 75: a matching passage on page 75.",
+      "score": 0.0255,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 75
+      },
+      "map": null
+    },
+    {
+      "rank": 76,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 76,
+      "page_start": 76,
+      "page_end": 76,
+      "text": "Result 76: a matching passage on page 76.",
+      "score": 0.0254,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 76
+      },
+      "map": null
+    },
+    {
+      "rank": 77,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 77,
+      "page_start": 77,
+      "page_end": 77,
+      "text": "Result 77: a matching passage on page 77.",
+      "score": 0.0253,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 77
+      },
+      "map": null
+    },
+    {
+      "rank": 78,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 78,
+      "page_start": 78,
+      "page_end": 78,
+      "text": "Result 78: a matching passage on page 78.",
+      "score": 0.0252,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 78
+      },
+      "map": null
+    },
+    {
+      "rank": 79,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 79,
+      "page_start": 79,
+      "page_end": 79,
+      "text": "Result 79: a matching passage on page 79.",
+      "score": 0.0251,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 79
+      },
+      "map": null
+    },
+    {
+      "rank": 80,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 80,
+      "page_start": 80,
+      "page_end": 80,
+      "text": "Result 80: a matching passage on page 80.",
+      "score": 0.025,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 80
+      },
+      "map": null
+    },
+    {
+      "rank": 81,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 81,
+      "page_start": 81,
+      "page_end": 81,
+      "text": "Result 81: a matching passage on page 81.",
+      "score": 0.0249,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 81
+      },
+      "map": null
+    },
+    {
+      "rank": 82,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 82,
+      "page_start": 82,
+      "page_end": 82,
+      "text": "Result 82: a matching passage on page 82.",
+      "score": 0.0248,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 82
+      },
+      "map": null
+    },
+    {
+      "rank": 83,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 83,
+      "page_start": 83,
+      "page_end": 83,
+      "text": "Result 83: a matching passage on page 83.",
+      "score": 0.0247,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 83
+      },
+      "map": null
+    },
+    {
+      "rank": 84,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 84,
+      "page_start": 84,
+      "page_end": 84,
+      "text": "Result 84: a matching passage on page 84.",
+      "score": 0.0246,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 84
+      },
+      "map": null
+    },
+    {
+      "rank": 85,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 85,
+      "page_start": 85,
+      "page_end": 85,
+      "text": "Result 85: a matching passage on page 85.",
+      "score": 0.0245,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 85
+      },
+      "map": null
+    },
+    {
+      "rank": 86,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 86,
+      "page_start": 86,
+      "page_end": 86,
+      "text": "Result 86: a matching passage on page 86.",
+      "score": 0.0244,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 86
+      },
+      "map": null
+    },
+    {
+      "rank": 87,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 87,
+      "page_start": 87,
+      "page_end": 87,
+      "text": "Result 87: a matching passage on page 87.",
+      "score": 0.0243,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 87
+      },
+      "map": null
+    },
+    {
+      "rank": 88,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 88,
+      "page_start": 88,
+      "page_end": 88,
+      "text": "Result 88: a matching passage on page 88.",
+      "score": 0.0242,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 88
+      },
+      "map": null
+    },
+    {
+      "rank": 89,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 89,
+      "page_start": 89,
+      "page_end": 89,
+      "text": "Result 89: a matching passage on page 89.",
+      "score": 0.0241,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 89
+      },
+      "map": null
+    },
+    {
+      "rank": 90,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 90,
+      "page_start": 90,
+      "page_end": 90,
+      "text": "Result 90: a matching passage on page 90.",
+      "score": 0.024,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 90
+      },
+      "map": null
+    },
+    {
+      "rank": 91,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 91,
+      "page_start": 91,
+      "page_end": 91,
+      "text": "Result 91: a matching passage on page 91.",
+      "score": 0.0239,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 91
+      },
+      "map": null
+    },
+    {
+      "rank": 92,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 92,
+      "page_start": 92,
+      "page_end": 92,
+      "text": "Result 92: a matching passage on page 92.",
+      "score": 0.0238,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 92
+      },
+      "map": null
+    },
+    {
+      "rank": 93,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 93,
+      "page_start": 93,
+      "page_end": 93,
+      "text": "Result 93: a matching passage on page 93.",
+      "score": 0.0237,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 93
+      },
+      "map": null
+    },
+    {
+      "rank": 94,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 94,
+      "page_start": 94,
+      "page_end": 94,
+      "text": "Result 94: a matching passage on page 94.",
+      "score": 0.0236,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 94
+      },
+      "map": null
+    },
+    {
+      "rank": 95,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 95,
+      "page_start": 95,
+      "page_end": 95,
+      "text": "Result 95: a matching passage on page 95.",
+      "score": 0.0235,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 95
+      },
+      "map": null
+    },
+    {
+      "rank": 96,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 96,
+      "page_start": 96,
+      "page_end": 96,
+      "text": "Result 96: a matching passage on page 96.",
+      "score": 0.0234,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 96
+      },
+      "map": null
+    },
+    {
+      "rank": 97,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 97,
+      "page_start": 97,
+      "page_end": 97,
+      "text": "Result 97: a matching passage on page 97.",
+      "score": 0.0233,
+      "confidence": "high",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 97
+      },
+      "map": null
+    },
+    {
+      "rank": 98,
+      "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+      "accession": "ADB123456",
+      "title": null,
+      "page": 98,
+      "page_start": 98,
+      "page_end": 98,
+      "text": "Result 98: a matching passage on page 98.",
+      "score": 0.0232,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "0a0b0c0d-1111-5222-8333-444455556666",
+        "page": 98
+      },
+      "map": null
+    },
+    {
+      "rank": 99,
+      "doc_id": "11111111-2222-5333-8444-555555555555",
+      "accession": null,
+      "title": null,
+      "page": 99,
+      "page_start": 99,
+      "page_end": 99,
+      "text": "Result 99: a matching passage on page 99.",
+      "score": 0.0231,
+      "confidence": "medium",
+      "page_image": {
+        "doc_id": "11111111-2222-5333-8444-555555555555",
+        "page": 99
+      },
+      "map": null
+    },
+    {
+      "rank": 100,
+      "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+      "accession": "ADA459530",
+      "title": null,
+      "page": 100,
+      "page_start": 100,
+      "page_end": 100,
+      "text": "Result 100: a matching passage on page 100.",
+      "score": 0.023,
+      "confidence": "low",
+      "page_image": {
+        "doc_id": "6f1c0c3e-1111-5222-8333-444455556666",
+        "page": 100
+      },
+      "map": null
+    }
+  ],
+  "timings": {
+    "total_ms": 8824,
+    "embed_visual_ms": 558,
+    "embed_text_ms": 25,
+    "text_ms": 368,
+    "visual_ms": 7706
+  }
+}

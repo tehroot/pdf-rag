@@ -3,8 +3,9 @@ import { toRgba } from './decode'
 import styles from './PageView.module.css'
 
 /**
- * One canvas pixel per square (h × w). CSS stretches the canvas over the page image, and the
- * browser scales it with bilinear smoothing (O1e). The squares cover the whole page, as in the model.
+ * One canvas pixel per square (h × w), multiplied onto the page image: the paper takes the
+ * color, the black text stays black. CSS stretches the canvas over the image, and the browser
+ * scales it with bilinear smoothing (O1e). The squares cover the whole page, as in the model.
  */
 export function OverlayCanvas({
   values,
@@ -28,5 +29,9 @@ export function OverlayCanvas({
     ctx.putImageData(new ImageData(toRgba(values) as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0)
   }, [values, h, w])
 
-  return <canvas ref={ref} className={styles.overlay} style={{ opacity }} data-testid="overlay" aria-hidden />
+  return (
+    <div className={styles.overlayLayers} style={{ opacity }} aria-hidden>
+      <canvas ref={ref} className={styles.overlay} data-testid="overlay" />
+    </div>
+  )
 }

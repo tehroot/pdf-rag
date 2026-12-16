@@ -96,14 +96,14 @@ test('search → result list → page with the overlay', async ({ page }) => {
   const canvas = page.getByTestId('overlay')
   await expect(canvas).toHaveJSProperty('width', 6)
   await expect(canvas).toHaveJSProperty('height', 8)
-  // square 7 (row 1, col 1) has value 255: a fully yellow pixel
+  // square 7 (row 1, col 1) has value 255: the darkest color of the ramp
   const px = await canvas.evaluate((c: HTMLCanvasElement) =>
     Array.from(c.getContext('2d')!.getImageData(1, 1, 1, 1).data),
   )
-  expect(px).toEqual([255, 255, 0, 210])
+  expect(px).toEqual([128, 0, 38, 235])
 
   await page.getByRole('slider').fill('20')
-  await expect(canvas).toHaveCSS('opacity', '0.2')
+  await expect(canvas.locator('..')).toHaveCSS('opacity', '0.2')
 
   await page.getByRole('link', { name: 'Back to results' }).click()
   await expect(page.getByRole('listitem')).toHaveCount(3)
@@ -220,4 +220,139 @@ test('the production CSP is active in this e2e (an inline script is blocked)', a
   expect(violations.some((v) => v.startsWith('script-src'))).toBe(true)
   // that violation was on purpose; clear it for the afterEach
   await page.evaluate(() => ((window as unknown as { __csp: string[] }).__csp = []))
+})
+
+test('list and grid at depth 100: virtualized rows, lazy thumbnails, keyboard switch, URL', async ({
+  page,
+}) => {
+  await mockApi(page, { search: [200, 'depth-preview/search-100.json'] })
+  const thumbs = new Set<string>()
+  page.on('request', (r) => {
+    if (r.url().includes('/api/page/')) thumbs.add(r.url())
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/?q=infrared')
+
+  // list (the default): only some of the 100 rows are in the DOM, each knows its place in the set
+  const rows = page.locator('ol li[data-rank]')
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeLessThan(100)
+  await expect(rows.first()).toHaveAttribute('aria-setsize', '100')
+  await expect(page.getByRole('radio', { name: 'List' })).toBeChecked()
+
+  // keyboard: Tab into the control, arrow key to Grid
+  await page.getByRole('radio', { name: 'List' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+  await expect(page).toHaveURL(/[?&]view=grid/)
+
+  const cards = page.locator('[role="listitem"][data-rank]')
+  await expect(cards.first()).toBeVisible()
+  expect(await cards.count()).toBeLessThan(100)
+  const before = thumbs.size
+  expect(before).toBeLessThan(100)
+
+  // scroll to the end: the last card mounts, more thumbnails load
+  await expect(async () => {
+    await page.mouse.wheel(0, 4000)
+    await expect(page.locator('[data-rank="100"]')).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+  expect(thumbs.size).toBeGreaterThan(before)
+  await expect(page.locator('[data-rank="100"]')).toHaveAttribute('aria-posinset', '100')
+
+  // a card opens its page view with the request id
+  await page.locator('[data-rank="100"] a').click()
+  await expect(page).toHaveURL(/\/page\/.+\/100\?rid=0193f6a2-7b5c-7d3e-9f10-0000000000dd&q=infrared$/)
+
+  // the view stays in the URL across a reload; List removes the parameter
+  await page.goto('/?q=infrared&view=grid')
+  await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+  await page.getByRole('radio', { name: 'List' }).click()
+  await expect(page.getByRole('radio', { name: 'List' })).toBeChecked()
+  await expect(page).not.toHaveURL(/view=/)
+})
+
+test('the map is resizable (drag, keys, double click) and expands to the full width', async ({ page }) => {
+  await mockApi(page, { search: [200, 'search-map.json'] })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/?q=infrared')
+  const aside = page.getByRole('complementary', { name: 'Map of the archive' })
+  const handle = page.getByRole('separator', { name: 'Resize the results and the map' })
+  await expect(page.getByTestId('map')).toBeVisible()
+  const w0 = (await aside.boundingBox())!.width
+
+  // drag the handle 250 px to the left: the map grows by about that much
+  const h = (await handle.boundingBox())!
+  await page.mouse.move(h.x + h.width / 2, h.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(h.x + h.width / 2 - 250, h.y + 200, { steps: 8 })
+  await page.mouse.up()
+  const w1 = (await aside.boundingBox())!.width
+  expect(w1 - w0).toBeGreaterThan(200)
+  expect(w1 - w0).toBeLessThan(300)
+  // the map canvas follows its box
+  await expect
+    .poll(async () => (await page.locator('[data-testid="map"] canvas').first().boundingBox())!.width)
+    .toBeGreaterThan(w1 - 30)
+
+  // the width is a preference of this browser: it survives a reload
+  await page.reload()
+  await expect(page.getByTestId('map')).toBeVisible()
+  expect(Math.abs((await aside.boundingBox())!.width - w1)).toBeLessThan(5)
+
+  // keyboard: two steps to the right = the results grow by 10 %, the map shrinks
+  const before = Number(await handle.getAttribute('aria-valuenow'))
+  await handle.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(handle).toHaveAttribute('aria-valuenow', String(before + 10))
+  await handle.dblclick()
+  await expect(handle).toHaveAttribute('aria-valuenow', '50')
+
+  // expand: the map takes the full width, the results hide; the state is in the URL
+  await page.getByRole('button', { name: 'Expand map' }).click()
+  await expect(page).toHaveURL(/[?&]map=full/)
+  await expect(page.getByRole('searchbox')).toBeHidden()
+  await expect.poll(async () => (await aside.boundingBox())!.width).toBeGreaterThan(1150)
+  await expect(handle).toHaveCount(0)
+
+  // Escape (or "Show results") returns
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/map=full/)
+  await expect(page.getByRole('searchbox')).toBeVisible()
+  await page.getByRole('button', { name: 'Expand map' }).click()
+  await page.getByRole('button', { name: 'Show results' }).click()
+  await expect(page.getByRole('searchbox')).toBeVisible()
+})
+
+test('a busy page route (503) is retried: the thumbnail and the page image still load', async ({ page }) => {
+  await mockApi(page)
+  // the first two answers for each image are 503 busy, as when the page slots are full
+  const tries = new Map<string, number>()
+  await page.route('**/api/page/**', async (route) => {
+    const url = route.request().url()
+    const n = (tries.get(url) ?? 0) + 1
+    tries.set(url, n)
+    if (n <= 2)
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        headers: { 'Retry-After': '1' },
+        body: fixture('error-busy.json'),
+      })
+    await route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
+  })
+  await page.goto('/?q=infrared')
+  const thumb = page.getByRole('listitem').first().locator('img')
+  await expect
+    .poll(() => thumb.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 10_000 })
+    .toBe(120)
+  await page.getByRole('link', { name: 'ADA459530' }).click()
+  const pageImage = page.getByRole('img', { name: 'Page 4' })
+  await expect
+    .poll(() => pageImage.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), {
+      timeout: 10_000,
+    })
+    .toBe(120)
+  await expect(page.getByText('This page has no image.')).toHaveCount(0)
 })
