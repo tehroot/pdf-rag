@@ -8,6 +8,11 @@ export function localTime(epochSeconds: number): string {
 /** What the failed call was for: the quota text names searches or page views. */
 export type CallKind = 'search' | 'page'
 
+/** A busy service (a limit for a short time), not a fault: shown in the status style. */
+export function busy(error: unknown): boolean {
+  return error instanceof ApiFailure && (error.code === 'throttled' || error.code === 'busy')
+}
+
 /** The text a person reads for a failed call (5d §3). */
 export function failureText(error: unknown, kind: CallKind = 'search'): string {
   if (!(error instanceof ApiFailure)) return 'The request failed.'

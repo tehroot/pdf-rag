@@ -120,19 +120,19 @@ describe('broker jobs: 200 or 202 + poll (5d)', () => {
     expect((await failure(json(quota, 429))).code).toBe('quota_exceeded')
   })
 
-  it('a throttled poll is polled again after the retry wait, at most 3 times', async () => {
+  it('a throttled poll is polled again after the retry wait, until the time cap only', async () => {
     const gw = () => json({ message: 'Too Many Requests' }, 429)
     const retryWait = (e: Error) => (e instanceof ApiFailure && e.code === 'throttled' ? 1500 : null)
-    const ok = deps([gw, gw, () => json(done)])
+    const ok = deps([gw, gw, gw, gw, gw, () => json(done)])
     const r = await settle(json(accepted, 202), { ...ok.d, retryWait }, { startedAt: 0 })
     expect(r).toEqual(done.result)
-    expect(ok.slept).toEqual([1000, 1500, 1500])
-    const bad = deps([gw, gw, gw, gw])
+    expect(ok.slept).toEqual([1000, 1500, 1500, 1500, 1500, 1500])
+    // a throttle that never ends stops at the 120 s cap, as a timeout
+    const bad = deps(Array.from({ length: 200 }, () => gw))
     const e = (await settle(json(accepted, 202), { ...bad.d, retryWait }, { startedAt: 0 }).catch(
       (x: unknown) => x,
     )) as ApiFailure
-    expect(e.code).toBe('throttled')
-    expect(bad.gets).toHaveLength(4)
+    expect(e.code).toBe('timeout')
     // without retryWait (or for another error) the poll error is thrown at once
     const once = deps([() => json(quota, 429)])
     const q = (await settle(json(accepted, 202), { ...once.d, retryWait }, { startedAt: 0 }).catch(
