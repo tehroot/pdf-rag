@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: pdf-rag public search
-  version: 1.0.0-draft.7
+  version: 1.0.0-draft.8
   summary: Public search contract (C1). The one source for server-search, the broker and web/.
   description: |
     DRAFT 2 (2026-12-15, worker B, phase P2). Draft 1 accepted by the coordinator
@@ -44,6 +44,12 @@ info:
     403 `terms_required`: the broker refuses a search that has no accepted version (no
     `terms`, and for a signed-in caller no account acceptance), or that has a version it
     does not accept. A refused search uses no quota and makes no job.
+
+    Draft 8 (2026-12-17, worker B, plan waf-rate-limit-v1): 429 `rate_limited` comes from
+    the site's WAF rate rules on `/api/*` (per IP address), not from the broker:
+    `{"error":{"code":"rate_limited","message":...}}` with a fixed `Retry-After: 70`. A
+    block lasts until about 70 s after the client's last `/api/` request, so a client stops
+    all its `/api/` requests for `Retry-After` seconds.
 
     Owner routes are not in this file (`openapi/owner-v1.yaml`, §5.2).
     The heat export (§3.5) is added in P4.
@@ -627,6 +633,8 @@ components:
               type: string
               # Codes that only the broker (pdf-rag-api Lambda) sends; server-search never does.
               x-broker-only: [unauthorized, quota_exceeded, home_offline, terms_required]
+              # Sent by the site's WAF rate rules (CloudFront), never by the broker or server-search.
+              x-edge-only: [rate_limited]
               enum:
                 - bad_request
                 - query_empty
@@ -646,6 +654,7 @@ components:
                 - quota_exceeded
                 - home_offline
                 - terms_required
+                - rate_limited
             message:
               description: A fixed text per code. Never an exception message, a host name or a path.
               type: string

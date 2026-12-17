@@ -36,6 +36,7 @@ describe('e2e fixtures match openapi/search-v1.yaml', () => {
     ['error-quota.json', 'Error'],
     ['error-home-offline.json', 'Error'],
     ['error-unauthorized.json', 'Error'],
+    ['error-rate-limited.json', 'Error'],
     ['job-accepted.json', 'JobAccepted'],
     ['job-queued.json', 'JobView'],
     ['job-running.json', 'JobView'],

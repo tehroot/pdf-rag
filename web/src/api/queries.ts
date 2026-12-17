@@ -12,6 +12,8 @@ import type { SearchMode } from './types'
  */
 function retry(count: number, error: unknown): boolean {
   if (!(error instanceof ApiFailure)) return false
+  // rate_limited: a retry before Retry-After keeps the WAF block going; the person searches again
+  if (error.code === 'rate_limited') return false
   if (error.code === 'throttled') return count < THROTTLE_RETRY_MS.length
   return error.code === 'network' && count < 1
 }

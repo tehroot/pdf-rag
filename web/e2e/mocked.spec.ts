@@ -1382,3 +1382,47 @@ test('cached copies load from /pages/ with no broker call and no pacing; a missi
   expect(broker.length).toBeLessThanOrEqual(1)
   await expect(page.getByTestId('image-failed')).toHaveCount(0)
 })
+
+// ---- 429 rate_limited from the WAF rate rules (plan waf-rate-limit-v1) ----
+
+test('429 rate_limited: the text with the time, no retry, no /api/ request until Retry-After', async ({
+  page,
+}) => {
+  await mockApi(page, { health: 'health-online.json' })
+  const api: { path: string; t: number }[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.startsWith('/api/')) api.push({ path: u.pathname, t: Date.now() })
+  })
+  let n = 0
+  await page.route('**/api/search', async (route) => {
+    if (n++ === 0)
+      return route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        headers: { 'Retry-After': '3' },
+        body: fixture('error-rate-limited.json'),
+      })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: fixture('search.json') })
+  })
+  await page.goto('/?q=radar')
+  await expect(
+    page.getByText('You sent many requests in a short time. Try again in about 3 s.'),
+  ).toBeVisible()
+  const blockedAt = Date.now()
+  // a new search inside the pause sends nothing
+  await page.getByRole('searchbox', { name: 'Search the archive' }).fill('infrared')
+  await page.keyboard.press('Enter')
+  await expect(
+    page.getByText(/You sent many requests in a short time\. Try again in about [1-3] s\./),
+  ).toBeVisible()
+  await page.waitForTimeout(2000)
+  expect(api.filter((r) => r.t > blockedAt)).toEqual([])
+  expect(n).toBe(1) // no automatic retry
+  // after Retry-After the same search goes out again
+  await page.waitForTimeout(1500)
+  await page.getByRole('searchbox', { name: 'Search the archive' }).fill('radar')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  expect(n).toBe(2)
+})
