@@ -10,16 +10,7 @@ import org.hayden.search.api.ApiException;
 import org.hayden.search.api.ErrorCode;
 import org.jboss.logging.Logger;
 
-import javax.imageio.ImageIO;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -101,39 +92,13 @@ public class PageService {
         }
     }
 
-    /** PNG bytes at most {@code w} px wide; the stored bytes as they are when already narrow enough. */
+    /** PNG bytes at most {@code w} px wide (the shared {@link PageScale} code). */
     static byte[] scaleToWidth(byte[] png, int w) throws IOException {
-        BufferedImage src = ImageIO.read(new ByteArrayInputStream(png));
-        if (src == null) throw new IOException("no decoder for the stored page bytes");
-        if (src.getWidth() <= w) return png;
-        int type = src.getType() == BufferedImage.TYPE_BYTE_GRAY ? BufferedImage.TYPE_BYTE_GRAY
-                : BufferedImage.TYPE_INT_RGB;
-        BufferedImage cur = src;
-        int cw = src.getWidth(), ch = src.getHeight();
-        int th = Math.max(1, (int) Math.round((double) ch * w / cw));
-        // Halve until close, then one bilinear step: less aliasing than one big step.
-        do {
-            int nw = Math.max(w, cw / 2), nh = nw == w ? th : Math.max(th, ch / 2);
-            BufferedImage next = new BufferedImage(nw, nh, type);
-            Graphics2D g = next.createGraphics();
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(cur, 0, 0, nw, nh, null);
-            g.dispose();
-            cur = next;
-            cw = nw;
-            ch = nh;
-        } while (cw > w);
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        ImageIO.write(cur, "png", bos);
-        return bos.toByteArray();
+        return PageScale.scaleToWidth(png, w);
     }
 
     static String etag(byte[] bytes) {
-        try {
-            return "\"" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)) + "\"";
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return "\"" + PageScale.sha256Hex(bytes) + "\"";
     }
 
     /** Wait up to the slot wait (and the deadline) for a page slot; else 503 busy (Retry-After). */

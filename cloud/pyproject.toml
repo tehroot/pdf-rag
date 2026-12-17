@@ -17,6 +17,7 @@ dev = [
 
 [project.scripts]
 pdf-rag-search-worker = "pdfrag_cloud.worker:main"
+pdf-rag-page-bulk-upload = "pdfrag_cloud.pagebulk:main"
 
 [build-system]
 requires = ["hatchling"]
