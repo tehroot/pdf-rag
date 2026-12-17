@@ -1,6 +1,7 @@
 # Plan: region lock for dtic (roman's geo rules) and the CloudFront Pro plan
 
-Status: PLAN, rev 3 (2026-12-17; rev 2 = the coordinator's 5 review items: sources, header
+Status: PLAN, rev 4 (2026-12-17; rev 4 = 2 changes found in the build: the `/api/*` cache policy
+and the CSP of the 403; rev 2 = the coordinator's 5 review items: sources, header
 insertion, function cost, D6 roman's breaker, D4 budget check; rev 3 = the user's decisions,
 §10). The region lock comes before the limits v2 code (the user, 2026-12-17). Nothing is built or deployed. Each build, commit and deploy
 step needs the user's go.
@@ -38,8 +39,18 @@ ACL on the user pool covers it (tap 3).
 | Item | Today | New | Phase |
 |---|---|---|---|
 | Security headers (HSTS, nosniff, frame DENY, referrer, CSP, noindex) | custom response headers policy `pdf-rag-site-headers` | viewer-response CloudFront Function `pdf-rag-site-headers` on all 4 behaviors (roman's method) | P1 |
-| `/api/*` cache policy | custom `pdf-rag-api` (Authorization in the key, TTL 0–1 s) | managed `Managed-Amplify-DefaultNoCookies` (roman's `/api/*`) | P1 |
+| `/api/*` cache policy | custom `pdf-rag-api` (Authorization in the key, TTL 0–1 s) | managed `Managed-CachingDisabled` (rev 4; see below) | P1 |
 | `/api/*` origin request policy | custom `pdf-rag-api` (CloudFront-Viewer-Address, Content-Type, Accept; no Host) | managed `Managed-AllViewerExceptHostHeader` (roman's `/api/*`) | P1 |
+
+Rev 4 (found in the build, 2026-12-17): roman's `/api/*` cache policy `Managed-Amplify-DefaultNoCookies`
+has `Host` in its cache key, and a cache policy sends its key headers to the origin. Roman's HTTP
+API has a custom domain with roman's name, so the viewer Host works there. The dtic API has no
+custom domain: execute-api needs its own Host. dtic therefore uses `Managed-CachingDisabled` +
+`Managed-AllViewerExceptHostHeader`, the pair that AWS documents for API Gateway origins ("If
+caching is turned off, then you can use AllViewer and AllViewerExceptHostHeader origin request
+policies to forward an authorization header";
+https://repost.aws/knowledge-center/cloudfront-authorization-header). Nothing is cached on
+`/api/*` (before: at most 1 s).
 | exec role (stack 0) | no WAF rights | wafv2 rights on `pdf-rag-*` ACLs only | P2 |
 | WAF ACL | none | `pdf-rag-site`, CLOUDFRONT scope, roman's 3 geo rules | P3 |
 | Pricing | pay-as-you-go | Pro plan (the user subscribes and approves) | P4 |
@@ -78,8 +89,11 @@ It cannot set the 6 security headers. The viewer-response function stays. The 4x
 stays too, with one part closed: a WAF Block action with a custom response can add response
 headers (any name except `content-type`;
 https://docs.aws.amazon.com/waf/latest/developerguide/customizing-the-response-for-blocked-requests.html).
-P3 therefore puts the 6 security headers on the custom 403 of the 2 Block rules (if the WAF quota
-on custom response headers and their size permits; the synth and CheckCapacity show it). The 4xx
+P3 therefore puts the 6 security headers on the custom 403 of the 2 Block rules. Rev 4: a WAF
+custom header value is at most 255 characters (the CloudFormation schema of `CustomHTTPHeaderValue`)
+and the site CSP is 295, so the 403 gets a stricter CSP for a plain-text page:
+`default-src 'none'; frame-ancestors 'none'` (`BLOCK_PAGE_CSP`). The quota is 10 headers per custom
+response. CheckCapacity of the 3 rules: 8 WCU (2026-12-17). The 4xx
 and 5xx from S3 and from the API still have no security headers.
 
 ### 2.2 The cost of the CloudFront Functions
@@ -136,6 +150,10 @@ stateDiagram-v2
   T1 --> R1: fail: redeploy Site from the previous commit
   T3 --> R3: fail: remove webAclId, redeploy Site
 ```
+
+Rev 4, deploy order: the build puts P1 and P3 in the same SiteStack change. The order is
+therefore P2 (stack 0) first, then ONE Site deploy (P1 + P3), then T1 and T3. Before P4 a rollback
+of that deploy is one Site deploy from the previous commit (no plan, so the ACL can go).
 
 ### P1: the site without custom policies (code: SiteStack)
 

@@ -39,6 +39,48 @@ export const GITHUB_DEPLOY_ENVIRONMENT = 'aws-production';
  * same-origin (/map/*). Recheck connect-src when the owner pages arrive (P5).
  * Change it in web/csp.txt and here together, then redeploy pdf-rag-site.
  */
+/**
+ * The security headers of every site response (docs/plans/waf-region-lock-v1.md P1).
+ * A viewer-response CloudFront Function sets them (a response headers policy is a Business-tier
+ * feature of the flat-rate plans). Names are lower case (the CloudFront Functions event form).
+ * CloudFront does not run viewer-response functions when the origin returns 400 or more.
+ */
+export function securityHeaders(csp: string, noindex: boolean): [string, string][] {
+  const h: [string, string][] = [
+    ['strict-transport-security', 'max-age=31536000; includeSubDomains'],
+    ['x-content-type-options', 'nosniff'],
+    ['x-frame-options', 'DENY'],
+    ['referrer-policy', 'strict-origin-when-cross-origin'],
+    ['content-security-policy', csp],
+  ];
+  if (noindex) h.push(['x-robots-tag', 'noindex, nofollow']);
+  return h;
+}
+
+/**
+ * The CSP of the WAF block response (403, plain text). A WAF custom header value is at most
+ * 255 characters, and the site CSP is longer; a plain-text page needs nothing, so this one is
+ * stricter.
+ */
+export const BLOCK_PAGE_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+/**
+ * Region lock: a copy of roman's geo rules (read 2026-12-16, roman's CLOUDFRONT web ACL rules
+ * rp-block-countries / rp-label-ukraine / rp-block-regions). A change here does not change
+ * roman's ACL, and a change to roman's ACL does not change this: compare them after a deploy
+ * (docs/plans/waf-region-lock-v1.md T3-1).
+ */
+export const REGION_LOCK = {
+  /** Blocked countries (ISO 3166-1 alpha-2). */
+  countries: ['CN', 'HK', 'MO', 'CU', 'IR', 'KP', 'RU', 'VE', 'BY'],
+  /** The country whose labels the Count rule adds (parity with roman, decision D1). */
+  labelCountry: 'UA',
+  /** Blocked regions (ISO 3166-2), matched by the WAF geo labels. */
+  regions: ['UA-43', 'UA-40', 'UA-14', 'UA-09', 'UA-23', 'UA-65'],
+  /** The body of the 403 (roman's text). */
+  body: 'This service is not available in your region.',
+} as const;
+
 export function siteCsp(region: string, authDomain: string): string {
   return [
     "default-src 'self'",
