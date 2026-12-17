@@ -634,3 +634,38 @@ Build time: 5 s. The type counts equal the field v1 table.
 
 PT4 (the publish to `/tank/map/g1/` and to S3) needs the user's separate go. PT5 (web)
 comes next.
+
+## PT5 and G2 (2026-12-16)
+
+PT5 (web) commits:
+
+| Commit | Content |
+|---|---|
+| 8a2c74e | names at zoom, pt= filter, score card, lazy CMPT/CMPS |
+| 9d3800a | the names layer after the first tiles |
+| 9180683 | names are subject terms only (mapbuild) |
+| 768daa7 | a type dot, theme colours, scaling with zoom, identical names once |
+| 2a334a1 | the Topics panel uses names.json |
+| 9c91749 | no local paths in the run scripts |
+
+G2 measurement: vite preview of the built app, Playwright, 1280×800, 5 runs per variant,
+on a local copy of g1 without the add-on (mapA) and with it (mapB).
+
+| Item | Mark | Result | Pass |
+|---|---|---|---|
+| first-view tiles (last `tiles/*.bin` response) | ≤ +10 % | mapA 479 ms, mapB 476 ms | yes |
+| CMPT / CMPS requests at the first view | none | none | yes |
+| filter, names and score card in e2e | pass | 36/36 mocked e2e | yes |
+| the user checks the names at zoom | OK | **OK** (user, 2026-12-16, after the review changes) | yes |
+
+The user's review changes before the check:
+- no page-type words in the names (the type is a colour dot);
+- readable in dark mode;
+- names that scale with zoom;
+- the region dropdown with the new names.
+
+Open (not a gate): networkidle is about 1 s later with names in headless software WebGL.
+This is the deferred name draw after the tiles; one indicative GPU run showed it almost
+disappear.
+
+**G2 passes.** PT4 (publish to `/tank/map/g1/` and S3) needs the user's separate go.
