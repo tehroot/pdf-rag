@@ -79,14 +79,15 @@ export function useOverlay(requestId: string | null, docId: string, page: number
 /**
  * GET /api/health. `signedIn` is part of the key: the tier and the counters change with the
  * sign-in. Invalidated after each search (SearchPage). No retry: without the route (the dev
- * server, an old broker) the status line just does not show.
+ * server, an old broker) the status line just does not show. A remount of the status line (a
+ * return from a page view) in the refetch interval uses the cached answer.
  */
 export function useHealth(signedIn: boolean) {
   return useQuery({
     queryKey: ['health', signedIn],
     queryFn: ({ signal }) => health(signal),
     refetchInterval: 60_000,
-    staleTime: 10_000,
+    staleTime: 60_000,
     retry: false,
   })
 }

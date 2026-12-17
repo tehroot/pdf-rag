@@ -1,10 +1,11 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { pageUrl } from '../api/client'
 import { RetryImage } from '../app/RetryImage'
 import type { Hit } from '../api/types'
 import { SaveToggle } from '../saved/SaveToggle'
 import { hitName, matchLabel } from './labels'
 import { hitInfo, hitLink, hitState } from './links'
+import { rememberReturn, searchPath } from './returnTo'
 import styles from './Results.module.css'
 
 /** One grid card: page thumbnail, name, page number, match label. */
@@ -19,6 +20,7 @@ export function HitCard(props: {
   const { hit } = props
   const label = matchLabel(hit.confidence)
   const to = hitLink(hit, props.requestId, props.query)
+  const state = hitState(hit, searchPath(useLocation().search))
   return (
     <div
       role="listitem"
@@ -39,7 +41,14 @@ export function HitCard(props: {
             alt=""
             width={256}
             wrap={(img) => (
-              <Link to={to} state={hitState(hit)} tabIndex={-1} aria-hidden className={styles.cardThumbLink}>
+              <Link
+                to={to}
+                state={state}
+                onClick={rememberReturn}
+                tabIndex={-1}
+                aria-hidden
+                className={styles.cardThumbLink}
+              >
                 {img}
               </Link>
             )}
@@ -49,7 +58,7 @@ export function HitCard(props: {
           {hit.rank}
         </span>
       </div>
-      <Link to={to} state={hitState(hit)} className={styles.cardLink}>
+      <Link to={to} state={state} onClick={rememberReturn} className={styles.cardLink}>
         <span className={styles.cardName}>{hitName(hit)}</span>
       </Link>
       <span className={styles.cardMeta}>
