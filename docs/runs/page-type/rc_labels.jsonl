@@ -1,0 +1,273 @@
+{"sid":"t0010","label":"subject text","secondary":["equations","tables"],"unsure":true,"note":"matrix equation, short prose, parameter value listing"}
+{"sid":"t0021","label":"equations","secondary":[],"unsure":false,"note":"derivation with numbered equations, short connecting phrases"}
+{"sid":"t0026","label":"tables","secondary":[],"unsure":false,"note":"figure of RMS rate noise table printout"}
+{"sid":"t0034","label":"photos / figures","secondary":[],"unsure":false,"note":"two drawn landing display views"}
+{"sid":"t0037","label":"tables","secondary":["subject text"],"unsure":true,"note":"image file name listing with code explanation"}
+{"sid":"t0038","label":"tables","secondary":[],"unsure":false,"note":"large time delay numeric table"}
+{"sid":"t0046","label":"tables","secondary":[],"unsure":false,"note":"rotated database entries table"}
+{"sid":"t0053","label":"equations","secondary":["subject text"],"unsure":false,"note":"coordinate transform equations, matrix, short phrases"}
+{"sid":"t0054","label":"subject text","secondary":["photos / figures"],"unsure":true,"note":"prose below scanned heat paper target figure"}
+{"sid":"t0055","label":"photos / figures","secondary":[],"unsure":false,"note":"three landscape simulation photos with captions"}
+{"sid":"t0064","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of pump exploded view"}
+{"sid":"t0075","label":"tables","secondary":[],"unsure":false,"note":"small table on otherwise blank page"}
+{"sid":"t0076","label":"subject text","secondary":["equations","circuits / diagrams"],"unsure":true,"note":"op amp prose, many equations, small circuit"}
+{"sid":"t0077","label":"tables","secondary":[],"unsure":false,"note":"table of output word descriptions"}
+{"sid":"t0080","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"lab photo slide with short caption text"}
+{"sid":"t0082","label":"tables","secondary":[],"unsure":true,"note":"listing of program file names and descriptions"}
+{"sid":"t0092","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of wave generator"}
+{"sid":"t0098","label":"tables","secondary":["subject text"],"unsure":true,"note":"data bit table plus explanatory notes"}
+{"sid":"t0101","label":"photos / figures","secondary":[],"unsure":false,"note":"plasma scope screen image"}
+{"sid":"t0104","label":"tables","secondary":[],"unsure":false,"note":"rotated failure mode table"}
+{"sid":"t0106","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of output chassis bottom"}
+{"sid":"t0107","label":"tables","secondary":["subject text"],"unsure":false,"note":"permittivity table with short prose above"}
+{"sid":"t0114","label":"equations","secondary":["subject text"],"unsure":false,"note":"matrix derivation with short connecting phrases"}
+{"sid":"t0126","label":"photos / figures","secondary":[],"unsure":false,"note":"rotated photo of striations"}
+{"sid":"t0134","label":"tables","secondary":["subject text","equations"],"unsure":true,"note":"units table top, prose with equations below"}
+{"sid":"t0141","label":"tables","secondary":[],"unsure":false,"note":"wind data listing by height"}
+{"sid":"t0151","label":"tables","secondary":["code"],"unsure":true,"note":"cross reference listing of simulator elements"}
+{"sid":"t0155","label":"tables","secondary":[],"unsure":false,"note":"rotated numeric table continued"}
+{"sid":"t0165","label":"photos / figures","secondary":[],"unsure":false,"note":"two ferrogram micrographs"}
+{"sid":"t0169","label":"tables","secondary":["subject text"],"unsure":false,"note":"rotated ellipse table with explanatory paragraph"}
+{"sid":"t0170","label":"tables","secondary":[],"unsure":false,"note":"wavelength numeric table continued"}
+{"sid":"t0172","label":"equations","secondary":["subject text"],"unsure":true,"note":"short definitions with formulas, mostly empty page"}
+{"sid":"t0190","label":"equations","secondary":["subject text"],"unsure":false,"note":"Laplace solution derivation, numbered equations"}
+{"sid":"t0191","label":"tables","secondary":["forms"],"unsure":true,"note":"blank weather data sheet table"}
+{"sid":"t0195","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose top, numbered equations bottom"}
+{"sid":"t0197","label":"equations","secondary":["subject text"],"unsure":true,"note":"handwritten calculation sheet, torque equations"}
+{"sid":"t0199","label":"photos / figures","secondary":[],"unsure":false,"note":"map of flight track, Caribbean"}
+{"sid":"t0202","label":"subject text","secondary":["photos / figures"],"unsure":true,"note":"prose column beside SEM image column"}
+{"sid":"t0204","label":"tables","secondary":[],"unsure":false,"note":"numeric data listing"}
+{"sid":"t0207","label":"photos / figures","secondary":["plots"],"unsure":true,"note":"frequency spectra images and bar chart"}
+{"sid":"t0210","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"rotated infrared image with caption paragraph"}
+{"sid":"t0211","label":"photos / figures","secondary":[],"unsure":false,"note":"rotated photo of turret test fixture"}
+{"sid":"t0212","label":"tables","secondary":[],"unsure":false,"note":"FET S-parameter data listing"}
+{"sid":"t0214","label":"tables","secondary":[],"unsure":false,"note":"small node testability table"}
+{"sid":"t0218","label":"mixed","secondary":["subject text","references"],"unsure":true,"note":"prose column and reference list column equal"}
+{"sid":"t0220","label":"tables","secondary":["photos / figures"],"unsure":true,"note":"figures showing arrays of match scores"}
+{"sid":"t0221","label":"photos / figures","secondary":["plots"],"unsure":false,"note":"photos of scope traces"}
+{"sid":"t0228","label":"tables","secondary":[],"unsure":false,"note":"sediment station data table"}
+{"sid":"t0252","label":"tables","secondary":[],"unsure":false,"note":"two star concentration tables"}
+{"sid":"t0256","label":"tables","secondary":[],"unsure":true,"note":"boxed figures listing BIT techniques and attributes"}
+{"sid":"t0259","label":"photos / figures","secondary":[],"unsure":false,"note":"full-page photo plate, gunner in tree"}
+{"sid":"t0261","label":"tables","secondary":["subject text"],"unsure":true,"note":"parameter table top half, prose bottom third"}
+{"sid":"t0265","label":"mixed","secondary":["tables","circuits / diagrams"],"unsure":true,"note":"two slides: data-rate table and ECEF frame drawing"}
+{"sid":"t0278","label":"tables","secondary":[],"unsure":false,"note":"rotated test log table with notes column"}
+{"sid":"t0279","label":"photos / figures","secondary":["subject text","equations"],"unsure":true,"note":"two screenshot figures, equation, short prose"}
+{"sid":"t0281","label":"tables","secondary":[],"unsure":false,"note":"computer tabulation of parameter values"}
+{"sid":"t0282","label":"tables","secondary":["subject text","plots"],"unsure":true,"note":"three impurity tables, prose column, error-bar plot"}
+{"sid":"t0284","label":"mixed","secondary":["photos / figures","subject text"],"unsure":true,"note":"Excel screenshot top half, two-column prose bottom"}
+{"sid":"t0289","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"two slides with transition images and bullets"}
+{"sid":"t0290","label":"subject text","secondary":["equations"],"unsure":true,"note":"derivation with prose paragraphs, numbered equations"}
+{"sid":"t0296","label":"tables","secondary":["subject text"],"unsure":false,"note":"three CNR ratio tables, short conclusions prose"}
+{"sid":"t0299","label":"subject text","secondary":["equations"],"unsure":true,"note":"prose with numbered equations 6.12-6.16"}
+{"sid":"t0306","label":"tables","secondary":[],"unsure":false,"note":"refractive index tables of selenium"}
+{"sid":"t0309","label":"photos / figures","secondary":[],"unsure":true,"note":"high-contrast strip image record, no caption"}
+{"sid":"t0310","label":"tables","secondary":[],"unsure":false,"note":"coverage percentage table"}
+{"sid":"t0311","label":"mixed","secondary":["equations","tables","subject text"],"unsure":true,"note":"equations, small error table, short prose"}
+{"sid":"t0318","label":"mixed","secondary":["photos / figures","tables","subject text"],"unsure":true,"note":"test setup photo, prose, conversion table"}
+{"sid":"t0319","label":"equations","secondary":[],"unsure":false,"note":"vector algebra problem set, short phrases"}
+{"sid":"t0322","label":"tables","secondary":[],"unsure":false,"note":"numeric data listing in columns"}
+{"sid":"t0337","label":"mixed","secondary":["tables","references","subject text"],"unsure":true,"note":"prose, reference list, three tables"}
+{"sid":"t0339","label":"equations","secondary":[],"unsure":false,"note":"force formula derivation, two short phrases"}
+{"sid":"t0347","label":"equations","secondary":["subject text"],"unsure":true,"note":"matrix equations with explanatory paragraphs"}
+{"sid":"t0350","label":"subject text","secondary":["equations"],"unsure":true,"note":"error analysis prose with numbered equations"}
+{"sid":"t0353","label":"tables","secondary":[],"unsure":false,"note":"noise source standard deviation table"}
+{"sid":"t0354","label":"tables","secondary":[],"unsure":false,"note":"message format table, word layout"}
+{"sid":"t0362","label":"photos / figures","secondary":["circuits / diagrams"],"unsure":true,"note":"cockpit drawings with control panel callout"}
+{"sid":"t0364","label":"tables","secondary":[],"unsure":false,"note":"2-bit adder truth table"}
+{"sid":"t0365","label":"photos / figures","secondary":[],"unsure":false,"note":"micrograph image with caption"}
+{"sid":"t0372","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of cube interferometer"}
+{"sid":"t0373","label":"tables","secondary":[],"unsure":false,"note":"laboratory transmittance measurement summary table"}
+{"sid":"t0378","label":"tables","secondary":[],"unsure":false,"note":"rotated blackbody source specification table"}
+{"sid":"t0381","label":"equations","secondary":["subject text"],"unsure":false,"note":"transform derivation B-30 to B-36"}
+{"sid":"t0383","label":"tables","secondary":[],"unsure":false,"note":"rotated requirements status table"}
+{"sid":"t0387","label":"tables","secondary":[],"unsure":false,"note":"rotated data listing, time and values"}
+{"sid":"t0390","label":"equations","secondary":["subject text"],"unsure":true,"note":"inequality derivation with connecting prose"}
+{"sid":"t0392","label":"photos / figures","secondary":["plots"],"unsure":false,"note":"four photo panels, one shows trace"}
+{"sid":"t0394","label":"equations","secondary":[],"unsure":false,"note":"equations 104-110, short connecting phrases"}
+{"sid":"t0397","label":"tables","secondary":[],"unsure":false,"note":"aberration requirements table"}
+{"sid":"t0404","label":"tables","secondary":["forms"],"unsure":true,"note":"task failure mode worksheet, filled rows"}
+{"sid":"t0415","label":"mixed","secondary":["references","subject text","plots"],"unsure":true,"note":"two plots, prose with equations, reference list"}
+{"sid":"t0423","label":"photos / figures","secondary":[],"unsure":false,"note":"annotated scanned subscription form as figure"}
+{"sid":"t0430","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"two degraded photos with captions"}
+{"sid":"t0431","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"two photos with captions, short paragraph"}
+{"sid":"t0436","label":"subject text","secondary":["tables","photos / figures"],"unsure":true,"note":"small photo, specification table, prose paragraphs"}
+{"sid":"t0445","label":"equations","secondary":["subject text"],"unsure":false,"note":"bit error probability equations 25-28"}
+{"sid":"t0452","label":"tables","secondary":[],"unsure":false,"note":"disk storage table"}
+{"sid":"t0459","label":"equations","secondary":[],"unsure":false,"note":"model equations 3.27-3.31, no prose"}
+{"sid":"t0460","label":"photos / figures","secondary":[],"unsure":true,"note":"microcopy resolution test chart only"}
+{"sid":"t0466","label":"equations","secondary":["subject text"],"unsure":true,"note":"matrix equations with observability prose"}
+{"sid":"t0470","label":"subject text","secondary":["equations"],"unsure":true,"note":"test procedure prose, large labeled matrix equation"}
+{"sid":"t0474","label":"equations","secondary":["subject text"],"unsure":true,"note":"top half equation block, bottom half prose with equations"}
+{"sid":"t0478","label":"tables","secondary":["circuits / diagrams"],"unsure":false,"note":"handwritten table of data plots with small sketches"}
+{"sid":"t0485","label":"photos / figures","secondary":["forms"],"unsure":true,"note":"photo of microfiche header card with page thumbnails"}
+{"sid":"t0495","label":"tables","secondary":["subject text"],"unsure":false,"note":"plating experiment table with numbered notes"}
+{"sid":"t0507","label":"tables","secondary":["code"],"unsure":true,"note":"VHDL simulation trace output listing"}
+{"sid":"t0510","label":"tables","secondary":["subject text"],"unsure":true,"note":"prose top, Table 4 means and SDs bottom half"}
+{"sid":"t0512","label":"equations","secondary":["subject text"],"unsure":false,"note":"matrix derivation with short connecting phrases"}
+{"sid":"t0517","label":"tables","secondary":["subject text"],"unsure":true,"note":"accelerometer table top, prose bottom third"}
+{"sid":"t0518","label":"mixed","secondary":["circuits / diagrams","plots"],"unsure":true,"note":"full adder logic diagram and aliasing plot"}
+{"sid":"t0519","label":"tables","secondary":[],"unsure":false,"note":"S-parameter printout table"}
+{"sid":"t0524","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of down-converter unit"}
+{"sid":"t0531","label":"tables","secondary":[],"unsure":false,"note":"rotated SPOT program printed output table"}
+{"sid":"t0538","label":"code","secondary":["tables"],"unsure":true,"note":"material entry configuration file listing, key = value"}
+{"sid":"t0543","label":"equations","secondary":["subject text"],"unsure":true,"note":"Fortran-style formulas with short prose between"}
+{"sid":"t0546","label":"equations","secondary":["photos / figures","subject text"],"unsure":true,"note":"chemical reaction equations drawn, short prose paragraph"}
+{"sid":"t0550","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of video recorder rack"}
+{"sid":"t0554","label":"subject text","secondary":["tables"],"unsure":true,"note":"appendix list of test names with pass status"}
+{"sid":"t0570","label":"tables","secondary":["forms"],"unsure":true,"note":"drilling log continuation sheet"}
+{"sid":"t0572","label":"tables","secondary":[],"unsure":false,"note":"rotated SPOT printed output table"}
+{"sid":"t0573","label":"tables","secondary":[],"unsure":false,"note":"rotated table of faint star detections"}
+{"sid":"t0575","label":"photos / figures","secondary":[],"unsure":false,"note":"figure of symbol menu"}
+{"sid":"t0585","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose with Galerkin equations inside"}
+{"sid":"t0586","label":"tables","secondary":["code"],"unsure":true,"note":"floating point test output listing"}
+{"sid":"t0590","label":"equations","secondary":["subject text"],"unsure":false,"note":"eigenvector derivation with connecting phrases"}
+{"sid":"t0592","label":"tables","secondary":[],"unsure":false,"note":"small Table 2.1 camera parameters, page mostly empty"}
+{"sid":"t0604","label":"equations","secondary":["subject text"],"unsure":false,"note":"handwritten equations 5-13 with short prose"}
+{"sid":"t0607","label":"photos / figures","secondary":[],"unsure":false,"note":"two photos of test setup"}
+{"sid":"t0609","label":"photos / figures","secondary":["plots"],"unsure":false,"note":"two package photos and one velocity plot"}
+{"sid":"t0613","label":"tables","secondary":["subject text"],"unsure":false,"note":"appendix tables of process noise elements, short intro"}
+{"sid":"t0622","label":"mixed","secondary":["photos / figures","plots"],"unsure":true,"note":"biphase mask image and OPD x-y plot"}
+{"sid":"t0625","label":"tables","secondary":[],"unsure":false,"note":"input/output parameters table"}
+{"sid":"t0626","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"two cloudiness maps, prose at bottom"}
+{"sid":"t0629","label":"photos / figures","secondary":[],"unsure":false,"note":"grid of test image results"}
+{"sid":"t0632","label":"equations","secondary":["subject text"],"unsure":false,"note":"aerodynamic force equations, one prose paragraph"}
+{"sid":"t0633","label":"tables","secondary":[],"unsure":false,"note":"S-parameter printout table"}
+{"sid":"t0639","label":"photos / figures","secondary":[],"unsure":false,"note":"single dark photograph with caption"}
+{"sid":"t0641","label":"equations","secondary":["subject text"],"unsure":true,"note":"moment definitions, equations and prose about equal"}
+{"sid":"t0644","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"two LIDAR images with captions, prose top and bottom"}
+{"sid":"t0654","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"photo plate with descriptive text blocks"}
+{"sid":"t0655","label":"tables","secondary":[],"unsure":false,"note":"data link characteristics table"}
+{"sid":"t0657","label":"photos / figures","secondary":[],"unsure":true,"note":"contour map with handwritten values"}
+{"sid":"t0664","label":"photos / figures","secondary":[],"unsure":false,"note":"tracking image sequence figure"}
+{"sid":"t0666","label":"photos / figures","secondary":["plots"],"unsure":true,"note":"microwave retrieval map with lat/lon axes"}
+{"sid":"t0673","label":"tables","secondary":[],"unsure":false,"note":"rotated numeric table of image values"}
+{"sid":"t0675","label":"equations","secondary":["subject text"],"unsure":false,"note":"Kalman filter derivatives with connecting phrases"}
+{"sid":"t0677","label":"mixed","secondary":["subject text","references"],"unsure":true,"note":"prose column and reference list column"}
+{"sid":"t0686","label":"tables","secondary":["plots","photos / figures"],"unsure":true,"note":"datasheet: characteristics table, curves, chip layouts"}
+{"sid":"t0697","label":"equations","secondary":[],"unsure":false,"note":"probability equations with brief connecting phrases"}
+{"sid":"t0705","label":"tables","secondary":[],"unsure":false,"note":"operating conditions and DC characteristics tables"}
+{"sid":"t0721","label":"equations","secondary":["subject text"],"unsure":false,"note":"H matrix elements, short summary paragraph"}
+{"sid":"t0723","label":"tables","secondary":[],"unsure":false,"note":"full-page CFAR simulation results table"}
+{"sid":"t0727","label":"subject text","secondary":["photos / figures"],"unsure":false,"note":"prose with TEM micrograph figure"}
+{"sid":"t0729","label":"equations","secondary":["subject text"],"unsure":false,"note":"derivation of learning rate equations, short phrases"}
+{"sid":"t0736","label":"tables","secondary":[],"unsure":false,"note":"small cost table rows, rest of page empty"}
+{"sid":"t0738","label":"mixed","secondary":["photos / figures","subject text","equations"],"unsure":true,"note":"board photo top half, prose bottom half"}
+{"sid":"t0749","label":"tables","secondary":[],"unsure":false,"note":"rotated chemical analysis data table"}
+{"sid":"t0750","label":"equations","secondary":["subject text"],"unsure":false,"note":"F-distribution derivation, short closing paragraph"}
+{"sid":"t0752","label":"photos / figures","secondary":[],"unsure":false,"note":"rendered mesh segmentation figure with long caption"}
+{"sid":"t0753","label":"mixed","secondary":["circuits / diagrams","plots"],"unsure":true,"note":"refrigeration schematics and T-s diagrams, equal area"}
+{"sid":"t0769","label":"tables","secondary":[],"unsure":false,"note":"path parameters table"}
+{"sid":"t0771","label":"photos / figures","secondary":[],"unsure":false,"note":"radiometer photo and equipment drawing"}
+{"sid":"t0778","label":"tables","secondary":["blank"],"unsure":true,"note":"few lines of data dump, page mostly empty"}
+{"sid":"t0787","label":"plots","secondary":["photos / figures"],"unsure":true,"note":"field contour plot without axes"}
+{"sid":"t0791","label":"tables","secondary":[],"unsure":false,"note":"rotated refrigerator identification table"}
+{"sid":"t0792","label":"equations","secondary":["subject text"],"unsure":false,"note":"numbered equations with short connecting phrases"}
+{"sid":"t0793","label":"tables","secondary":[],"unsure":false,"note":"spectroradiometer table continued"}
+{"sid":"t0801","label":"equations","secondary":[],"unsure":false,"note":"appendix derivation of equation 35"}
+{"sid":"t0812","label":"equations","secondary":["subject text"],"unsure":false,"note":"network interaction equations with short headings"}
+{"sid":"t0822","label":"photos / figures","secondary":[],"unsure":false,"note":"brain activation image with caption box"}
+{"sid":"t0823","label":"photos / figures","secondary":[],"unsure":false,"note":"two FET micrographs"}
+{"sid":"t0824","label":"tables","secondary":[],"unsure":false,"note":"small data table continuation, rest blank"}
+{"sid":"t0830","label":"subject text","secondary":["equations"],"unsure":true,"note":"DCT prose paragraphs then numbered equations"}
+{"sid":"t0833","label":"equations","secondary":["subject text"],"unsure":false,"note":"MIMO signal model equations with connecting prose"}
+{"sid":"t0838","label":"equations","secondary":["subject text"],"unsure":true,"note":"EKF equations interleaved with typed prose"}
+{"sid":"t0839","label":"tables","secondary":[],"unsure":false,"note":"rotated tungsten lamp table"}
+{"sid":"t0840","label":"plots","secondary":["photos / figures"],"unsure":true,"note":"canopy contour map and histogram"}
+{"sid":"t0841","label":"photos / figures","secondary":[],"unsure":false,"note":"slide with photo of scale model"}
+{"sid":"t0846","label":"photos / figures","secondary":["tables"],"unsure":true,"note":"processed image and small parameter table"}
+{"sid":"t0849","label":"photos / figures","secondary":[],"unsure":false,"note":"two outdoor sample images"}
+{"sid":"t0854","label":"mixed","secondary":["plots","photos / figures","references"],"unsure":false,"note":"conclusions, references, three plots, three photos"}
+{"sid":"t0857","label":"subject text","secondary":["equations"],"unsure":true,"note":"prose paragraphs with numbered equations"}
+{"sid":"t0860","label":"tables","secondary":[],"unsure":false,"note":"rotated aircraft track matrix numbers"}
+{"sid":"t0864","label":"equations","secondary":["subject text"],"unsure":true,"note":"nonlinear filter expectations, several prose paragraphs"}
+{"sid":"t0875","label":"tables","secondary":["circuits / diagrams"],"unsure":true,"note":"slide with HBT scaling parameters and cross-section"}
+{"sid":"t0879","label":"mixed","secondary":["plots","subject text","equations"],"unsure":true,"note":"CNN image grids top, definitions prose bottom"}
+{"sid":"t0880","label":"mixed","secondary":["photos / figures","references","subject text"],"unsure":true,"note":"SEM micrograph, short prose, reference list"}
+{"sid":"t0883","label":"tables","secondary":[],"unsure":false,"note":"image data matrix with averages"}
+{"sid":"t0894","label":"tables","secondary":[],"unsure":false,"note":"coded factors table"}
+{"sid":"t0896","label":"tables","secondary":[],"unsure":false,"note":"H2O vapor parameters table"}
+{"sid":"t0919","label":"tables","secondary":["subject text"],"unsure":true,"note":"prose paragraph then experiments table"}
+{"sid":"t0924","label":"equations","secondary":["subject text"],"unsure":false,"note":"appendix integral derivations"}
+{"sid":"t0927","label":"photos / figures","secondary":["subject text"],"unsure":true,"note":"image query screenshots plus two prose columns"}
+{"sid":"t0930","label":"tables","secondary":[],"unsure":false,"note":"numeric data printout listing"}
+{"sid":"t0933","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of transmission tunnel"}
+{"sid":"t0937","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"image figure with short prose below"}
+{"sid":"t0948","label":"equations","secondary":["circuits / diagrams"],"unsure":false,"note":"ROM altitude calculation figure"}
+{"sid":"t0949","label":"equations","secondary":["subject text"],"unsure":false,"note":"integral expressions with short connecting text"}
+{"sid":"t0974","label":"equations","secondary":["subject text"],"unsure":false,"note":"Z-transform example equations"}
+{"sid":"t0978","label":"tables","secondary":[],"unsure":false,"note":"rotated submatrix definition table"}
+{"sid":"t0988","label":"photos / figures","secondary":["blank"],"unsure":true,"note":"web page screenshot with thumbnails and links"}
+{"sid":"g001","label":"tables","secondary":[],"unsure":true,"note":"module call cross-reference listing in columns"}
+{"sid":"g008","label":"photos / figures","secondary":["circuits / diagrams"],"unsure":true,"note":"edge smoothing figure, frames combined with lines"}
+{"sid":"g015","label":"tables","secondary":[],"unsure":false,"note":"filter performance summary table"}
+{"sid":"g020","label":"tables","secondary":[],"unsure":false,"note":"IR observations data table"}
+{"sid":"g024","label":"photos / figures","secondary":[],"unsure":false,"note":"four photos of dynamic aircraft model"}
+{"sid":"g031","label":"photos / figures","secondary":[],"unsure":false,"note":"photos of tower and landscape, Dutch captions"}
+{"sid":"g033","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of scar formation"}
+{"sid":"g036","label":"mixed","secondary":["plots","photos / figures"],"unsure":true,"note":"cooling capacity plot and cryostat photo, similar area"}
+{"sid":"g037","label":"photos / figures","secondary":[],"unsure":false,"note":"lab test photo and handgun photos"}
+{"sid":"g039","label":"tables","secondary":[],"unsure":false,"note":"two tables of absorber and receiver characteristics"}
+{"sid":"g047","label":"photos / figures","secondary":[],"unsure":false,"note":"presentation slide with animation still image"}
+{"sid":"s006","label":"tables","secondary":[],"unsure":false,"note":"pin mapping table with caption"}
+{"sid":"s021","label":"tables","secondary":[],"unsure":false,"note":"rotated task listing with numbers"}
+{"sid":"s023","label":"equations","secondary":[],"unsure":false,"note":"typewritten derivation, short connecting phrases"}
+{"sid":"s026","label":"equations","secondary":["subject text"],"unsure":false,"note":"matrix derivation with short connecting phrases"}
+{"sid":"s027","label":"subject text","secondary":["circuits / diagrams","equations"],"unsure":true,"note":"block diagram top, prose with equation below"}
+{"sid":"s034","label":"subject text","secondary":["equations"],"unsure":true,"note":"wavelet derivation, prose and display equations"}
+{"sid":"s035","label":"photos / figures","secondary":[],"unsure":false,"note":"sketch drawing of wheeled vehicle"}
+{"sid":"s040","label":"subject text","secondary":["equations"],"unsure":true,"note":"Kalman filter prose with display equations"}
+{"sid":"s042","label":"tables","secondary":[],"unsure":false,"note":"degraded data table continuation"}
+{"sid":"s046","label":"mixed","secondary":["tables","references"],"unsure":true,"note":"unit conversion table and reference list"}
+{"sid":"s050","label":"photos / figures","secondary":["circuits / diagrams"],"unsure":true,"note":"grid of labelled interior points figure"}
+{"sid":"s051","label":"tables","secondary":[],"unsure":false,"note":"rotated table continuation with footnotes"}
+{"sid":"s052","label":"mixed","secondary":["subject text","references","plots"],"unsure":true,"note":"conclusion text, references, reflectance plot"}
+{"sid":"s055","label":"mixed","secondary":["subject text","references","plots"],"unsure":true,"note":"two-column text, references, two bar charts"}
+{"sid":"s070","label":"tables","secondary":[],"unsure":false,"note":"rotated parts list with failure rates"}
+{"sid":"s074","label":"photos / figures","secondary":[],"unsure":true,"note":"image strip with angle scale"}
+{"sid":"s094","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of test rig"}
+{"sid":"s096","label":"photos / figures","secondary":[],"unsure":false,"note":"split screen thermal and TV images"}
+{"sid":"s104","label":"photos / figures","secondary":[],"unsure":false,"note":"two satellite images"}
+{"sid":"s110","label":"mixed","secondary":["tables","subject text"],"unsure":true,"note":"statistics table top half, prose bottom half"}
+{"sid":"s111","label":"photos / figures","secondary":[],"unsure":false,"note":"two segmentation result images"}
+{"sid":"s116","label":"mixed","secondary":["tables","references","circuits / diagrams"],"unsure":true,"note":"tables, conclusion, references, specimen drawings"}
+{"sid":"s119","label":"tables","secondary":[],"unsure":false,"note":"IR RMS fluctuation data table"}
+{"sid":"s121","label":"equations","secondary":["subject text"],"unsure":true,"note":"heat balance derivation, numbered equations dominate"}
+{"sid":"s129","label":"photos / figures","secondary":[],"unsure":false,"note":"rotated image pair, range labels"}
+{"sid":"s130","label":"tables","secondary":[],"unsure":false,"note":"rotated tabulated gunfire test results"}
+{"sid":"s133","label":"equations","secondary":["subject text"],"unsure":true,"note":"matrix equation definitions with short phrases"}
+{"sid":"s141","label":"photos / figures","secondary":[],"unsure":false,"note":"two enhanced satellite images"}
+{"sid":"s144","label":"mixed","secondary":["plots","circuits / diagrams","references"],"unsure":true,"note":"Smith chart, circuit model, text and references"}
+{"sid":"s146","label":"tables","secondary":[],"unsure":false,"note":"two optical constants tables"}
+{"sid":"s160","label":"tables","secondary":[],"unsure":false,"note":"numeric data listing in columns"}
+{"sid":"s166","label":"tables","secondary":[],"unsure":false,"note":"faded numeric data listing"}
+{"sid":"s178","label":"mixed","secondary":["tables","subject text"],"unsure":true,"note":"correlation trials table and prose, similar area"}
+{"sid":"s180","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of camera and case"}
+{"sid":"s185","label":"photos / figures","secondary":[],"unsure":false,"note":"rotated photo of test structure"}
+{"sid":"s193","label":"tables","secondary":[],"unsure":false,"note":"tester capability survey tabulation printout"}
+{"sid":"s196","label":"equations","secondary":["subject text"],"unsure":true,"note":"likelihood derivation, numbered equations dominate"}
+{"sid":"s198","label":"tables","secondary":["subject text"],"unsure":false,"note":"observation summary tables with short notes"}
+{"sid":"t0993","label":"photos / figures","secondary":[],"unsure":false,"note":"photo of sensing unit with scale"}
+{"sid":"g056","label":"tables","secondary":[],"unsure":false,"note":"three tables of pipeline registers and clock cycles"}
+{"sid":"g061","label":"equations","secondary":["subject text"],"unsure":true,"note":"integral equations with connecting prose paragraphs, about half each"}
+{"sid":"g062","label":"equations","secondary":["subject text"],"unsure":false,"note":"EKF update equations, short connecting sentences"}
+{"sid":"g075","label":"tables","secondary":[],"unsure":false,"note":"rotated radiosonde and rawinsonde data form table"}
+{"sid":"g087","label":"tables","secondary":[],"unsure":false,"note":"gate count numeric table"}
+{"sid":"g088","label":"photos / figures","secondary":[],"unsure":false,"note":"map of ceiling analysis with station markers"}
+{"sid":"g098","label":"photos / figures","secondary":[],"unsure":true,"note":"text-bullet figure with caption, mostly empty page"}
+{"sid":"g104","label":"equations","secondary":["subject text"],"unsure":false,"note":"derivation with short connecting phrases"}
+{"sid":"g106","label":"tables","secondary":[],"unsure":false,"note":"rotated extinction coefficient data table"}
+{"sid":"g108","label":"equations","secondary":[],"unsure":false,"note":"long integral derivations, short connecting phrases"}
+{"sid":"g114","label":"tables","secondary":[],"unsure":false,"note":"two RMS estimate error tables"}
+{"sid":"g115","label":"mixed","secondary":["subject text","plots","tables"],"unsure":true,"note":"two-column: plots and table left, prose right"}
+{"sid":"g116","label":"photos / figures","secondary":[],"unsure":false,"note":"two image frames with pixel axes"}
+{"sid":"g122","label":"tables","secondary":[],"unsure":false,"note":"area distribution frequency tables"}
+{"sid":"g147","label":"subject text","secondary":["equations"],"unsure":true,"note":"prose paragraphs with many displayed equations"}
+{"sid":"g148","label":"photos / figures","secondary":[],"unsure":true,"note":"character-printout clutter map figure"}
+{"sid":"g163","label":"equations","secondary":[],"unsure":false,"note":"matrix equations with short connecting words"}
+{"sid":"g169","label":"photos / figures","secondary":["tables"],"unsure":false,"note":"reconstruction images with colorbars, table above"}
+{"sid":"g174","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"two photo figures, prose paragraph at top"}
+{"sid":"g181","label":"tables","secondary":["subject text"],"unsure":false,"note":"file name and IQ code table, short prose"}
+{"sid":"g183","label":"photos / figures","secondary":[],"unsure":false,"note":"slide with four color contour maps"}
+{"sid":"g193","label":"tables","secondary":[],"unsure":false,"note":"small table on otherwise empty page"}
+{"sid":"g194","label":"photos / figures","secondary":[],"unsure":false,"note":"two equipment photographs"}

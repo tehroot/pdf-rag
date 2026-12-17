@@ -257,3 +257,65 @@ largest confusions are equations → subject text (4 of 12) and tables → subje
 the image, the labeler's type, and a field for the user's type. The page saves the result
 as `g1b_user_labels.json`. With the user's labels, κ is computed, and the user's type
 replaces the labeler's type where they differ.
+
+## Round 3: the user's check and the label re-check
+
+### The user's check (κ)
+
+The user checked 50 test pages in the contact sheet (`g1b_user_labels.json`): 43 agree,
+**κ = 0.839** (mark 0.7: pass). On the 24 pages that the labelers were sure of, 23 agree.
+Most changes make a page "subject text" when prose carries the page and an equation or a
+figure sits inside it. The user's rule (2026-12-16): equations embedded in subject text =
+subject text.
+
+### Re-check with the sharper guide
+
+[`label_guide_r2.md`](label_guide_r2.md) states the rule: prose with equations, a small
+figure or a small table inside it is subject text. Six blind subagent batches re-labeled
+the 273 pages with the labels equations, tables, photos / figures or mixed (training and
+test; not the user's 50). Result ([`rc_labels.jsonl`](rc_labels.jsonl)): 243 unchanged,
+30 changed (equations → subject text 12, photos → mixed 4, mixed → subject text 3,
+photos → subject text 3, ...).
+
+### Retrained (r2) and re-scored on the same 200 test pages
+
+Labels: the user's label, else the re-checked label, else the first label (`r2_eval.py`).
+
+| Model | Strata (132) | Uniform (68) | All 200 |
+|---|---|---|---|
+| r1 | 0.795 [0.72, 0.86] | 0.853 [0.75, 0.92] | 0.815 |
+| r2 | **0.818** [0.74, 0.87] | **0.838** [0.73, 0.91] | 0.825 |
+
+CV of r2 (1,178 labels): 0.866, uniform 0.847.
+
+Precision of r2 by predicted type, all 200 pages:
+
+| Type | Correct | Precision |
+|---|---:|---:|
+| front matter | 16/16 | 1.00 |
+| blank | 14/15 | 0.93 |
+| plots | 15/17 | 0.88 |
+| circuits / diagrams | 15/17 | 0.88 |
+| code | 11/13 | 0.85 |
+| subject text | 39/47 | 0.83 |
+| references | 11/14 | 0.79 |
+| forms | 10/13 | 0.77 (3 are front matter) |
+| equations | 9/12 | 0.75 |
+| photos / figures | 12/16 | 0.75 |
+| tables | 13/20 | 0.65 |
+
+### Ceiling
+
+The user and the labelers agree on 86 % of the pages (p_o 0.86, κ 0.84). A classifier
+trained and scored on these labels cannot be much above that. G1's 0.85 precision mark is
+at that ceiling. More labels of the same kind give small gains (r1 → r2: +0.02).
+
+Coarser types on the same pages and predictions (indicative only: the strata were drawn by
+the fine types):
+
+| Merge | Strata | Uniform |
+|---|---:|---:|
+| none (11 types) | 0.818 | 0.838 |
+| forms + front matter | 0.841 | 0.838 |
+| + plots, circuits, photos = figure | 0.871 | 0.838 |
+| + equations into subject text (flag only) | 0.886 | 0.868 |
