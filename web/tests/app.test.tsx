@@ -129,7 +129,9 @@ describe('page view', () => {
     const fetchMock = renderAt('/page/6f1c0c3e-1111-5222-8333-444455556666/2', async () => json({}))
     expect(await screen.findByRole('img', { name: 'Page 2' })).toBeTruthy()
     expect(screen.queryByRole('slider')).toBeNull()
+    // the copy first (no copy in this stub: the JSON answer is not an image), then the broker
     expect(fetchMock.mock.calls.map(([u]) => u)).toEqual([
+      '/pages/6f1c0c3e-1111-5222-8333-444455556666/2/1024.png',
       '/api/page/6f1c0c3e-1111-5222-8333-444455556666/2?w=1024',
     ])
   })
