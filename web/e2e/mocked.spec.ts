@@ -1470,3 +1470,215 @@ test.describe('owner view', () => {
     expect(owner).toEqual([])
   })
 })
+
+// ---- saved list (plan saved-list-v1) ------------------------------------------------------------
+
+const DOC2 = '0a0b0c0d-1111-5222-8333-444455556666'
+/** The Save toggles: "Save" / "Save page", and "Saved" (aria-pressed) once saved. */
+const SAVE = { name: /^(Save|Saved)$/ }
+const SAVE_PAGE = { name: /^(Save page|Saved)$/ }
+
+test.describe('saved list', () => {
+  test('save from a result and the page view; a saved page opens with no search and no overlay', async ({
+    page,
+  }) => {
+    await mockApi(page)
+    await page.goto('/?q=infrared')
+    const rows = page.locator('ol li[data-rank]')
+    await expect(rows).toHaveCount(3)
+    const header = page.getByRole('banner')
+    await expect(header.getByRole('link', { name: 'Saved', exact: true })).toBeVisible()
+
+    // the result row: a toggle with a fixed name
+    const save1 = rows.nth(0).getByRole('button', SAVE)
+    await expect(save1).toHaveAttribute('aria-pressed', 'false')
+    await save1.click()
+    await expect(save1).toHaveAttribute('aria-pressed', 'true')
+    await expect(save1).toHaveText('Saved')
+    await expect(header.getByRole('link', { name: 'Saved (1)' })).toBeVisible()
+
+    // the page view of hit 2: Save page
+    await rows.nth(1).getByRole('link', { name: 'Infrared focal plane arrays' }).click()
+    await expect(page).toHaveURL(new RegExp(`/page/${DOC2}/1\\?`))
+    const savePage = page.getByRole('button', SAVE_PAGE)
+    await savePage.click()
+    await expect(savePage).toHaveAttribute('aria-pressed', 'true')
+    await expect(header.getByRole('link', { name: 'Saved (2)' })).toBeVisible()
+
+    // /saved: grouped by document
+    await header.getByRole('link', { name: 'Saved (2)' }).click()
+    await expect(page).toHaveURL(/\/saved$/)
+    await expect(page.getByRole('heading', { name: 'Saved pages' })).toBeVisible()
+    await expect(page.getByText('2 pages in 2 documents')).toBeVisible()
+    const doc2 = page.getByRole('region', { name: 'Infrared focal plane arrays' })
+    await expect(doc2.getByRole('heading')).toHaveText('ADB123456 Infrared focal plane arrays')
+    await expect(doc2.getByText('Search: infrared')).toBeVisible()
+    // the page view recorded the view
+    await expect(page.getByTestId('recent-row')).toHaveText(['Infrared focal plane arrays, page 1Saved'])
+
+    // a note
+    await doc2.getByRole('button', { name: 'Add note' }).click()
+    await doc2.getByRole('textbox', { name: 'Note for page 1' }).fill('see figure 3')
+    await doc2.getByRole('button', { name: 'Save note' }).click()
+    await expect(doc2.getByText('see figure 3')).toBeVisible()
+
+    // open a saved page: one image, no search, no overlay
+    const api: string[] = []
+    page.on('request', (r) => {
+      const u = new URL(r.url())
+      if (u.pathname.startsWith('/api/')) api.push(u.pathname)
+    })
+    await page.getByRole('region', { name: 'ADA459530' }).getByRole('link', { name: 'Page 4' }).click()
+    await expect(page).toHaveURL(new RegExp(`/page/${DOC}/4$`))
+    await expect(page.getByRole('img', { name: 'Page 4' })).toBeVisible()
+    await expect(page.getByRole('button', SAVE_PAGE)).toHaveAttribute('aria-pressed', 'true')
+    expect(api.filter((p) => p === '/api/search' || p.startsWith('/api/overlay'))).toEqual([])
+
+    // Remove on /saved, and the toggle in the results follows
+    await page.goBack()
+    await page.getByRole('button', { name: 'Remove page 4' }).click()
+    await expect(page.getByText('1 page in 1 document')).toBeVisible()
+    await page.goto('/?q=infrared')
+    await expect(rows.nth(0).getByRole('button', SAVE)).toHaveAttribute('aria-pressed', 'false')
+    await expect(rows.nth(1).getByRole('button', SAVE)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('save from a grid card and from the map card (accession from the map)', async ({ page }) => {
+    await mockApi(page)
+    await page.goto('/?q=infrared&view=grid')
+    const card = page.locator('[role="listitem"][data-rank="3"]')
+    await card.getByRole('button', SAVE).click()
+    await expect(card.getByRole('button', SAVE)).toHaveAttribute('aria-pressed', 'true')
+
+    // a map dot with no search: the card knows the page, docs.bin the accession
+    await page.goto('/?mx=0.6&my=0.35&mz=3')
+    const map = page.getByTestId('map')
+    await expect(map).toHaveAttribute('data-generation', 't0')
+    const p = await screenPoint(map, 0.6, 0.35)
+    const sel = page.getByTestId('selection-card')
+    await expect(async () => {
+      await page.mouse.move(p.x - 1, p.y)
+      await page.mouse.click(p.x, p.y)
+      await expect(sel).toContainText('ADB123456, page 1', { timeout: 500 })
+    }).toPass({ timeout: 15_000 })
+    const mapSave = sel.getByRole('button', SAVE_PAGE)
+    await mapSave.click()
+    await expect(mapSave).toHaveAttribute('aria-pressed', 'true')
+
+    await page.getByRole('banner').getByRole('link', { name: 'Saved (2)' }).click()
+    await expect(
+      page.getByRole('region', { name: 'ADB123456' }).getByRole('link', { name: 'Page 1' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: 'Untitled document' }).getByRole('link', { name: 'Page 7' }),
+    ).toBeVisible()
+  })
+
+  test('export CSV and JSON; the JSON imports into an empty list', async ({ page }) => {
+    await mockApi(page)
+    await page.addInitScript(
+      ([doc, doc2]) => {
+        if (sessionStorage.getItem('seeded')) return
+        sessionStorage.setItem('seeded', '1')
+        const t = '2026-12-17T10:00:00.000Z'
+        const it = (
+          doc_id: string,
+          page: number,
+          accession: string,
+          title: string | null,
+          note: string | null,
+        ) => ({
+          kind: 'page',
+          doc_id,
+          page,
+          accession,
+          title,
+          query: 'infrared',
+          note,
+          saved_at: t,
+          changed_at: t,
+        })
+        localStorage.setItem(
+          'pdf-rag.saved',
+          JSON.stringify({
+            v: 1,
+            saved: [
+              it(doc!, 4, 'ADA459530', null, 'cooled, 77 K'),
+              it(doc2!, 1, 'ADB123456', 'Infrared focal plane arrays', null),
+            ],
+            recent: [],
+          }),
+        )
+      },
+      [DOC, DOC2],
+    )
+    await page.goto('/saved')
+    await expect(page.getByText('2 pages in 2 documents')).toBeVisible()
+    const exportGroup = page.getByRole('group', { name: 'Export' })
+
+    const [csv] = await Promise.all([
+      page.waitForEvent('download'),
+      exportGroup.getByRole('button', { name: 'CSV' }).click(),
+    ])
+    expect(csv.suggestedFilename()).toMatch(/^saved-pages-\d{4}-\d{2}-\d{2}\.csv$/)
+    const origin = new URL(page.url()).origin
+    const lines = readFileSync(await csv.path())
+      .toString()
+      .split('\r\n')
+    expect(lines[0]).toBe('accession,title,page,link,query,note,saved_at')
+    expect(lines).toContain(
+      `ADA459530,,4,${origin}/page/${DOC}/4,infrared,"cooled, 77 K",2026-12-17T10:00:00.000Z`,
+    )
+
+    const [json] = await Promise.all([
+      page.waitForEvent('download'),
+      exportGroup.getByRole('button', { name: 'JSON' }).click(),
+    ])
+    const jsonPath = await json.path()
+
+    // an empty list (another browser), then the import
+    await page.evaluate(() => localStorage.removeItem('pdf-rag.saved'))
+    await page.reload()
+    await expect(page.getByText('No saved pages.')).toBeVisible()
+    await page.getByTestId('saved-import').setInputFiles({
+      name: 'list.json',
+      mimeType: 'application/json',
+      buffer: readFileSync(jsonPath),
+    })
+    await expect(page.getByRole('status')).toHaveText('2 pages added.')
+    await expect(page.getByText('2 pages in 2 documents')).toBeVisible()
+
+    // the same file again changes nothing; a file that is not an export is refused
+    await page
+      .getByTestId('saved-import')
+      .setInputFiles({ name: 'list.json', mimeType: 'application/json', buffer: readFileSync(jsonPath) })
+    await expect(page.getByRole('status')).toHaveText('No new pages in this file.')
+    await page
+      .getByTestId('saved-import')
+      .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('[1]') })
+    await expect(page.getByRole('status')).toHaveText('This file is not a saved-list export (JSON).')
+
+    // Remove all asks first
+    page.once('dialog', (d) => void d.accept())
+    await page.getByRole('button', { name: 'Remove all' }).click()
+    await expect(page.getByText('No saved pages.')).toBeVisible()
+  })
+
+  test('a browser that refuses the write keeps the list for the tab and says so', async ({ page }) => {
+    await mockApi(page)
+    await page.addInitScript(() => {
+      const set = Storage.prototype.setItem
+      Storage.prototype.setItem = function (k: string, v: string) {
+        if (k === 'pdf-rag.saved') throw new DOMException('full', 'QuotaExceededError')
+        return set.call(this, k, v)
+      }
+    })
+    await page.goto('/?q=infrared')
+    await page.locator('ol li[data-rank="1"]').getByRole('button', SAVE).click()
+    await page.getByRole('banner').getByRole('link', { name: 'Saved (1)' }).click()
+    await expect(page.getByTestId('saved-memory-only')).toHaveText(
+      'This list is not kept after you close this page. Export it to keep it.',
+    )
+    await expect(page.getByTestId('saved-row')).toHaveCount(1)
+  })
+})
