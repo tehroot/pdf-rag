@@ -2,7 +2,8 @@
 (forms/front, references, equations, tables, blank). Uncertain = the type is first or
 second of the group probabilities and the top-two margin < 0.4. Seed 31."""
 import json, sys, uuid, numpy as np
-sys.path.insert(0, "~/data_intelligence_projects/pdf-rag-ingest-split/mapbuild/src")
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "mapbuild" / "src"))  # repo root
 from mapbuild import pagetype as PT
 N = 934834
 prob = np.load("r2_prob.npy").astype(np.float64)

@@ -1,7 +1,8 @@
 """PT1 on the Mac: classify g1 pages from features + payload + the step-1 cluster types."""
 import json, sys
 import numpy as np
-sys.path.insert(0, "~/data_intelligence_projects/pdf-rag-ingest-split/mapbuild/src")
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "mapbuild" / "src"))  # repo root
 from mapbuild import pagetype as PT
 fj = json.load(open("features.json")); N = fj["rows"]
 assert fj["features"] == PT.FEATURES

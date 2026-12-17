@@ -8,7 +8,7 @@ review.
 ## Effect on data and on the host
 
 - No change to Qdrant, to `/tank` or to a container.
-- Two jobs ran on the C240 as transient systemd units, as the user `<user>`. The user
+- Two jobs ran on the C240 as transient systemd units, as the admin user. The user
   saw both scripts before they ran. Both wrote only to `~/pt1/` (the user's home, 94 MB).
   - `pt1-features`: MemoryMax 12G, CPUQuota 800 %, Nice 19, IO class idle. It read the g1
     export and `chunks.jsonl`. Run time: 4 min. It ran twice; the second run had the fixed
