@@ -22,6 +22,7 @@ Table layout (public-search-v2 §2):
 from __future__ import annotations
 
 import json
+import logging
 import os
 import random
 import time
@@ -32,6 +33,8 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from . import jobs
+
+log = logging.getLogger("pdfrag_cloud.aws")
 
 DISPATCH_INDEX = "dispatch-lease"
 LEASE_S = 60
@@ -81,8 +84,16 @@ def _tx_codes(e: ClientError) -> list:
     return [r.get("Code") for r in e.response.get("CancellationReasons") or []]
 
 
-def _conflict_pause(attempt: int) -> None:
+def _log_conflict(op: str, attempt: int, tries: int) -> None:
+    """One line per conflict on a counter (limits v3 §5: measure the rate before the counter is
+    sharded). Logs Insights: filter conflict = "tx" | stats count() by op, final"""
+    log.warning(json.dumps({"conflict": "tx", "op": op, "try": attempt + 1, "final": attempt + 1 >= tries},
+                           separators=(",", ":")))
+
+
+def _conflict_pause(attempt: int, op: str = "submit") -> None:
     """After a conflict: sleep and return when another try is left, else raise Conflict."""
+    _log_conflict(op, attempt, CONFLICT_TRIES)
     if attempt + 1 >= CONFLICT_TRIES:
         raise Conflict()
     time.sleep(random.uniform(*CONFLICT_JITTER_S))
@@ -129,7 +140,7 @@ class Cloud:
                     return False
                 if e.response.get("Error", {}).get("Code") != "TransactionConflictException":
                     raise
-                _conflict_pause(attempt)
+                _conflict_pause(attempt, "count")
         raise Conflict()  # not reached: _conflict_pause raises at the last try
 
     def submit(self, item: dict, quota: tuple[str, int], queue: tuple[str, int], now: float,
@@ -300,7 +311,10 @@ class Cloud:
                 codes = _tx_codes(e)
                 if codes and codes[0] == "ConditionalCheckFailed":
                     return self._finished_by(item["id"], worker, attempt, status)
-                if "TransactionConflict" not in codes or i + 1 >= FINISH_CONFLICT_TRIES:
+                if "TransactionConflict" not in codes:
+                    raise
+                _log_conflict("finish", i, FINISH_CONFLICT_TRIES)
+                if i + 1 >= FINISH_CONFLICT_TRIES:
                     raise
                 time.sleep(random.uniform(*CONFLICT_JITTER_S))
         raise Conflict()  # not reached
