@@ -133,8 +133,19 @@ per page index) and `names` (`names.json`, cmnames v1). Without them the map wor
     `onViewportLoad`). Its first draw builds the font atlas and the text shaders on the main
     thread; before the tiles, that work delayed them by about 0.5 s on g1 (software WebGL).
 - **Names.** Region names at the region centers of `names.json` when zoomed out (zoom < 2);
-  topic names at the topic centers of `meta.json` when zoomed in. A name that overlaps a
-  larger one is left out. The hover label and the card's "Topic:" line use the topic name.
+  topic names at the topic centers of `meta.json` when zoomed in.
+  - A name is subject terms only. A dot in the colour of the page type (`types[].color`)
+    comes before the name of an area with a `type`: the first type of "code / tables"; the
+    figure kinds (plots, circuits / diagrams, photos / figures) take the colour of figure.
+    A subject area (type null) has no dot. The chips of the Page type section show the same
+    colours.
+  - The names grow with the zoom (the size doubles per zoom step): regions 12 px at zoom 0,
+    10–20 px; topics 12 px at zoom 2, 12–18 px.
+  - Only the names in the view are placed. An identical name shows once, on the largest
+    area in the view. A name that overlaps a larger one is left out (measured text width at
+    the current size, with a gap of half the size).
+  - Colours follow the system scheme, as `tokens.css`: `--text` with a `--bg-sunk` halo.
+  - The hover label and the card's "Topic:" line give the name and the type in words.
 - **Filter.** One chip per primary type (1-7, with its page count) and the flags "equations"
   and "bad text layer". Any chosen type (OR) and any chosen flag (OR); when both groups have
   a choice, both must pass. With the topic filter, both filters must pass. A page that fails

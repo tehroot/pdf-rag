@@ -85,7 +85,9 @@ subject = {"regions": [r["terms"] for r in meta["regions"]], "topics": [t["terms
 docsubject = {"topics": [["sensor", "target", "tracking"], ["doppler", "clutter", "waveform"],
                          ["image", "enhancement", "display"], ["inertial", "gps", "filter"],
                          ["hardware", "logic", "timing"], ["detector", "pixel", "cooling"],
-                         ["filter", "spectrum", "noise"], ["receiver", "channel", "fading"]]}
+                         ["filter", "spectrum", "noise"], ["receiver", "channel", "fading"]],
+              "regions": [["imaging", "sensor", "target"], ["navigation", "hardware", "detector"],
+                          ["signal", "receiver", "channel"]]}
 names = PM.make_names(gen, field, scores, subject, docsubject)
 
 for d in ("pagetypes", "pagescores", "names.json"):

@@ -2,14 +2,24 @@ import { OrthographicView, type OrthographicViewState, type PickingInfo } from '
 import { TileLayer } from '@deck.gl/geo-layers'
 import { LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import DeckGL from '@deck.gl/react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { applyFocus, dotColors, dotRadii, type PageFilter } from './colors'
 import { fetchTile } from './data'
 import type { Tile } from './formats'
 import type { PathPage } from './m7formats'
 import type { Line, RelationView } from './relationsView'
 import styles from './MapView.module.css'
-import { placeLabels, type MapLabel } from './labels'
+import {
+  NAME_COLORS,
+  nameSize,
+  placeLabels,
+  SWATCH_DOT,
+  SWATCH_PX,
+  type MapLabel,
+  type MapRect,
+  type NameKind,
+  type PlacedLabel,
+} from './labels'
 import { drawOrder, NUMBERED_MARKS, numberedMarks } from './marks'
 import { WORLD, type Mark } from './view'
 
@@ -49,6 +59,38 @@ export interface MapViewProps {
 
 const view = new OrthographicView({ id: 'map', flipY: true })
 
+const NAME_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+const NAME_WEIGHT: Record<NameKind, number> = { regions: 700, topics: 600 }
+
+/** Text width of a name in pixels: the canvas metrics of the name font, measured once at 100 px. */
+const widths = new Map<string, number>()
+let measureCtx: CanvasRenderingContext2D | null | undefined
+function measureName(text: string, px: number, kind: NameKind): number {
+  const key = `${kind}|${text}`
+  let w = widths.get(key)
+  if (w == null) {
+    if (measureCtx === undefined) measureCtx = document.createElement('canvas').getContext('2d')
+    if (!measureCtx) return text.length * px * 0.6
+    measureCtx.font = `${NAME_WEIGHT[kind]} 100px ${NAME_FONT}`
+    w = measureCtx.measureText(text).width
+    widths.set(key, w)
+  }
+  return (w * px) / 100
+}
+
+/** The colour scheme of the system, as the app tokens use it (prefers-color-scheme). */
+const DARK = '(prefers-color-scheme: dark)'
+function usePrefersDark(): boolean {
+  return useSyncExternalStore(
+    (on) => {
+      const m = window.matchMedia?.(DARK)
+      m?.addEventListener('change', on)
+      return () => m?.removeEventListener('change', on)
+    },
+    () => window.matchMedia?.(DARK).matches ?? false,
+  )
+}
+
 /** Topic links (kind 3) show only below this zoom: at the scale of the whole map. */
 export const TOPIC_ZOOM = 2
 
@@ -74,6 +116,8 @@ export function MapView(p: MapViewProps) {
   // draw builds the font atlas and the text shaders on the main thread (about 0.5 s in a
   // software WebGL); before the tiles, that work delays them.
   const [tilesLoaded, setTilesLoaded] = useState(false)
+  // the map size in pixels (deck.gl onResize): the names are placed for the visible part only
+  const [viewSize, setViewSize] = useState<[number, number] | null>(null)
   // the topics that keep their color: the hit topics of a search and the chosen topics (step 1b)
   const chosenKey = p.chosenTopics?.join(',') ?? ''
   const hitTopics = useMemo(
@@ -94,32 +138,76 @@ export function MapView(p: MapViewProps) {
   const pageFilter = p.pageFilter
   const colorKey = `${hitKey}|${focusKey}|${pageFilter?.key ?? ''}`
 
-  // Names: region names when zoomed out, topic names when zoomed in; placed per quarter zoom step.
-  const zoomStep = Math.round((p.viewState.zoom as number) * 4) / 4
-  const nameKind = lowZoom ? 'regions' : 'topics'
+  // Names (labels.ts): region names when zoomed out, topic names when zoomed in. They grow with
+  // the zoom; the placement runs again per 0.05 zoom step and per 1/8 view of panning.
+  const nameKind: NameKind = lowZoom ? 'regions' : 'topics'
   const nameSource = lowZoom ? p.regionNames : p.topicNames
-  const names = useMemo(
-    () => placeLabels(nameSource, zoomStep, lowZoom ? 13 : 12),
-    [nameSource, zoomStep, lowZoom],
-  )
-  const namesLayer = useMemo(
-    () =>
-      new TextLayer<MapLabel>({
+  const zoom = p.viewState.zoom as number
+  const zq = Math.round(zoom * 20) / 20
+  const size = nameSize(nameKind, zq)
+  const [tx = WORLD / 2, ty = WORLD / 2] = (p.viewState.target as number[] | undefined) ?? []
+  const stepPx = viewSize ? Math.max(viewSize[0], viewSize[1]) / 8 : 0
+  const qx = stepPx ? Math.round((tx * 2 ** zq) / stepPx) : 0
+  const qy = stepPx ? Math.round((ty * 2 ** zq) / stepPx) : 0
+  const names = useMemo(() => {
+    let view: MapRect | null = null
+    if (viewSize && stepPx) {
+      const k = WORLD * 2 ** zq
+      // the view around the quantized center, one step wider on each side
+      const hw = viewSize[0] / 2 + stepPx
+      const hh = viewSize[1] / 2 + stepPx
+      view = {
+        x0: (qx * stepPx - hw) / k,
+        x1: (qx * stepPx + hw) / k,
+        y0: (qy * stepPx - hh) / k,
+        y1: (qy * stepPx + hh) / k,
+      }
+    }
+    return placeLabels(nameSource, zq, size, view, (text, px) => measureName(text, px, nameKind))
+  }, [nameSource, zq, size, viewSize, stepPx, qx, qy, nameKind])
+  const dark = usePrefersDark()
+  const theme = NAME_COLORS[dark ? 'dark' : 'light']
+  const namesLayers = useMemo(() => {
+    const swatchPx = (l: PlacedLabel) => (l.swatch ? SWATCH_PX : 0)
+    const left = (l: PlacedLabel) => -(l.width + swatchPx(l)) / 2
+    const k = 2 ** zq
+    return [
+      new TextLayer<PlacedLabel>({
         id: `names-${nameKind}`,
         data: names,
         getPosition: (l) => [l.x * WORLD, l.y * WORLD],
         getText: (l) => l.text,
-        getSize: lowZoom ? 13 : 12,
-        getColor: [25, 25, 30, 255],
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-        fontWeight: lowZoom ? 700 : 600,
+        getSize: size,
+        sizeUnits: 'pixels',
+        getTextAnchor: 'start',
+        getAlignmentBaseline: 'center',
+        getPixelOffset: (l) => [left(l) + swatchPx(l), 0],
+        getColor: [...theme.text, 255],
+        fontFamily: NAME_FONT,
+        fontWeight: NAME_WEIGHT[nameKind],
         characterSet: 'auto',
         fontSettings: { sdf: true },
-        outlineWidth: 0.4,
-        outlineColor: [255, 255, 255, 230],
+        outlineWidth: 0.8,
+        outlineColor: [...theme.halo, 255],
+        updateTriggers: { getPixelOffset: size },
       }),
-    [names, nameKind, lowZoom],
-  )
+      // the type swatch: a dot (the dots' shader, no second font atlas) left of the text; its
+      // pixel offset is turned into map units at the placement zoom (< 2 px off between steps)
+      new ScatterplotLayer<PlacedLabel>({
+        id: `names-${nameKind}-swatch`,
+        data: names.filter((l) => l.swatch),
+        getPosition: (l) => [l.x * WORLD + (left(l) + SWATCH_DOT / 2) / k, l.y * WORLD],
+        radiusUnits: 'pixels',
+        getRadius: SWATCH_DOT / 2,
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 2,
+        getFillColor: (l) => [...(l.swatch ?? theme.text), 255],
+        getLineColor: [...theme.halo, 255],
+        updateTriggers: { getPosition: [size, zq] },
+      }),
+    ]
+  }, [names, nameKind, size, theme, zq])
 
   // Memoized: the hover label changes on every mouse move and must not rebuild the layers.
   const layers = useMemo(
@@ -303,9 +391,9 @@ export function MapView(p: MapViewProps) {
   const allLayers = useMemo(() => {
     const at = layers.findIndex((l) => l.id === 'marks')
     return tilesLoaded && names.length > 0
-      ? [...layers.slice(0, at), namesLayer, ...layers.slice(at)]
+      ? [...layers.slice(0, at), ...namesLayers, ...layers.slice(at)]
       : layers
-  }, [layers, namesLayer, tilesLoaded, names.length])
+  }, [layers, namesLayers, tilesLoaded, names.length])
 
   function onClick(info: PickingInfo, tapCount: number) {
     const open = tapCount >= 2
@@ -351,6 +439,7 @@ export function MapView(p: MapViewProps) {
       data-focus={relations?.focusPages?.length ?? 0}
       data-names={tilesLoaded && names.length > 0 ? nameKind : ''}
       data-name-count={tilesLoaded ? names.length : 0}
+      data-name-size={tilesLoaded && names.length > 0 ? size.toFixed(1) : ''}
       data-page-filter={pageFilter?.key ?? ''}
       data-view={JSON.stringify({ target: p.viewState.target, zoom: p.viewState.zoom })}
       tabIndex={0}
@@ -368,6 +457,7 @@ export function MapView(p: MapViewProps) {
         controller={{ dragRotate: false, doubleClickZoom: false }}
         layers={allLayers}
         onViewStateChange={({ viewState }) => p.onViewState(viewState as OrthographicViewState)}
+        onResize={({ width, height }) => setViewSize([width, height])}
         onHover={onHover}
         onClick={(info, event) => onClick(info, (event as { tapCount?: number }).tapCount ?? 1)}
         getCursor={({ isHovering, isDragging }) =>

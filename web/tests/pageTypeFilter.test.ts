@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ALPHA_HIT, ALPHA_NORMAL, ALPHA_OTHER, dotColors, dotRadii } from '../src/map/colors'
 import { pageTypeVersionOk, parseNames, parseRelations, topicLabel, type MapMeta } from '../src/map/data'
-import { placeLabels } from '../src/map/labels'
+import { contrast, hexRgb, NAME_COLORS, nameSize, placeLabels, typeSwatch } from '../src/map/labels'
 import {
   flagsOf,
   pageTypeMatcher,
@@ -96,7 +96,11 @@ describe('dot colors with the page-type filter', () => {
 
 describe('names.json', () => {
   it('topicLabel uses the names.json topic name, else the old terms', () => {
-    expect(topicLabel(meta, 4, names)).toBe('code · hardware, logic, timing')
+    // the name is subject terms only; the label adds the type in words
+    expect(names.topics[4]).toMatchObject({ name: 'hardware, logic, timing', type: 'code' })
+    expect(topicLabel(meta, 4, names)).toBe('hardware, logic, timing · code')
+    expect(topicLabel(meta, 1, names)).toBe('radar, aperture') // a subject area: no type
+    expect(topicLabel(meta, 7, names)).toBe('forms / front matter') // the type is the name
     expect(topicLabel(meta, 4, null)).toBe('fpga, pipeline')
     expect(topicLabel(meta, 4)).toBe('fpga, pipeline')
     expect(topicLabel(meta, 99, names)).toBe('no text')
@@ -142,13 +146,73 @@ describe('the selection card of a page', () => {
 })
 
 describe('names on the map', () => {
-  const l = (text: string, x: number, weight: number) => ({ text, x, y: 0.5, weight })
+  const l = (text: string, x: number, weight: number, y = 0.5) => ({ text, x, y, weight, swatch: null })
 
   it('leaves out a name that overlaps a larger one; zoom in and both fit', () => {
     const a = l('a long region name', 0.5, 100)
     const b = l('another name', 0.52, 10)
-    expect(placeLabels([b, a], 0, 13)).toEqual([a])
-    expect(placeLabels([b, a], 4, 13)).toEqual([a, b])
+    expect(placeLabels([b, a], 0, 13).map((x) => x.text)).toEqual([a.text])
+    expect(placeLabels([b, a], 4, 13).map((x) => x.text)).toEqual([a.text, b.text])
     expect(placeLabels([l('', 0.1, 5)], 0, 13)).toEqual([])
+  })
+
+  it('the overlap test uses the size: larger text needs more room', () => {
+    const a = l('radar, aperture', 0.3, 100)
+    const b = l('kalman, navigation', 0.6, 10)
+    expect(placeLabels([a, b], 0, 10)).toHaveLength(2)
+    expect(placeLabels([a, b], 0, 20)).toHaveLength(1)
+    // the swatch takes 14 px more
+    const sw = { ...b, x: 0.52734, swatch: [0, 0, 0] as [number, number, number] }
+    expect(placeLabels([a, { ...b, x: 0.52734 }], 0, 10)).toHaveLength(2)
+    expect(placeLabels([a, sw], 0, 10)).toHaveLength(1)
+  })
+
+  it('an identical name shows once, on the largest region in the view', () => {
+    const big = l('forms / front matter', 0.1, 300, 0.1)
+    const mid = l('forms / front matter', 0.9, 200, 0.9)
+    const small = l('forms / front matter', 0.5, 100, 0.5)
+    expect(placeLabels([small, big, mid], 2, 12).map((x) => x.weight)).toEqual([300])
+    // the largest one is out of the view: the largest visible one shows
+    const view = { x0: 0.4, y0: 0.4, x1: 1, y1: 1 }
+    expect(placeLabels([small, big, mid], 2, 12, view).map((x) => x.weight)).toEqual([200])
+  })
+
+  it('the names grow with the zoom, between a minimum and a maximum size', () => {
+    expect(nameSize('regions', 0)).toBe(12)
+    expect(nameSize('regions', 0.5)).toBeCloseTo(12 * Math.SQRT2)
+    expect(nameSize('regions', 1.9)).toBe(20)
+    expect(nameSize('regions', -3)).toBe(10)
+    expect(nameSize('topics', 2)).toBe(12)
+    expect(nameSize('topics', 2.5)).toBeCloseTo(12 * Math.SQRT2)
+    expect(nameSize('topics', 8)).toBe(18)
+    for (const z of [0, 0.3, 0.7, 1.2])
+      expect(nameSize('regions', z + 0.1)).toBeGreaterThanOrEqual(nameSize('regions', z))
+  })
+
+  it('the swatch colour: the first type; the figure kinds take the colour of "figure"; none for a subject area', () => {
+    const color = (name: string) => hexRgb(names.types.find((t) => t.name === name)!.color)
+    expect(typeSwatch('code', names)).toEqual(color('code'))
+    expect(typeSwatch('code / tables', names)).toEqual(color('code'))
+    expect(typeSwatch('tables / photos / figures', names)).toEqual(color('tables'))
+    expect(typeSwatch('plots', names)).toEqual(color('figure'))
+    expect(typeSwatch('circuits / diagrams', names)).toEqual(color('figure'))
+    expect(typeSwatch('photos / figures / code', names)).toEqual(color('figure'))
+    expect(typeSwatch('forms / front matter', names)).toEqual(color('forms / front matter'))
+    expect(typeSwatch('forms / front matter / references', names)).toEqual(color('forms / front matter'))
+    expect(typeSwatch(null, names)).toBeNull()
+    expect(typeSwatch('no such type', names)).toBeNull()
+    expect(color('figure')).toEqual([0x00, 0x72, 0xb2])
+  })
+
+  it('the name colours are the theme tokens (text on the map background) and have contrast in both schemes', () => {
+    const css = readFileSync(new URL('../src/app/tokens.css', import.meta.url), 'utf8')
+    const [light, dark] = css.split('prefers-color-scheme: dark') as [string, string]
+    const token = (part: string, name: string) =>
+      hexRgb(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(part)![1]!)
+    expect(NAME_COLORS.light).toEqual({ text: token(light, 'text'), halo: token(light, 'bg-sunk') })
+    expect(NAME_COLORS.dark).toEqual({ text: token(dark, 'text'), halo: token(dark, 'bg-sunk') })
+    for (const s of [NAME_COLORS.light, NAME_COLORS.dark]) expect(contrast(s.text, s.halo)).toBeGreaterThan(7)
+    // dark text on the dark map would fail: the reason for the scheme switch
+    expect(contrast(NAME_COLORS.light.text, NAME_COLORS.dark.halo)).toBeLessThan(1.5)
   })
 })

@@ -153,15 +153,21 @@ export function usePageEntry(generation: string | null, pageIndex: number | null
   })
 }
 
+/** The names.json entry of a topic, or undefined. */
+export function namedTopic(names: PageTypeNames | null | undefined, topic: number) {
+  return names?.topics[topic]?.id === topic ? names.topics[topic] : names?.topics.find((t) => t.id === topic)
+}
+
 /**
- * A topic's label: its name from names.json (page-type add-on, plan page-type-v1 §6.2) when
- * the generation has one; else its first terms. A topic without terms (pages without a text
+ * A topic's label (hover, selection card): its name from names.json (page-type add-on, plan
+ * page-type-v1 §6.2) and its page type in words ("frequency, noise · plots") when the
+ * generation has one; else its first terms. A topic without terms (pages without a text
  * layer, for example topic 207 of g1) reads "no text", never an empty label.
  */
 export function topicLabel(meta: MapMeta | undefined, topic: number, names?: PageTypeNames | null): string {
-  const named =
-    names?.topics[topic]?.id === topic ? names.topics[topic] : names?.topics.find((t) => t.id === topic)
-  if (named?.name) return named.name
+  const named = namedTopic(names, topic)
+  if (named?.name)
+    return named.type && named.type !== named.name ? `${named.name} · ${named.type}` : named.name
   const terms =
     meta?.topics[topic]?.id === topic
       ? meta.topics[topic]?.terms
@@ -284,8 +290,9 @@ export interface PageTypeNames {
   types: { code: number; name: string; color: string; pages: number }[]
   field_layout: { flags: { bit: number; name: string }[] }
   score_order: string[]
-  regions: { id: number; name: string; center: [number, number] | null; pages: number }[]
-  topics: { id: number; region: number; name: string }[]
+  /** name: subject terms only; type: the page type of the area ("code / tables", "plots"), or null */
+  regions: { id: number; name: string; type: string | null; center: [number, number] | null; pages: number }[]
+  topics: { id: number; region: number; name: string; type: string | null }[]
 }
 
 /** The type-list version this app reads (plan page-type-v1 §4). */
