@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ApiFailure, health, overlay, search } from './client'
 import { setJobStatus } from './jobs'
+import { termsField } from '../terms/terms'
 import type { SearchMode } from './types'
 
 /**
@@ -33,18 +34,27 @@ function retryDelay(attempt: number, error: unknown): number {
 export const searchStatusKey = (query: string, mode: SearchMode, topK: number) =>
   `search|${query}|${mode}|${topK}`
 
-export function useSearch(query: string, mode: SearchMode, topK: number) {
+/**
+ * A search. `allowed`: the search terms are accepted (useTermsGate); before that no search is
+ * sent, also for a ?q= link. The body carries the accepted version (`terms`) when this browser
+ * accepted it; a signed-in account that accepted in another browser sends none (the API reads
+ * the account's record).
+ */
+export function useSearch(query: string, mode: SearchMode, topK: number, allowed = true) {
   const key = searchStatusKey(query, mode, topK)
   return useQuery({
     queryKey: ['search', query, mode, topK],
     queryFn: async ({ signal }) => {
       try {
-        return await search({ query, mode, top_k: topK }, { signal, onStatus: (s) => setJobStatus(key, s) })
+        return await search(
+          { query, mode, top_k: topK, ...termsField() },
+          { signal, onStatus: (s) => setJobStatus(key, s) },
+        )
       } finally {
         setJobStatus(key, null)
       }
     },
-    enabled: query.length > 0,
+    enabled: allowed && query.length > 0,
     // A result keeps its request_id, which the overlay needs for 10 minutes.
     staleTime: 9 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
