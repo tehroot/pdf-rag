@@ -4,7 +4,8 @@ topic's own text names the type (code identifiers, citations), not the subject."
 import json, sys, uuid
 import numpy as np, scipy.sparse as sp
 from sklearn.feature_extraction.text import CountVectorizer
-sys.path.insert(0, "/Users/rewt/data_intelligence_projects/pdf-rag-ingest-split/mapbuild/src")
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "mapbuild" / "src"))  # repo root
 from mapbuild import steps, pagetype as PT
 N = 934834
 docs = np.fromfile("doc.u128", np.uint8).reshape(N, 16); pg = np.fromfile("pageno.u32", "<u4").astype(np.int64)

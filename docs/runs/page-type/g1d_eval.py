@@ -1,7 +1,8 @@
 """G1 for field v1 (merged types) on the fresh sample g1c."""
 import glob, json, math, sys
 from collections import Counter
-sys.path.insert(0, "/Users/rewt/data_intelligence_projects/pdf-rag-ingest-split/mapbuild/src")
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "mapbuild" / "src"))  # repo root
 from mapbuild import pagetype as PT
 FINE = {n: k for k, n in enumerate(PT.TYPE_NAMES)}
 def merged(label):

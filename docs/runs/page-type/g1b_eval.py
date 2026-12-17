@@ -1,6 +1,7 @@
 import json, math, sys
 from collections import Counter, defaultdict
-sys.path.insert(0, "/Users/rewt/data_intelligence_projects/pdf-rag-ingest-split/mapbuild/src")
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "mapbuild" / "src"))  # repo root
 from mapbuild import pagetype as PT
 S = {o["sid"]: o for o in json.load(open("g1b_sample.json"))}
 L = {}

@@ -3,7 +3,8 @@
 import glob, json, math, sys
 from collections import Counter
 import numpy as np
-sys.path.insert(0, "/Users/rewt/data_intelligence_projects/pdf-rag-ingest-split/mapbuild/src")
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "mapbuild" / "src"))  # repo root
 from mapbuild import pagetype as PT
 N = 934834
 NAME = {n: k for k, n in enumerate(PT.TYPE_NAMES)}; NAME["unreadable"] = 0

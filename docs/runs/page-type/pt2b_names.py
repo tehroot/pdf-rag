@@ -2,7 +2,8 @@
 and the subject labels."""
 import json, sys
 import numpy as np
-sys.path.insert(0, "/Users/rewt/data_intelligence_projects/pdf-rag-ingest-split/mapbuild/src")
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "mapbuild" / "src"))  # repo root
 from mapbuild import pagetype as PT
 N = 934834
 field = np.load("final_field.npy"); prim = (field & 0xF).astype(int)
