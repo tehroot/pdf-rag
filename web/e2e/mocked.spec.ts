@@ -974,7 +974,7 @@ test('a page image that fails shows the reason and a Retry button, not a broken 
   const failed = page.getByTestId('image-failed').first()
   await expect(failed).toContainText('Daily page limit used')
   await expect(failed).toHaveAttribute('title', /You used your 250 page views for today/)
-  // the starts are paced (about 1 s apart): wait until all three thumbnails were refused
+  // the starts are paced (about 500 ms apart): wait until all three thumbnails were refused
   await expect(page.getByTestId('image-failed')).toHaveCount(3)
   refuse = false
   await failed.getByRole('button', { name: 'Retry' }).click()
@@ -1109,7 +1109,7 @@ test('sign-in: code + PKCE, back on the same search, the access token on /api/*,
 
 // ---- the account's Lambda limit (release check of web-v0.3.0): page-request slots, gateway 429 ----
 
-test('a depth-100 grid: page requests start about 1 s apart, at most 4 in flight, and all load', async ({
+test('a depth-100 grid: page requests start about 500 ms apart, at most 6 in flight, and all load', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -1137,7 +1137,7 @@ test('a depth-100 grid: page requests start about 1 s apart, at most 4 in flight
   // the first cards: every mounted thumbnail ends up loaded, none waits for ever
   await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 60_000 }).toBe(0)
   const first = served
-  expect(first).toBeGreaterThan(4)
+  expect(first).toBeGreaterThan(6)
   // scroll to the end: the new cards queue up too
   await expect(async () => {
     await page.mouse.wheel(0, 4000)
@@ -1145,10 +1145,10 @@ test('a depth-100 grid: page requests start about 1 s apart, at most 4 in flight
   }).toPass({ timeout: 15_000 })
   await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 60_000 }).toBe(0)
   expect(served).toBeGreaterThan(first)
-  expect(most).toBeLessThanOrEqual(4)
+  expect(most).toBeLessThanOrEqual(6)
   expect(most).toBeGreaterThan(1) // slow copies overlap: the pacing does not serialize them
   const gaps = starts.slice(1).map((t, i) => t - (starts[i] as number))
-  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(900) // timer jitter allowed
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(450) // timer jitter allowed
   await expect(page.getByTestId('image-failed')).toHaveCount(0)
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PageSlots, type Timers } from '../src/api/pageSlots'
+import { PAGE_PARALLEL, PAGE_START_INTERVAL_MS, PageSlots, type Timers } from '../src/api/pageSlots'
 
 /** Timers that run only when the test says so. */
 function fakeTimers() {
@@ -145,5 +145,13 @@ describe('page-request slots (release check of web-v0.3.0)', () => {
     c.advance(1000)
     expect(got).toEqual([1, 3])
     expect(s.waiting).toBe(0)
+  })
+})
+
+describe('the defaults (plan api-limits-v2 §6, L5)', () => {
+  it('6 in flight, one start every 500 ms: 2 starts/s per tab, half of the 4/s page route', () => {
+    expect(PAGE_PARALLEL).toBe(6)
+    expect(PAGE_START_INTERVAL_MS).toBe(500)
+    expect(1000 / PAGE_START_INTERVAL_MS).toBeLessThanOrEqual(4 / 2)
   })
 })

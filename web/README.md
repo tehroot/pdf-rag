@@ -197,11 +197,13 @@ flowchart LR
   `visual_depth`, the pages that the visual side ranked (server-search: at most 200 on the
   split path, 20 on the single-instance path). When a fusion search has more hits than
   that, one line above the list says that the text match ranks the other results.
-- **Page images** load through `src/api/pageSlots.ts`: at most **4 page requests at once**
-  per tab (the page view's large image first), and at most **one start per second**: the
-  page route allows about 1 request/s site-wide, so a faster start only collects 429s
-  (live check 2026-12-16: 166 refused against 56 served, at the same speed). Each request that waits for a page copy holds
-  one broker Lambda execution, and the account allows only a few at once (release check of
+- **Page images** load through `src/api/pageSlots.ts`: at most **6 page requests at once**
+  per tab (the page view's large image first), and at most **one start every 500 ms**. The
+  page route allows 4 requests/s site-wide (burst 8; API limits v2, plan api-limits-v2 §6):
+  one tab uses half, so two people at once still fit, and a faster start only collects 429s
+  (v1 live check 2026-12-16: 166 refused against 56 served, at the same speed). A new page
+  holds its request for up to 2 s (the broker's `PAGE_WAIT_S`), so about 5 are in flight at
+  2 starts/s. Each such request holds one broker Lambda execution (release check of
   web-v0.3.0: a depth-100 grid throttled the API). An image waits for a slot, loads with
   `fetch` (302 → the immutable `/pages/...` copy), and frees the slot when the request ends,
   also when the thumbnail scrolled away first. The `<img>` then shows the final URL from the
