@@ -382,6 +382,8 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
     // plan §3: the 1,000 are shared with roman on demand; no reservation in the stack
     expect(fn.ReservedConcurrentExecutions).toBeUndefined();
     expect(fn.Environment.Variables.ORIGIN_CHECK).toBe('enforce');
+    // search terms: accepted versions, not enforced until the web gate is live (search-terms-v1 §6)
+    expect(fn.Environment.Variables).toMatchObject({ TERMS_VERSIONS: 'terms-v1', TERMS_REQUIRED: 'false' });
     expect(fn.Environment.Variables.ORIGIN_SECRET).toEqual({ Ref: 'OriginSecret' });
     expect(fn.Environment.Variables.ANON_KEY_SECRET).toEqual({ Ref: 'AnonKeySecret' });
     const params = ta.toJSON().Parameters;

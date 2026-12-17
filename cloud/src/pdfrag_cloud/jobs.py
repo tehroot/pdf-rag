@@ -60,6 +60,7 @@ ERRORS = {
     "unauthorized": (401, "The login token is not valid. Sign in again."),
     "quota_exceeded": (429, "The daily limit of your access level is used. Retry after the reset time."),
     "home_offline": (503, "The search service is offline. Retry later."),
+    "terms_required": (403, "Accept the search terms first."),
 }
 
 
@@ -104,6 +105,12 @@ def next_reset(now: float) -> int:
 def quota_key(tier: str, unit: str, who: str, now: float) -> str:
     """unit: "s" (searches) or "p" (pages and overlays)."""
     return f"q#{tier}#{unit}#{who}#{day(now)}"
+
+
+def terms_key(owner: str) -> str:
+    """The search-terms record of a signed-in account (owner "u#<sub>"); plan search-terms-v1 S1.
+    No TTL: the acceptance is kept."""
+    return f"terms#{owner}"
 
 
 def viewer_network(address: str) -> str:
