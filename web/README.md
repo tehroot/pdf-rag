@@ -227,12 +227,14 @@ flowchart LR
   used": the broker's `429 quota_exceeded` is unchanged.
 - **The WAF's 429 `rate_limited`** (plan waf-rate-limit-v1; contract draft 8, `x-edge-only`):
   the site's per-IP rate rules on `/api/*` answer `{"error":{"code":"rate_limited",...}}`
-  with `Retry-After: 70`. The block lasts while the address's requests of the last 60 s,
+  with `Retry-After: 310` (the Pro plan allows only a 5-minute window). The block lasts while
+  the address's requests of the last 5 minutes,
   the blocked ones too, are over the limit, so the tab then sends **no** `/api/` request
   until Retry-After has passed (`pauseApi`, `apiPauseLeft` in `src/api/client.ts`): a call
   in that time gets the same answer locally. A search is not retried and shows "You sent
-  many requests in a short time. Try again in about N s." (N = the seconds left), in the
-  status style; job polls and page images wait for the pause; the status line keeps its
+  many requests in a short time. Try again in about N min." (seconds below 90 s), in the
+  status style; a search waiting on a job stops with that text (the pause is longer than the
+  120 s job cap); page images wait for the pause; the status line keeps its
   last value. `/pages/` and `/map/` are not covered, so cached page copies and the map
   still load; a 429 on a page copy never falls back to `/api/page`. Different from
   `throttled` (API Gateway, no code) and `quota_exceeded` (the broker's daily quota).
