@@ -7,6 +7,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import { Construct } from 'constructs';
 import { BLOCK_PAGE_CSP, PREFIX, REGION_LOCK, securityHeaders } from './config';
+import { RATE_ACTION, RATE_BODY, RATE_BODY_KEY, rateRules } from './rate-rules';
 
 export interface SiteStackProps extends StackProps {
   readonly siteDomain: string;
@@ -142,6 +143,8 @@ export class SiteStack extends Stack {
       visibilityConfig: visibility(`${PREFIX}-site`),
       customResponseBodies: {
         [`${PREFIX}-region`]: { contentType: 'TEXT_PLAIN', content: REGION_LOCK.body },
+        // The per-IP rate rules (lib/rate-rules.ts); used only when RATE_ACTION is 'block'.
+        [RATE_BODY_KEY]: { contentType: 'APPLICATION_JSON', content: RATE_BODY },
       },
       rules: [
         {
@@ -173,6 +176,8 @@ export class SiteStack extends Stack {
           action: block,
           visibilityConfig: visibility(`${PREFIX}-block-regions`),
         },
+        // Per-IP rate rules on /api/ (docs/plans/waf-rate-limit-v1.md), after the geo rules.
+        ...rateRules(RATE_ACTION, props.noindex),
       ],
     });
 
@@ -246,7 +251,9 @@ export class SiteStack extends Stack {
       certificate: props.certificate,
       minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
-      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+      // PriceClass_All: the CloudFront Pro plan (2026-12-17) set it on the live distribution (roman's
+      // Pro distribution has it too); the flat-rate plan includes all edge locations. Was 100 (Q2).
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_ALL,
       defaultRootObject: 'index.html',
       enableIpv6: true,
       defaultBehavior: {

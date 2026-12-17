@@ -31,7 +31,7 @@ management account.
 
 ```mermaid
 flowchart LR
-  U[browser] -- "https dtic.…" --> CF["CloudFront pdf-rag-site<br/>cert pdf-rag-cert · PriceClass_100<br/>headers function pdf-rag-site-headers<br/>WAF ACL pdf-rag-site (region lock)"]
+  U[browser] -- "https dtic.…" --> CF["CloudFront pdf-rag-site<br/>cert pdf-rag-cert · PriceClass_All (Pro)<br/>headers function pdf-rag-site-headers<br/>WAF ACL pdf-rag-site (region lock)"]
   CF -- "default: viewer-request pdf-rag-site-spa<br/>(no extension → /index.html)" --> S["S3 pdf-rag-site-…: site/"]
   CF -- "/map/*: no fallback" --> M["S3 pdf-rag-site-…: map/&lt;gen&gt;/, map/current.json"]
   U -- "https auth.dtic.… (hosted login, TOTP)" --> CG["Cognito pdf-rag-owner<br/>custom domain"]
@@ -133,7 +133,7 @@ a producer output changes (for example a new certificate), deploy its consumers 
 | Resource | Settings | Reason |
 |---|---|---|
 | site bucket | block public access, BucketOwnerEnforced, SSE-S3, TLS ≥ 1.2 only, versioning, old versions of `site/`, `map/`, `pages/` expire after 30 days (`log/` keeps them), RETAIN | rollback of a bad deploy |
-| distribution | alias `dtic.…`, TLSv1.2_2021, http2and3, IPv6, redirect to https, compression on, CachingOptimized, PriceClass_100 (decision Q2), WAF web ACL `pdf-rag-site`, no logging, no custom error pages. CloudFront flat-rate plan Pro: the user subscribes in the console (not in CDK); on a plan the ACL cannot be detached | custom error pages would also hide missing map files; no custom cache, origin request or response headers policies (Business-tier features; `docs/plans/waf-region-lock-v1.md`) |
+| distribution | alias `dtic.…`, TLSv1.2_2021, http2and3, IPv6, redirect to https, compression on, CachingOptimized, PriceClass_All (the Pro plan sets it; was PriceClass_100, decision Q2), WAF web ACL `pdf-rag-site`, no logging, no custom error pages. CloudFront flat-rate plan Pro: the user subscribes in the console (not in CDK); on a plan the ACL cannot be detached | custom error pages would also hide missing map files; no custom cache, origin request or response headers policies (Business-tier features; `docs/plans/waf-region-lock-v1.md`) |
 | `pdf-rag-site-headers` | a CloudFront Function on viewer response of every behavior (`lib/config.ts securityHeaders`): HSTS 1 year + includeSubDomains, nosniff, frame DENY, referrer strict-origin-when-cross-origin, CSP (`siteCsp`), X-Robots-Tag noindex (until launch, Q4) | roman's set and roman's method. Was a response headers policy (Q1) until the region lock. CloudFront does not run it when the origin returns 400 or more, so 4xx/5xx responses have no security headers |
 | `pdf-rag-site` (WAF) | CLOUDFRONT scope, default Allow; roman's 3 geo rules (`lib/config.ts REGION_LOCK`): 10 block CN HK MO CU IR KP RU VE BY, 11 count UA (labels), 12 block the regions UA-43, UA-40, UA-14, UA-09, UA-23, UA-65; 403 with the body `pdf-rag-region` and the security headers (CSP `default-src 'none'`) | a copy, not a link: compare with roman's ACL after a change (plan T3-1) |
 | `pdf-rag-site-spa` | viewer-request on the default behavior only: a path whose last segment has no `.` → `/index.html`; never for `/api/`, `/map/`, `/pages/` | client routes |
