@@ -27,6 +27,9 @@ test.afterEach(async ({ page }) => {
   expect(violations, 'CSP violations').toEqual([])
 })
 
+/** The page-image copies at the site root (/pages/...), not the map's page shards (/map/<g>/pages/). */
+const PAGE_COPY = /^https?:\/\/[^/]+\/pages\//
+
 /** The public map files: the synthetic generation t0 of e2e/fixtures/map (not a real map). */
 async function mockMap(page: Page, current = 't0') {
   const requests: string[] = []
@@ -85,6 +88,14 @@ async function mockApi(
   })
   await page.route('**/api/page/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') }),
+  )
+  // no page copy yet by default (as S3 behind CloudFront: 403): the images use the broker path
+  await page.route(PAGE_COPY, (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: 'application/xml',
+      body: '<Error><Code>AccessDenied</Code></Error>',
+    }),
   )
   await page.route('**/api/overlay/**', async (route) => {
     const [status, file] = opts.overlay ?? [200, 'overlay.json']
@@ -1331,4 +1342,36 @@ test.describe('search terms gate (plan search-terms-v1 §4)', () => {
     await expect(page.getByRole('listitem')).toHaveCount(3)
     expect(bodies).toHaveLength(2)
   })
+})
+
+// ---- cached page copies straight from /pages/ (plan page-direct-v1) ----
+
+test('cached copies load from /pages/ with no broker call and no pacing; a missing copy uses /api/page once', async ({
+  page,
+}) => {
+  await mockApi(page, { search: [200, 'search-100.json'] })
+  const broker: string[] = []
+  await page.route('**/api/page/**', async (route) => {
+    if (route.request().resourceType() === 'fetch') broker.push(new URL(route.request().url()).pathname)
+    await route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') })
+  })
+  // every copy exists except page 4 of the first document
+  const missing = /\/pages\/6f1c0c3e-1111-5222-8333-444455556666\/4\//
+  await page.route(PAGE_COPY, (route) =>
+    missing.test(route.request().url())
+      ? route.fulfill({ status: 403, contentType: 'application/xml', body: '<Error/>' })
+      : route.fulfill({ status: 200, contentType: 'image/png', body: fixture('page.png') }),
+  )
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const t0 = Date.now()
+  await page.goto('/?q=infrared&view=grid')
+  await expect(page.locator('[role="listitem"][data-rank]').first()).toBeVisible()
+  await expect.poll(() => page.getByTestId('image-waiting').count(), { timeout: 20_000 }).toBe(0)
+  const loaded = await page.locator('[role="listitem"][data-rank] img').count()
+  expect(loaded).toBeGreaterThan(6)
+  // no 500 ms pacing for copies: the first screen loads well under loaded × 500 ms
+  expect(Date.now() - t0).toBeLessThan(loaded * 500)
+  expect(broker.every((p) => p.startsWith('/api/page/6f1c0c3e-1111-5222-8333-444455556666/4'))).toBe(true)
+  expect(broker.length).toBeLessThanOrEqual(1)
+  await expect(page.getByTestId('image-failed')).toHaveCount(0)
 })
