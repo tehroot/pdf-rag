@@ -1,0 +1,146 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(340px, 460px) 1fr;
+  gap: var(--space-6);
+  height: calc(100vh - 110px);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.2em;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.choice span,
+.min {
+  color: var(--text-muted);
+  margin-right: var(--space-1);
+}
+
+.choice button,
+.tabs button {
+  padding: 2px var(--space-2);
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.choice button[aria-pressed='true'],
+.tabs button[aria-selected='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.min select {
+  margin-left: var(--space-1);
+  font: inherit;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.legend {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.legend span {
+  margin-left: var(--space-2);
+  white-space: nowrap;
+}
+
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 3px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--rule);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+.table th,
+.table td {
+  padding: 3px var(--space-2);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.n {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.picked td {
+  background: var(--bg-sunk);
+}
+
+.link {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.mapBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}

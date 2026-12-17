@@ -1,4 +1,4 @@
-# ownerlog: the owner query-log view (V0)
+# ownerlog: the owner query-log view (V0, V1)
 
 Plan: [docs/plans/owner-query-log-v1.md](../docs/plans/owner-query-log-v1.md). V0 = a local
 HTML report of the S3 query log: demand heat per topic and region on the corpus map (H2
@@ -43,6 +43,22 @@ open ~/pdf-rag-owner/reports/g1.html
 | `build` | Reads `raw/`, joins each hit to (x, y, topic) through the doc paths, and writes the exports. `--include-owner` counts the owner's own searches in the heat (default: left out). `--asof` sets the end of the windows. |
 | `report` | One HTML file per map generation from the exports. No script, no external resource. |
 | `run` | All three. |
+| `serve` | V1: serves `exports/` (JSON, GET only) on 127.0.0.1:8766 for the `web/` dev server. No raw record, no CORS header. |
+
+## V1: the owner map view (dev build only)
+
+```bash
+.venv/bin/ownerlog serve                 # terminal 1 (loopback only)
+cd ../web && npm run dev                 # terminal 2; then open http://127.0.0.1:5175/owner
+```
+
+The dev server proxies `/owner-data/*` to `ownerlog serve` (`OWNERLOG_URL` changes the target).
+The map needs the public map files in `web/public-data/map` (web/README.md). The page shows
+the window (24 h, 7 d, 30 d, all), the color mode (lift or absolute share), a minimum of sessions
+per topic, the query list (a click shows the footprint of the query's latest search on the map),
+the topics (a click moves the map to the topic) and the regions. The production build has no
+owner route: `import.meta.env.DEV` removes it at build time, and an e2e test checks that `/owner`
+is "Page not found" there.
 
 ## Rules in the numbers
 
@@ -55,6 +71,6 @@ open ~/pdf-rag-owner/reports/g1.html
 
 ## Not in V0
 
-Vectors, query clusters and gaps (V2), the map view in `web/` (V1), the site route (V3). The
+Vectors, query clusters and gaps (V2), the site route (V3). The
 build reads all of `raw/` each time; at about 100× today's volume it needs a per-day cache
 (plan §7).
