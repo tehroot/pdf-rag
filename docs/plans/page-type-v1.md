@@ -423,6 +423,9 @@ A file `pagetypes.bin` keyed like `lookup.bin` (key V16 → `u16`), read by
 
 ## 7. Search filter (later: decision D2)
 
+Parked 2026-12-16 for a later revisit: the explanation, the open decisions and the
+recommended order are in [page-type-search-v1.md](page-type-search-v1.md).
+
 | Component | Change |
 |---|---|
 | `openapi/search-v1.yaml` | **draft 7**: `info.version: 1.0.0-draft.7` + a "Draft 7" paragraph (and fix the stale "DRAFT 2" on line 7). `PublicSearchRequest` and `SearchRequest` get the optional `page_types: [enum]` (the §2 names, `minItems 1`, `maxItems 13`, unique). `Hit` gets `page_type` (string) and `page_type_flags` (array of strings). |
