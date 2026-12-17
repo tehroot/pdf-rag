@@ -48,6 +48,10 @@ stateDiagram-v2
 
 ## S1: WAF rate rules (Count) and the price class
 
+**Run 1 (2026-12-17 07:38 UTC): FAILED, rolled back, no change.** WAF: "one or more WAF features that
+are not included in the CloudFront Pricing Plan": the Pro plan accepts only the 300 s window. Fix:
+the windows 300 s with the same average rates (plan rev 2), then S1 again.
+
 Why the price class: the Pro plan set the live distribution to `PriceClass_All` (roman's Pro
 distribution has it too); the template had `PriceClass_100` (CloudFormation drift: MODIFIED). Any
 distribution update from the old code would push 100 back.
