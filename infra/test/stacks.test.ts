@@ -5,7 +5,7 @@ import { ApiStack, MAX_HELD_LAMBDAS, ROUTE_LIMITS } from '../lib/api-stack';
 import { ALARMS, BudgetStack } from '../lib/budget-stack';
 import { CertStack } from '../lib/cert-stack';
 import { DashboardStack } from '../lib/dashboard-stack';
-import { BOUNDARY_POLICY_NAME, siteCsp } from '../lib/config';
+import { BLOCK_PAGE_CSP, BOUNDARY_POLICY_NAME, securityHeaders, siteCsp } from '../lib/config';
 import { GithubDeployStack } from '../lib/github-deploy-stack';
 import { OwnerAuthStack } from '../lib/owner-auth-stack';
 import { QueryLogStack } from '../lib/query-log-stack';
@@ -200,35 +200,96 @@ describe('CertStack + SiteStack', () => {
     expect(d.CustomErrorResponses).toBeUndefined(); // would hide missing map files
     const originPaths = d.Origins.map((o: any) => o.OriginPath ?? '');
     expect(originPaths.sort()).toEqual(['', '/site']);
-    expect(d.DefaultCacheBehavior.FunctionAssociations).toHaveLength(1);
+    // default: the SPA function on viewer request + the headers function on viewer response
+    const fa = d.DefaultCacheBehavior.FunctionAssociations;
+    expect(fa.map((f: any) => f.EventType).sort()).toEqual(['viewer-request', 'viewer-response']);
+    const headersFn = fa.find((f: any) => f.EventType === 'viewer-response').FunctionARN;
     expect(d.DefaultCacheBehavior.ViewerProtocolPolicy).toBe('redirect-to-https');
     expect(d.CacheBehaviors.map((b: any) => b.PathPattern)).toEqual(['/map/*', '/pages/*']); // no API: no /api/*
     for (const b of d.CacheBehaviors) {
-      expect(b.FunctionAssociations).toBeUndefined();
-      expect(b.ResponseHeadersPolicyId).toEqual(d.DefaultCacheBehavior.ResponseHeadersPolicyId);
+      // no SPA fallback; the same headers function
+      expect(b.FunctionAssociations).toEqual([{ EventType: 'viewer-response', FunctionARN: headersFn }]);
     }
+    // plan P1: no Business-tier custom policies (managed ones only, as on roman's distribution)
+    for (const b of [d.DefaultCacheBehavior, ...d.CacheBehaviors]) expect(b.ResponseHeadersPolicyId).toBeUndefined();
+    ts.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 0);
+    ts.resourceCountIs('AWS::CloudFront::CachePolicy', 0);
+    ts.resourceCountIs('AWS::CloudFront::OriginRequestPolicy', 0);
   });
 
-  test('headers: HSTS, nosniff, DENY, referrer policy, CSP with Cognito, noindex', () => {
-    const p = (Object.values(ts.findResources('AWS::CloudFront::ResponseHeadersPolicy'))[0] as any).Properties
-      .ResponseHeadersPolicyConfig;
-    const sh = p.SecurityHeadersConfig;
-    expect(sh.StrictTransportSecurity).toMatchObject({ AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true });
-    expect(sh.FrameOptions.FrameOption).toBe('DENY');
-    expect(sh.ContentTypeOptions.Override).toBe(true);
-    expect(sh.ReferrerPolicy.ReferrerPolicy).toBe('strict-origin-when-cross-origin');
-    const csp = sh.ContentSecurityPolicy.ContentSecurityPolicy;
-    expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).toContain('https://cognito-idp.us-east-1.amazonaws.com');
-    expect(csp).toContain('https://auth.dtic.example.com');
-    expect(p.CustomHeadersConfig.Items).toEqual([
-      { Header: 'X-Robots-Tag', Value: 'noindex, nofollow', Override: true },
+  test('headers function: HSTS, nosniff, DENY, referrer policy, CSP with Cognito, noindex', () => {
+    const fns = Object.values(ts.findResources('AWS::CloudFront::Function')).map((r: any) => r.Properties);
+    const f = fns.find((x: any) => x.Name === 'pdf-rag-site-headers');
+    expect(f.FunctionConfig.Runtime).toBe('cloudfront-js-2.0');
+    // run the function code on a sample response: every header is set (also over an origin value)
+    const handler = new Function(`${f.FunctionCode}; return handler;`)();
+    const out = handler({ response: { statusCode: 200, headers: { 'x-frame-options': { value: 'SAMEORIGIN' } } } });
+    const h = Object.fromEntries(Object.entries(out.headers).map(([k, v]: [string, any]) => [k, v.value]));
+    expect(h).toEqual(
+      Object.fromEntries(securityHeaders(siteCsp('us-east-1', 'auth.dtic.example.com'), true)),
+    );
+    expect(h['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
+    expect(h['x-frame-options']).toBe('DENY');
+    expect(h['x-content-type-options']).toBe('nosniff');
+    expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(h['content-security-policy']).toContain('https://cognito-idp.us-east-1.amazonaws.com');
+    expect(h['content-security-policy']).toContain('https://auth.dtic.example.com');
+    expect(h['x-robots-tag']).toBe('noindex, nofollow');
+  });
+
+  test('region lock: one CLOUDFRONT ACL on the distribution, roman\'s 3 geo rules, 403 with headers', () => {
+    const acls = ts.findResources('AWS::WAFv2::WebACL');
+    expect(Object.keys(acls)).toHaveLength(1);
+    const [aclId, aclRes] = Object.entries(acls)[0] as [string, any];
+    const acl = aclRes.Properties;
+    expect(acl.Name).toBe('pdf-rag-site');
+    expect(acl.Scope).toBe('CLOUDFRONT');
+    expect(acl.DefaultAction).toEqual({ Allow: {} });
+    expect(acl.VisibilityConfig).toMatchObject({ CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true });
+    expect(acl.CustomResponseBodies).toEqual({
+      'pdf-rag-region': { ContentType: 'TEXT_PLAIN', Content: 'This service is not available in your region.' },
+    });
+    const rules = acl.Rules;
+    expect(rules.map((r: any) => [r.Priority, r.Name])).toEqual([
+      [10, 'pdf-rag-block-countries'],
+      [11, 'pdf-rag-label-ukraine'],
+      [12, 'pdf-rag-block-regions'],
     ]);
+    // the exact lists of roman's ACL (read 2026-12-16)
+    expect(rules[0].Statement.GeoMatchStatement.CountryCodes).toEqual(['CN', 'HK', 'MO', 'CU', 'IR', 'KP', 'RU', 'VE', 'BY']);
+    expect(rules[1].Statement.GeoMatchStatement.CountryCodes).toEqual(['UA']);
+    expect(rules[1].Action).toEqual({ Count: {} });
+    expect(rules[2].Statement.OrStatement.Statements.map((x: any) => x.LabelMatchStatement)).toEqual(
+      ['UA-43', 'UA-40', 'UA-14', 'UA-09', 'UA-23', 'UA-65'].map((r) => ({
+        Scope: 'LABEL',
+        Key: `awswaf:clientip:geo:region:${r}`,
+      })),
+    );
+    for (const r of rules) {
+      expect(r.VisibilityConfig).toEqual({ CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true, MetricName: r.Name });
+    }
+    for (const r of [rules[0], rules[2]]) {
+      const cr = r.Action.Block.CustomResponse;
+      expect(cr.ResponseCode).toBe(403);
+      expect(cr.CustomResponseBodyKey).toBe('pdf-rag-region');
+      expect(cr.ResponseHeaders).toEqual(
+        securityHeaders(BLOCK_PAGE_CSP, true).map(([Name, Value]) => ({ Name, Value })),
+      );
+      // WAF limits: 10 headers per custom response, a value of 255 characters at most
+      expect(cr.ResponseHeaders.length).toBeLessThanOrEqual(10);
+      for (const h of cr.ResponseHeaders) expect(h.Value.length).toBeLessThanOrEqual(255);
+    }
+    // attached by ARN (WAFv2), the project tag on the ACL
+    const d = (Object.values(ts.findResources('AWS::CloudFront::Distribution'))[0] as any).Properties.DistributionConfig;
+    expect(d.WebACLId).toEqual({ 'Fn::GetAtt': [aclId, 'Arn'] });
   });
 
   test('SPA function: extensionless paths -> /index.html', () => {
-    const f = (Object.values(ts.findResources('AWS::CloudFront::Function'))[0] as any).Properties;
-    expect(f.Name).toBe('pdf-rag-site-spa');
+    const f = Object.values(ts.findResources('AWS::CloudFront::Function'))
+      .map((r: any) => r.Properties)
+      .find((x: any) => x.Name === 'pdf-rag-site-spa');
+    expect(f).toBeDefined();
     // run the function code on sample requests
     const handler = new Function(`${f.FunctionCode}; return handler;`)();
     const run = (uri: string) => handler({ request: { uri } }).uri;
@@ -373,21 +434,22 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
     expect(acts.filter((a: string) => a.startsWith('s3:'))).toEqual(['s3:GetObject', 's3:ListBucket']);
   });
 
-  test('site /api/*: HTTPS origin with X-Origin-Verify, viewer address forwarded, no Host, no SPA', () => {
+  test('site /api/*: HTTPS origin with X-Origin-Verify, managed no-cache + all-viewer-except-Host, no SPA', () => {
     const d = (Object.values(ts.findResources('AWS::CloudFront::Distribution'))[0] as any).Properties.DistributionConfig;
     const b = d.CacheBehaviors.find((x: any) => x.PathPattern === '/api/*');
-    expect(b.FunctionAssociations).toBeUndefined();
+    // no SPA function; only the headers function on viewer response
+    expect(b.FunctionAssociations.map((f: any) => f.EventType)).toEqual(['viewer-response']);
     expect(b.AllowedMethods).toContain('POST');
     const o = d.Origins.find((x: any) => x.Id === b.TargetOriginId);
     expect(o.CustomOriginConfig.OriginProtocolPolicy).toBe('https-only');
     expect(o.OriginCustomHeaders).toEqual([{ HeaderName: 'X-Origin-Verify', HeaderValue: { Ref: 'OriginSecret' } }]);
-    const orp = (Object.values(ts.findResources('AWS::CloudFront::OriginRequestPolicy'))[0] as any).Properties
-      .OriginRequestPolicyConfig;
-    expect(orp.HeadersConfig.Headers).toContain('CloudFront-Viewer-Address');
-    expect(orp.HeadersConfig.Headers.map((h: string) => h.toLowerCase())).not.toContain('host');
-    const cp = (Object.values(ts.findResources('AWS::CloudFront::CachePolicy'))[0] as any).Properties.CachePolicyConfig;
-    expect(cp.MaxTTL).toBe(1);
-    expect(cp.ParametersInCacheKeyAndForwardedToOrigin.HeadersConfig.Headers).toEqual(['Authorization']);
+    // managed policies only (plan P1): Managed-CachingDisabled (nothing cached, so Authorization
+    // goes to the origin) + Managed-AllViewerExceptHostHeader (viewer address, never the Host)
+    expect(b.CachePolicyId).toBe('4135ea2d-6df8-44a3-9df3-4b5a84be39ad');
+    expect(b.OriginRequestPolicyId).toBe('b689b0a8-53d0-40ab-baf2-68738e2966ac');
+    expect(b.ResponseHeadersPolicyId).toBeUndefined();
+    ts.resourceCountIs('AWS::CloudFront::CachePolicy', 0);
+    ts.resourceCountIs('AWS::CloudFront::OriginRequestPolicy', 0);
     expect(ts.toJSON().Parameters.OriginSecret).toMatchObject({ NoEcho: true });
   });
 
