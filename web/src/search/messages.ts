@@ -5,6 +5,15 @@ export function localTime(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
+/**
+ * A wait for a person: seconds below 90 s, else whole minutes rounded up (the WAF's fixed
+ * Retry-After is 310 s with the Pro plan's 5-minute window: "about 6 min", not "about 310 s").
+ */
+export function waitText(seconds: number | null): string {
+  const s = Math.max(1, Math.ceil(seconds ?? 310))
+  return s < 90 ? `${s} s` : `${Math.ceil(s / 60)} min`
+}
+
 /** What the failed call was for: the quota text names searches or page views. */
 export type CallKind = 'search' | 'page'
 
@@ -49,7 +58,7 @@ export function failureText(error: unknown, kind: CallKind = 'search'): string {
     case 'throttled':
       return 'The search service is busy. Try again in a few seconds.'
     case 'rate_limited':
-      return `You sent many requests in a short time. Try again in about ${error.retryAfter ?? 70} s.`
+      return `You sent many requests in a short time. Try again in about ${waitText(error.retryAfter)}.`
     case 'backend_unavailable':
       return 'A part of the search service is not available. Try again later.'
     case 'unexpected':
