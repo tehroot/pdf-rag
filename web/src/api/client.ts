@@ -73,12 +73,13 @@ const networkFailure = () => new ApiFailure(0, 'network', 'The search service di
 
 /**
  * 429 rate_limited (plan waf-rate-limit-v1): the site's WAF rate rules on /api/* block an address
- * while its requests of the last 60 s, the blocked ones too, are over the limit. So after one
- * rate_limited answer this tab sends NO /api/ request until Retry-After (a fixed 70 s) has passed;
+ * while its requests of the last 5 minutes (the Pro plan's only window), the blocked ones too, are
+ * over the limit. So after one rate_limited answer this tab sends NO /api/ request until
+ * Retry-After (a fixed 310 s; the default if the header is missing) has passed;
  * a request in that time gets the same answer from here, without the network. /pages/ and /map/
  * are not covered: cached page copies and the map still load.
  */
-export const RATE_LIMIT_PAUSE_S = 70
+export const RATE_LIMIT_PAUSE_S = 310
 let pausedUntil = 0
 
 export function pauseApi(seconds: number, now = Date.now()): void {
@@ -131,11 +132,10 @@ const jobDeps = {
   jobError: (e: { code: ErrorCode; message: string }) => new ApiFailure(500, e.code, e.message),
   network: networkFailure,
   timeout: () => new ApiFailure(0, 'timeout', `No answer after ${JOB_TIME_CAP_MS / 1000} s.`),
-  // a throttled poll: again after a short wait; rate_limited: after the pause (the job keeps running)
-  retryWait: (e: Error) =>
-    e instanceof ApiFailure && (e.code === 'throttled' || e.code === 'rate_limited')
-      ? throttleDelayMs(e)
-      : null,
+  // a throttled poll: again after a short wait. rate_limited: stop and show it; the pause (310 s
+  // with the WAF's 5-minute window) is longer than the job time cap, so waiting would only end in
+  // "takes longer than usual"
+  retryWait: (e: Error) => (e instanceof ApiFailure && e.code === 'throttled' ? throttleDelayMs(e) : null),
 }
 
 export interface CallOptions {
