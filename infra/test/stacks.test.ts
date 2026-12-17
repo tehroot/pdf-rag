@@ -1,7 +1,7 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import { ApiStack, MAX_HELD_LAMBDAS, ROUTE_LIMITS } from '../lib/api-stack';
+import { ApiStack, MAX_HELD_LAMBDAS, ROUTE_LIMITS, heldLambdas } from '../lib/api-stack';
 import { ALARMS, BudgetStack } from '../lib/budget-stack';
 import { CertStack } from '../lib/cert-stack';
 import { DashboardStack } from '../lib/dashboard-stack';
@@ -423,8 +423,9 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
       held += rs.ThrottlingBurstLimit + rs.ThrottlingRateLimit * ROUTE_LIMITS[k].holdS;
     }
     expect(held).toBeLessThanOrEqual(MAX_HELD_LAMBDAS + 1e-9);
-    expect(MAX_HELD_LAMBDAS).toBe(40);
-    expect(held).toBeCloseTo(38.6, 6);
+    expect(MAX_HELD_LAMBDAS).toBe(750);
+    expect(held).toBeCloseTo(649.25, 6);
+    expect(heldLambdas()).toBeCloseTo(held, 6);
     // each hold time covers its wait: search WAIT_S + 1 s; page and overlay their wait + 0.6 s retries
     const fn = (Object.values(ta.findResources('AWS::Lambda::Function'))[0] as any).Properties;
     const env = fn.Environment.Variables;
@@ -597,7 +598,7 @@ describe('BudgetStack', () => {
       new BudgetStack(new App(), 'B', { env, monthlyUsd: 10, email: 'alerts@example.com', distributionId: 'E2TESTDIST' }),
     );
 
-  test('filtered by the project tag, two e-mail alerts', () => {
+  test('filtered by the project tag, three e-mail alerts (actual 50 %, actual 80 %, forecast 100 %)', () => {
     const t = budget();
     t.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: {
@@ -609,19 +610,20 @@ describe('BudgetStack', () => {
       },
       NotificationsWithSubscribers: Match.arrayWith([
         Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'ACTUAL', Threshold: 80 }) }),
+        Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'ACTUAL', Threshold: 50 }) }),
         Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'FORECASTED', Threshold: 100 }) }),
       ]),
       ResourceTags: [{ Key: 'project', Value: 'pdf-rag' }],
     });
   });
 
-  test('L0 alarms (api-limits-v2 §7): one pdf-rag topic, one e-mail subscription, A1-A3', () => {
+  test('alarms (api-limits-v3 §9): one pdf-rag topic, one e-mail subscription, A1-A6', () => {
     const t = budget();
     t.resourceCountIs('AWS::SNS::Topic', 1);
     t.hasResourceProperties('AWS::SNS::Topic', { TopicName: 'pdf-rag-alarms' });
     t.resourceCountIs('AWS::SNS::Subscription', 1);
     t.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'alerts@example.com' });
-    t.resourceCountIs('AWS::CloudWatch::Alarm', 3);
+    t.resourceCountIs('AWS::CloudWatch::Alarm', 6);
     const topic = { Ref: Match.stringLikeRegexp('^Alarms') };
     const common = {
       ComparisonOperator: 'GreaterThanThreshold',
@@ -638,7 +640,7 @@ describe('BudgetStack', () => {
       Dimensions: [{ Name: 'FunctionName', Value: 'pdf-rag-api' }],
       Statistic: 'Sum',
       Period: 3600,
-      Threshold: 5000,
+      Threshold: 50000,
     });
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {
       ...common,
@@ -651,7 +653,7 @@ describe('BudgetStack', () => {
       ]),
       Statistic: 'Sum',
       Period: 3600,
-      Threshold: 20000,
+      Threshold: 30000,
     });
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {
       ...common,
@@ -661,12 +663,41 @@ describe('BudgetStack', () => {
       Dimensions: [{ Name: 'FunctionName', Value: 'pdf-rag-api' }],
       Statistic: 'Maximum',
       Period: 300,
-      Threshold: 45,
+      Threshold: 680,
+    });
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      ...common,
+      AlarmName: 'pdf-rag-api-sustained',
+      Namespace: 'AWS/Lambda',
+      MetricName: 'Duration',
+      Dimensions: [{ Name: 'FunctionName', Value: 'pdf-rag-api' }],
+      Statistic: 'Sum',
+      Period: 3600,
+      Threshold: 8 * 3_600_000,
+    });
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      ...common,
+      AlarmName: 'pdf-rag-api-errors',
+      Namespace: 'AWS/Lambda',
+      MetricName: 'Errors',
+      Statistic: 'Sum',
+      Period: 300,
+      Threshold: 0,
+    });
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      ...common,
+      AlarmName: 'pdf-rag-worker-silent',
+      Namespace: 'pdf-rag-api',
+      MetricName: 'HeartbeatAgeS',
+      Statistic: 'Maximum',
+      Period: 300,
+      Threshold: 90,
     });
   });
 
-  test('A3 sits above the route design rule (sum of held Lambdas), so it shows an overrun only', () => {
-    expect(ALARMS.apiConcurrency.threshold).toBeGreaterThan(MAX_HELD_LAMBDAS);
+  test('A3 sits above the sum of held Lambdas of the route limits (an overrun only), below the 750 ceiling', () => {
+    expect(ALARMS.apiConcurrency.threshold).toBeGreaterThan(heldLambdas());
+    expect(ALARMS.apiConcurrency.threshold).toBeLessThan(MAX_HELD_LAMBDAS);
   });
 
   test('the default function name of the alarms is the fixed ApiStack function name', () => {
