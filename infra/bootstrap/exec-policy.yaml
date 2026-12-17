@@ -14,6 +14,7 @@ Description: >-
 #   - ACM certificates and CloudFront distributions tagged project=pdf-rag,
 #     CloudFront functions named pdf-rag-*, and OAC + response headers
 #     policies (no tag, no name: not limitable),
+#   - WAF web ACLs (CLOUDFRONT scope) named pdf-rag-*,
 #   - IAM roles named pdf-rag-*, and only with the pdf-rag-boundary boundary.
 # Extend it when a new resource type joins a pdf-rag stack (P5: EC2, etc.).
 # Since 2026-12-15 GitHub cannot execute a change set (pdf-rag-github-deploy
@@ -487,6 +488,32 @@ Resources:
               - cloudfront:TagResource
               - cloudfront:UntagResource
             Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:function/pdf-rag-*
+          # The region lock (docs/plans/waf-region-lock-v1.md P2): web ACLs named pdf-rag-* only,
+          # CLOUDFRONT scope (global/webacl in us-east-1). Roman's ACLs (CreatedByCloudFront-*,
+          # roman-sky-*) do not match. Actions from the CloudFormation handler schema of
+          # AWS::WAFv2::WebACL (describe-type, 2026-12-16). Associate/Disassociate: the attach to a
+          # pdf-rag distribution goes through cloudfront:UpdateDistribution; the WAF actions are
+          # allowed on the pdf-rag ACL only, in case CloudFront checks them for the caller.
+          - Sid: WafAclPdfRag
+            Effect: Allow
+            Action:
+              - wafv2:CreateWebACL
+              - wafv2:GetWebACL
+              - wafv2:UpdateWebACL
+              - wafv2:DeleteWebACL
+              - wafv2:AssociateWebACL
+              - wafv2:DisassociateWebACL
+              - wafv2:TagResource
+              - wafv2:UntagResource
+              - wafv2:ListTagsForResource
+            Resource: !Sub arn:${AWS::Partition}:wafv2:${AWS::Region}:${AWS::AccountId}:global/webacl/pdf-rag-*/*
+          # No resource-level control for these two (the CloudFormation handler calls them).
+          - Sid: WafList
+            Effect: Allow
+            Action:
+              - wafv2:ListWebACLs
+              - payments:GetConnectedAccount
+            Resource: "*"
           # OAC and response headers policies have no tags and no name in the ARN,
           # so these actions cannot be limited to pdf-rag. Accepted (2026-12-15
           # design): only a change set that the user reviews and executes runs them.

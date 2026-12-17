@@ -31,7 +31,7 @@ management account.
 
 ```mermaid
 flowchart LR
-  U[browser] -- "https dtic.…" --> CF["CloudFront pdf-rag-site<br/>cert pdf-rag-cert · PriceClass_100<br/>headers policy pdf-rag-site-headers"]
+  U[browser] -- "https dtic.…" --> CF["CloudFront pdf-rag-site<br/>cert pdf-rag-cert · PriceClass_100<br/>headers function pdf-rag-site-headers<br/>WAF ACL pdf-rag-site (region lock)"]
   CF -- "default: viewer-request pdf-rag-site-spa<br/>(no extension → /index.html)" --> S["S3 pdf-rag-site-…: site/"]
   CF -- "/map/*: no fallback" --> M["S3 pdf-rag-site-…: map/&lt;gen&gt;/, map/current.json"]
   U -- "https auth.dtic.… (hosted login, TOTP)" --> CG["Cognito pdf-rag-owner<br/>custom domain"]
@@ -115,7 +115,7 @@ Known limits (2026-12-15):
 | 3 | `pdf-rag-cert` (`Cert`) | `cdk deploy` | ACM certificate `dtic.…` + `auth.dtic.…` |
 | 4 | `pdf-rag-owner-auth` (`OwnerAuth`) | `cdk deploy` | user pool `pdf-rag-owner`, client `pdf-rag-web`, groups `owner`, `members`, custom domain `auth.dtic.…` (when `pdf-rag:enableAuthDomain` is true) |
 | 5 | `pdf-rag-api` (`Api`) | `cdk deploy Api --exclusively --parameters OriginSecret=… --parameters AnonKeySecret=…` | table `pdf-rag-jobs`, Lambda `pdf-rag-api` + role `pdf-rag-api-lambda`, HTTP API `pdf-rag-api`, IAM user `pdf-rag-search-worker` |
-| 6 | `pdf-rag-site` (`Site`) | `cdk deploy Site --exclusively --parameters OriginSecret=…` (the same value as Api) | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution (`/map/*`, `/pages/*`, `/api/*`), headers policy, SPA function, API cache and origin-request policies |
+| 6 | `pdf-rag-site` (`Site`) | `cdk deploy Site --exclusively --parameters OriginSecret=…` (the same value as Api) | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution (`/map/*`, `/pages/*`, `/api/*`), headers function, SPA function, WAF web ACL `pdf-rag-site` (region lock) |
 | 7 | `pdf-rag-dashboard` (`Dashboard`) | `cdk deploy` | dashboard `pdf-rag-api` (traffic view) |
 | 8 | `pdf-rag-github` (`GithubDeploy`) | `cdk deploy` | roles `pdf-rag-github-deploy`, `pdf-rag-site-deploy` |
 | 9 | `pdf-rag-budget` (`Budget`) | `cdk deploy Budget --exclusively -c budgetUsd=N -c budgetEmail=ADDRESS` (reads the distribution id from `pdf-rag-site`) | budget `pdf-rag-monthly`; SNS topic `pdf-rag-alarms` (e-mail, confirm once); alarms `pdf-rag-api-invocations`, `pdf-rag-cdn-requests`, `pdf-rag-api-concurrency` (L0, `docs/plans/api-limits-v2.md`) |
@@ -133,10 +133,11 @@ a producer output changes (for example a new certificate), deploy its consumers 
 | Resource | Settings | Reason |
 |---|---|---|
 | site bucket | block public access, BucketOwnerEnforced, SSE-S3, TLS ≥ 1.2 only, versioning, old versions expire after 30 days, RETAIN | rollback of a bad deploy |
-| distribution | alias `dtic.…`, TLSv1.2_2021, http2and3, IPv6, redirect to https, compression on, CachingOptimized, PriceClass_100 (decision Q2), no WAF, no logging, no custom error pages | custom error pages would also hide missing map files |
-| `pdf-rag-site-headers` | HSTS 1 year + includeSubDomains, nosniff, frame DENY, referrer strict-origin-when-cross-origin, CSP (`lib/config.ts siteCsp`), X-Robots-Tag noindex (until launch, Q4) | roman's set; a policy, not a function (Q1, no invocation cost) |
+| distribution | alias `dtic.…`, TLSv1.2_2021, http2and3, IPv6, redirect to https, compression on, CachingOptimized, PriceClass_100 (decision Q2), WAF web ACL `pdf-rag-site`, no logging, no custom error pages. CloudFront flat-rate plan Pro: the user subscribes in the console (not in CDK); on a plan the ACL cannot be detached | custom error pages would also hide missing map files; no custom cache, origin request or response headers policies (Business-tier features; `docs/plans/waf-region-lock-v1.md`) |
+| `pdf-rag-site-headers` | a CloudFront Function on viewer response of every behavior (`lib/config.ts securityHeaders`): HSTS 1 year + includeSubDomains, nosniff, frame DENY, referrer strict-origin-when-cross-origin, CSP (`siteCsp`), X-Robots-Tag noindex (until launch, Q4) | roman's set and roman's method. Was a response headers policy (Q1) until the region lock. CloudFront does not run it when the origin returns 400 or more, so 4xx/5xx responses have no security headers |
+| `pdf-rag-site` (WAF) | CLOUDFRONT scope, default Allow; roman's 3 geo rules (`lib/config.ts REGION_LOCK`): 10 block CN HK MO CU IR KP RU VE BY, 11 count UA (labels), 12 block the regions UA-43, UA-40, UA-14, UA-09, UA-23, UA-65; 403 with the body `pdf-rag-region` and the security headers (CSP `default-src 'none'`) | a copy, not a link: compare with roman's ACL after a change (plan T3-1) |
 | `pdf-rag-site-spa` | viewer-request on the default behavior only: a path whose last segment has no `.` → `/index.html`; never for `/api/`, `/map/`, `/pages/` | client routes |
-| `/api/*` behavior | HTTPS-only origin = the execute-api host, header `X-Origin-Verify` (NoEcho parameter `OriginSecret`), cache policy `pdf-rag-api` (Authorization in the key, TTL 0–1 s), origin-request policy `pdf-rag-api` (`CloudFront-Viewer-Address`, `Content-Type`, `Accept`, all query strings, no Host), all methods, no SPA function | public-search-v2 §3; the Lambda refuses a request without the header (403) |
+| `/api/*` behavior | HTTPS-only origin = the execute-api host, header `X-Origin-Verify` (NoEcho parameter `OriginSecret`), cache policy `Managed-CachingDisabled` (so `Authorization` goes to the origin), origin-request policy `Managed-AllViewerExceptHostHeader` (all viewer headers incl. `CloudFront-Viewer-Address`, cookies and query strings; never the viewer Host), all methods, headers function, no SPA function. Not roman's `Amplify-DefaultNoCookies`: it sends the viewer Host, which works for roman only because roman's API has a custom domain | public-search-v2 §3; the Lambda refuses a request without the header (403) |
 | `/pages/*` behavior | the bucket (no origin path), CachingOptimized, no SPA function; objects carry `immutable` | page images made by the worker |
 | query log in the site bucket | `log/account/` kept, `log/anonymous/` expires after 90 days (decision Q5); never served | public-search-v1 §4.6 |
 | `pdf-rag-jobs` | on demand, PK `id`, TTL `ttl`, deletion protection, RETAIN; GSI `dispatch-lease` (`dispatch`, `lease_until`, KEYS_ONLY, sparse) | roman's JobsTable |
