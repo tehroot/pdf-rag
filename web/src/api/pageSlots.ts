@@ -13,14 +13,18 @@
  * case, so a request that never ends cannot block the queue.
  */
 
-/** Page requests in flight at most, per browser tab. */
-export const PAGE_PARALLEL = 4
 /**
- * The shortest time between two page-request starts, per tab. The broker's page route allows
- * about 1 request/s site-wide (burst 1): a faster start only collects 429s and wastes requests
- * (live check, 2026-12-16: 166 refused against 56 served with no pacing), at the same speed.
+ * Page requests in flight at most, per browser tab. A new page holds its request for up to 2 s
+ * (the broker's PAGE_WAIT_S, API limits v2): 2 starts/s × about 2.3 s ≈ 5 in flight, so 6.
  */
-export const PAGE_START_INTERVAL_MS = 1000
+export const PAGE_PARALLEL = 6
+/**
+ * The shortest time between two page-request starts, per tab: 2 starts/s. The broker's page
+ * route allows 4 requests/s site-wide (burst 8; plan api-limits-v2 §6): one tab uses half, so two
+ * people at once still fit. Faster starts only collect 429s and waste requests (live check,
+ * 2026-12-16, v1 limits: 166 refused against 56 served with no pacing).
+ */
+export const PAGE_START_INTERVAL_MS = 500
 /** A granted slot is freed after this time even without a load or error event. */
 export const SLOT_TIMEOUT_MS = 20_000
 
