@@ -4,8 +4,9 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import { Construct } from 'constructs';
-import { PREFIX } from './config';
+import { BLOCK_PAGE_CSP, PREFIX, REGION_LOCK, securityHeaders } from './config';
 
 export interface SiteStackProps extends StackProps {
   readonly siteDomain: string;
@@ -42,6 +43,7 @@ export interface SiteStackProps extends StackProps {
 export class SiteStack extends Stack {
   public readonly bucket: s3.Bucket;
   public readonly distribution: cloudfront.Distribution;
+  public readonly webAcl: wafv2.CfnWebACL;
 
   constructor(scope: Construct, id: string, props: SiteStackProps) {
     super(scope, id, props);
@@ -84,26 +86,86 @@ export class SiteStack extends Stack {
       originAccessControl: oac,
     });
 
-    const headers = new cloudfront.ResponseHeadersPolicy(this, 'Headers', {
-      responseHeadersPolicyName: `${PREFIX}-site-headers`,
+    // The security headers come from a viewer-response function, as on roman's distribution: a
+    // response headers policy is a Business-tier feature of the flat-rate plans, and dtic goes on
+    // Pro (docs/plans/waf-region-lock-v1.md P1). The function always sets the value (as the
+    // policy's override). CloudFront does not run it when the origin returns 400 or more.
+    const headerLines = securityHeaders(props.contentSecurityPolicy, props.noindex).map(
+      ([name, value]) => `  h[${JSON.stringify(name)}] = { value: ${JSON.stringify(value)} };`,
+    );
+    const headers = new cloudfront.Function(this, 'Headers', {
+      functionName: `${PREFIX}-site-headers`,
       comment: 'HSTS, nosniff, frame deny, referrer policy, CSP, noindex (roman set)',
-      securityHeadersBehavior: {
-        strictTransportSecurity: {
-          accessControlMaxAge: Duration.days(365),
-          includeSubdomains: true,
-          override: true,
-        },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
-        referrerPolicy: {
-          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
-          override: true,
-        },
-        contentSecurityPolicy: { contentSecurityPolicy: props.contentSecurityPolicy, override: true },
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        [
+          'function handler(event) {',
+          '  var response = event.response;',
+          '  var h = response.headers;',
+          ...headerLines,
+          '  return response;',
+          '}',
+        ].join('\n'),
+      ),
+    });
+    const headersOnResponse: cloudfront.FunctionAssociation = {
+      function: headers,
+      eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE,
+    };
+
+    // Region lock: roman's 3 geo rules (config REGION_LOCK), CLOUDFRONT scope (this stack is
+    // in us-east-1, as WAF requires for CloudFront). The ACL also covers /api/*.
+    const blockHeaders = securityHeaders(BLOCK_PAGE_CSP, props.noindex).map(([name, value]) => ({ name, value }));
+    const block = {
+      block: {
+        customResponse: { responseCode: 403, customResponseBodyKey: `${PREFIX}-region`, responseHeaders: blockHeaders },
       },
-      customHeadersBehavior: props.noindex
-        ? { customHeaders: [{ header: 'X-Robots-Tag', value: 'noindex, nofollow', override: true }] }
-        : undefined,
+    };
+    const visibility = (metricName: string) => ({
+      sampledRequestsEnabled: true,
+      cloudWatchMetricsEnabled: true,
+      metricName,
+    });
+    this.webAcl = new wafv2.CfnWebACL(this, 'RegionLock', {
+      name: `${PREFIX}-site`,
+      description: 'pdf-rag site and /api/: region lock, a copy of the roman geo rules',
+      scope: 'CLOUDFRONT',
+      defaultAction: { allow: {} },
+      visibilityConfig: visibility(`${PREFIX}-site`),
+      customResponseBodies: {
+        [`${PREFIX}-region`]: { contentType: 'TEXT_PLAIN', content: REGION_LOCK.body },
+      },
+      rules: [
+        {
+          name: `${PREFIX}-block-countries`,
+          priority: 10,
+          statement: { geoMatchStatement: { countryCodes: [...REGION_LOCK.countries] } },
+          action: block,
+          visibilityConfig: visibility(`${PREFIX}-block-countries`),
+        },
+        {
+          // A geo match rule labels every request that it inspects, so rule 10 already adds the
+          // region labels; this Count rule is kept for parity with roman (decision D1).
+          name: `${PREFIX}-label-ukraine`,
+          priority: 11,
+          statement: { geoMatchStatement: { countryCodes: [REGION_LOCK.labelCountry] } },
+          action: { count: {} },
+          visibilityConfig: visibility(`${PREFIX}-label-ukraine`),
+        },
+        {
+          name: `${PREFIX}-block-regions`,
+          priority: 12,
+          statement: {
+            orStatement: {
+              statements: REGION_LOCK.regions.map((r) => ({
+                labelMatchStatement: { scope: 'LABEL', key: `awswaf:clientip:geo:region:${r}` },
+              })),
+            },
+          },
+          action: block,
+          visibilityConfig: visibility(`${PREFIX}-block-regions`),
+        },
+      ],
     });
 
     // SPA fallback on the app behavior only: a path whose last segment has no
@@ -132,13 +194,12 @@ export class SiteStack extends Stack {
       allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
       compress: true,
       cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
-      responseHeadersPolicy: headers,
     };
 
     const additionalBehaviors: Record<string, cloudfront.BehaviorOptions> = {
-      '/map/*': { origin: mapOrigin, ...common },
+      '/map/*': { origin: mapOrigin, ...common, functionAssociations: [headersOnResponse] },
       // Page images made by the home worker (immutable objects); no SPA fallback.
-      '/pages/*': { origin: mapOrigin, ...common },
+      '/pages/*': { origin: mapOrigin, ...common, functionAssociations: [headersOnResponse] },
     };
     if (props.apiDomain) {
       const originSecret = new CfnParameter(this, 'OriginSecret', {
@@ -147,32 +208,15 @@ export class SiteStack extends Stack {
         minLength: 32,
         description: 'X-Origin-Verify value (the same as the OriginSecret of pdf-rag-api)',
       });
-      // Authorization must be in the cache key to reach the origin; TTL 0..1 s and the API answers
-      // no-store, so nothing personal is cached (roman: Managed-Amplify-DefaultNoCookies).
-      const apiCache = new cloudfront.CachePolicy(this, 'ApiCache', {
-        cachePolicyName: `${PREFIX}-api`,
-        comment: 'pdf-rag /api/*: Authorization in the key, TTL 0..1 s',
-        defaultTtl: Duration.seconds(0),
-        minTtl: Duration.seconds(0),
-        maxTtl: Duration.seconds(1),
-        headerBehavior: cloudfront.CacheHeaderBehavior.allowList('Authorization'),
-        queryStringBehavior: cloudfront.CacheQueryStringBehavior.all(),
-        cookieBehavior: cloudfront.CacheCookieBehavior.none(),
-        enableAcceptEncodingGzip: true,
-        enableAcceptEncodingBrotli: true,
-      });
-      // The viewer address for the anonymous key; never Host (the execute-api origin needs its own).
-      const apiOriginRequest = new cloudfront.OriginRequestPolicy(this, 'ApiOriginRequest', {
-        originRequestPolicyName: `${PREFIX}-api`,
-        comment: 'pdf-rag /api/*: CloudFront-Viewer-Address, no Host',
-        headerBehavior: cloudfront.OriginRequestHeaderBehavior.allowList(
-          'CloudFront-Viewer-Address',
-          'Content-Type',
-          'Accept',
-        ),
-        queryStringBehavior: cloudfront.OriginRequestQueryStringBehavior.all(),
-        cookieBehavior: cloudfront.OriginRequestCookieBehavior.none(),
-      });
+      // Managed policies only (custom ones are Business-tier features; plan P1). Caching is off,
+      // so the origin request policy forwards Authorization (AWS: "If caching is turned off, you
+      // can use AllViewer and AllViewerExceptHostHeader to forward an authorization header").
+      // AllViewerExceptHostHeader also sends CloudFront-Viewer-Address (the anonymous key) and
+      // never the viewer Host: the execute-api origin needs its own. Roman's /api/* uses
+      // Managed-Amplify-DefaultNoCookies, which sends the viewer Host; that works only because
+      // roman's API has a custom domain with roman's name, and this API has none.
+      const apiCache = cloudfront.CachePolicy.CACHING_DISABLED;
+      const apiOriginRequest = cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER;
       additionalBehaviors['/api/*'] = {
         origin: new origins.HttpOrigin(props.apiDomain, {
           protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
@@ -184,7 +228,7 @@ export class SiteStack extends Stack {
         compress: true,
         cachePolicy: apiCache,
         originRequestPolicy: apiOriginRequest,
-        responseHeadersPolicy: headers,
+        functionAssociations: [headersOnResponse],
       };
     }
 
@@ -200,9 +244,14 @@ export class SiteStack extends Stack {
       defaultBehavior: {
         origin: siteOrigin,
         ...common,
-        functionAssociations: [{ function: spa, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
+        functionAssociations: [
+          { function: spa, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+          headersOnResponse,
+        ],
       },
       additionalBehaviors,
+      // WAFv2: the web ACL ARN (not an id).
+      webAclId: this.webAcl.attrArn,
     });
 
     Annotations.of(this.distribution).acknowledgeWarning(
