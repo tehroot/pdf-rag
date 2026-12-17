@@ -80,16 +80,9 @@ export class BudgetStack extends Stack {
           },
           subscribers,
         },
-        {
-          // v3 plan §9: an earlier actual alert (the billing data comes up to 24 h late).
-          notification: {
-            notificationType: 'ACTUAL',
-            comparisonOperator: 'GREATER_THAN',
-            threshold: 50,
-            thresholdType: 'PERCENTAGE',
-          },
-          subscribers,
-        },
+        // No 50 % alert here: a change of NotificationsWithSubscribers REPLACES the budget (the
+        // change set of 2026-12-17 showed Replacement True; the fixed budget name would make the
+        // replacement fail, and a new budget starts from zero). Alarms A1-A6 are the early warning.
         {
           notification: {
             notificationType: 'FORECASTED',
