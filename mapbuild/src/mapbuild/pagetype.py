@@ -219,20 +219,24 @@ def classify(X, payload, cluster_type=None, visual=None, params=None):
     return prim, flags, scores_u8
 
 
-# ---------------------------------------------------------------- field v1 (user decision 2026-12-16)
+# ---------------------------------------------------------------- field v1 (user decisions 2026-12-16)
 
-# The classifier has 11 fine classes (codes 1..11 above). The published field merges them
-# into 8 primary types (user's choice after G1, run doc round 3): forms + front matter, and
-# plots + circuits + photos = figure. The fine probabilities stay in the 12 score bytes.
-P_UNKNOWN, P_SUBJECT, P_FRONT_FORMS, P_REFS, P_CODE, P_EQUATIONS, P_TABLES, P_FIGURE, P_BLANK = range(9)
-PRIMARY_NAMES = ["unknown", "subject text", "forms / front matter", "references", "code", "equations",
-                 "tables", "figure", "blank"]
-PRIMARY_OF_CLASS = {SUBJECT: P_SUBJECT, FORMS: P_FRONT_FORMS, FRONT: P_FRONT_FORMS, REFS: P_REFS,
-                    CODE: P_CODE, EQUATIONS: P_EQUATIONS, TABLES: P_TABLES, PLOTS: P_FIGURE,
-                    CIRCUITS: P_FIGURE, PHOTOS: P_FIGURE, BLANK: P_BLANK}
+# The classifier (model r2) has 11 fine classes (codes 1..11 above). The published field
+# has 7 primary types (run doc rounds 3-5): forms + front matter merge; plots + circuits +
+# photos = figure; equations is a flag on subject text, not a primary type. The fine
+# probabilities stay in the 12 score bytes.
+P_UNKNOWN, P_SUBJECT, P_FRONT_FORMS, P_REFS, P_CODE, P_TABLES, P_FIGURE, P_BLANK = range(8)
+PRIMARY_NAMES = ["unknown", "subject text", "forms / front matter", "references", "code", "tables",
+                 "figure", "blank"]
+PRIMARY_OF_CLASS = {SUBJECT: P_SUBJECT, EQUATIONS: P_SUBJECT, FORMS: P_FRONT_FORMS, FRONT: P_FRONT_FORMS,
+                    REFS: P_REFS, CODE: P_CODE, TABLES: P_TABLES, PLOTS: P_FIGURE, CIRCUITS: P_FIGURE,
+                    PHOTOS: P_FIGURE, BLANK: P_BLANK}
+EQUATIONS_BIT = 11  # flag "equations on the page"
 BAD_TEXT_BIT = 15   # flag "bad text layer" (the former OCR-noise type)
-# u16 layout: bits 0-3 primary (0-8), bit 4 reserved, bits 5-11 flags for primary types 2-8
-# (bit = type + 3), bits 12-14 reserved, bit 15 bad text layer.
+# u16 layout: bits 0-3 primary (0-7), bit 4 reserved, bits 5-10 flags for the primary types
+# 2-7 (bit = type + 3), bit 11 equations, bits 12-14 reserved, bit 15 bad text layer.
+FLAG_NAMES = {5: "forms / front matter", 6: "references", 7: "code", 8: "tables", 9: "figure",
+              10: "blank", 11: "equations", 15: "bad text layer"}
 
 
 # ---------------------------------------------------------------- R1: classifier output -> field
@@ -242,9 +246,9 @@ def combine(prob, X, payload, min_prob=0.3, flag_prob=0.25, noise_flag=0.5):
 
     prob: (n, 14) class probabilities of the fine classes 1..11.
     Primary: the primary type (PRIMARY_NAMES) with the largest summed class probability;
-    UNKNOWN when that sum < min_prob. Flags: each other primary type 2..8 with a summed
-    probability >= flag_prob (bit type + 3); BAD_TEXT_BIT when the text noise score >=
-    noise_flag. Scores (12 bytes, SCORE_ORDER): the fine probabilities; for OCR noise the
+    UNKNOWN when that sum < min_prob. Flags: each other primary type 2..7 with a summed
+    probability >= flag_prob (bit type + 3); EQUATIONS_BIT when the equations class
+    probability >= flag_prob; BAD_TEXT_BIT when the text noise score >= noise_flag. Scores (12 bytes, SCORE_ORDER): the fine probabilities; for OCR noise the
     text score.
     """
     import numpy as np
@@ -258,6 +262,7 @@ def combine(prob, X, payload, min_prob=0.3, flag_prob=0.25, noise_flag=0.5):
     flags = np.zeros(n, np.uint16)
     for k in range(P_FRONT_FORMS, P_BLANK + 1):
         flags |= np.where((G[:, k] >= flag_prob) & (prim != k), 1 << (k + 3), 0).astype(np.uint16)
+    flags |= np.where(prob[:, EQUATIONS] >= flag_prob, 1 << EQUATIONS_BIT, 0).astype(np.uint16)
     noise = text_scores(X)[NOISE]
     flags |= np.where(noise >= noise_flag, 1 << BAD_TEXT_BIT, 0).astype(np.uint16)
     S = np.stack([noise if k == NOISE else prob[:, k] for k in SCORE_ORDER], axis=1)
