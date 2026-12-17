@@ -179,7 +179,7 @@ def test_owner_job_is_polled_first(lam):
 def test_health(lam):
     code, body, _ = call(ev("GET", "/api/health"))
     assert code == 200 and body["status"] == "online" and body["tier"] == "anonymous"
-    assert body["limits"] == {"searches": 250, "pages": 10000} and body["queue"]["cap"] == 20
+    assert body["limits"] == {"searches": 250, "pages": 10000} and body["queue"]["cap"] == jobs.QUEUE_SHARED[1] == 128
 
 
 def test_page_existing_302_and_counted(lam):

@@ -34,7 +34,7 @@ DISPATCH_ORDER = ("o", "m", "a")
 
 # Queue caps (coordinator, 2026-12-16): members and anonymous callers share 20 queued or running
 # jobs; the owner has a reserve of 10 above that. Counter items in the table.
-QUEUE_SHARED = ("a#queue", 20)
+QUEUE_SHARED = ("a#queue", 128)   # limits v3 §7: a search burst of 100 + pages; was 20
 QUEUE_OWNER = ("a#owner", 10)
 
 JOB_TTL_S = 86400            # a final job item expires one day after its end
