@@ -309,7 +309,10 @@ def log_record(item: dict, spec: dict, resp: dict, internal) -> dict:
     """The query log record (public-search-v1 §4.6 fields that exist here), vectors included.
     client_key: a hash of the job owner (the anonymous key is already a daily HMAC).
     terms, terms_source: the accepted search-terms version and where it came from ("request": the
-    search body; "account": the account's record), or None (plan search-terms-v1 §5)."""
+    search body; "account": the account's record), or None (plan search-terms-v1 §5).
+    country: the caller's country (ISO 3166-1 alpha-2) from the job item, or None (unknown, or an item
+    from before the field). The user, 2026-12-17: terms-v1 covers it ("we already say we're collecting
+    basically all of this information"); no new terms version."""
     return {"request_id": item["id"], "ts_received": item["created"], "ts_done": time.time(),
             "interface": "ui", "tier": item.get("tier"),
             "client_key": hashlib.sha256(str(item.get("owner")).encode()).hexdigest()[:24],
@@ -320,6 +323,7 @@ def log_record(item: dict, spec: dict, resp: dict, internal) -> dict:
             "hits": [{"doc_id": h.get("doc_id"), "page": h.get("page"), "score": h.get("score")}
                      for h in resp.get("hits") or []],
             "terms": spec.get("terms"), "terms_source": spec.get("terms_source"),
+            "country": item.get("country"),
             "internal": internal}
 
 

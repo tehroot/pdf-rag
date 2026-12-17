@@ -19,6 +19,17 @@ FINAL = ("done", "error")
 
 DOC_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 REQUEST_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
+
+
+def viewer_country(value: str | None) -> str | None:
+    """The CloudFront-Viewer-Country header (ISO 3166-1 alpha-2, for example "US"), or None when it is
+    absent or not 2 upper-case letters. Only the country: never the region, city, postal code,
+    latitude/longitude or ASN headers."""
+    v = (value or "").strip()
+    return v if COUNTRY_RE.match(v) else None
+
+
 PAGE_WIDTHS = (256, 512, 1024)
 # The S3 object of a page copy, pages/<doc>/<page>/<w>.png: the worker's on-demand copies and the
 # bulk cache job (pagebulk.py) write the same headers (docs/plans/page-cache-bulk-v1.md).
@@ -137,16 +148,18 @@ def anonymous_key(network: str, secret: str, now: float) -> str:
     return hmac.new(secret.encode(), f"{day(now)}|{network}".encode(), hashlib.sha256).hexdigest()[:24]
 
 
-def new_job(kind: str, spec: dict, tier: dict, owner: str, now: float, job_id: str | None = None) -> dict:
+def new_job(kind: str, spec: dict, tier: dict, owner: str, now: float, job_id: str | None = None,
+            country: str | None = None) -> dict:
     """A queued job. "dispatch" puts it in the dispatch-lease index (class of the tier);
     lease_until = created makes it claimable at once. "queue" names the queue counter that the
-    job holds until it ends. No "ttl": only a final job expires."""
+    job holds until it ends. No "ttl": only a final job expires. "country": the caller's
+    viewer_country(), only when known (an older item has no such attribute)."""
     if kind not in KINDS:
         raise ValueError(kind)
     queue = QUEUE_OWNER[0] if tier["tier"] == "owner" else QUEUE_SHARED[0]
     return {"id": job_id or uuid7(now), "kind": kind, "tier": tier["tier"], "owner": owner, "status": "queued",
             "spec": json.dumps(spec, separators=(",", ":")), "created": now, "dispatch": tier["dispatch"],
-            "lease_until": now, "queue": queue, "attempts": 0}
+            "lease_until": now, "queue": queue, "attempts": 0, **({"country": country} if country else {})}
 
 
 def pack_result(text: str) -> bytes:
