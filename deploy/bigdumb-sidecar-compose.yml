@@ -6,8 +6,13 @@
 # with two). Four per card fits in 64 GB with margin; gain past two per card
 # is the CPU-gap fill only (two replicas = 1.6x one), so measure.
 #
-# Bench first: `docker compose up -d colpali-b1` (GPU 1, 13.5 GB free while the
+# Bench first: `docker compose up -d colpali-b1` (the second A100, 13.5 GB free while the
 # chat LLM is loaded). Full pool needs the LLM container stopped.
+#
+# GPUs by UUID (2026-12-17): since the RTX A4500 moved in (2026-12-15) the nvidia-smi
+# indexes are 0 = A100 065b234b, 1 = RTX A4500, 2 = A100 bde0d3b9. The A4500 serves the
+# live query embedding (colpali-q-a4500, its own compose project) and is not in this pool:
+# colpali-0* -> A100 065b234b, colpali-1* and colpali-b1 -> A100 bde0d3b9.
 
 x-sidecar: &sidecar
   image: pdf-rag-colpali-server:latest
@@ -45,7 +50,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["1"]
+              device_ids: ["GPU-bde0d3b9-cef2-0c35-e716-66fc01b26930"]
               capabilities: [gpu]
 
   # --- pool replicas: only with the chat LLM stopped ---
@@ -59,7 +64,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              device_ids: ["GPU-065b234b-e13f-1689-3660-931a68aeff36"]
               capabilities: [gpu]
   colpali-0b:
     <<: *sidecar
@@ -71,7 +76,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              device_ids: ["GPU-065b234b-e13f-1689-3660-931a68aeff36"]
               capabilities: [gpu]
   colpali-1a:
     <<: *sidecar
@@ -83,7 +88,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["1"]
+              device_ids: ["GPU-bde0d3b9-cef2-0c35-e716-66fc01b26930"]
               capabilities: [gpu]
   colpali-1b:
     <<: *sidecar
@@ -95,7 +100,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["1"]
+              device_ids: ["GPU-bde0d3b9-cef2-0c35-e716-66fc01b26930"]
               capabilities: [gpu]
   colpali-0c:
     <<: *sidecar
@@ -107,7 +112,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              device_ids: ["GPU-065b234b-e13f-1689-3660-931a68aeff36"]
               capabilities: [gpu]
   colpali-0d:
     <<: *sidecar
@@ -119,7 +124,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              device_ids: ["GPU-065b234b-e13f-1689-3660-931a68aeff36"]
               capabilities: [gpu]
   colpali-1c:
     <<: *sidecar
@@ -131,7 +136,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["1"]
+              device_ids: ["GPU-bde0d3b9-cef2-0c35-e716-66fc01b26930"]
               capabilities: [gpu]
   colpali-1d:
     <<: *sidecar
@@ -143,5 +148,5 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["1"]
+              device_ids: ["GPU-bde0d3b9-cef2-0c35-e716-66fc01b26930"]
               capabilities: [gpu]
