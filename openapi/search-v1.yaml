@@ -18,14 +18,16 @@ info:
 
     Broker statuses (public-search-v2 §2–§3, worker C, 2026-12-16; the broker is the
     `pdf-rag-api` Lambda, a job queue to the home search-worker):
-    - `POST /api/search`: 200 with the response when the job ends within 5 s,
+    - `POST /api/search`: 200 with the response when the job ends within 8 s,
       else 202 `{"job_id", "status"}`; the client polls `GET /api/jobs/{job_id}`.
     - `GET /api/page/{doc_id}/{page}?w=`: 302 to `/pages/{doc_id}/{page}/{w}.png`
-      (an immutable copy in S3); 503 + Retry-After 1 at once while the copy is made
-      (the broker does not wait). The caller that started the copy pays one page unit;
-      its retries until the 302 are free.
+      (an immutable copy in S3). The broker waits up to 2 s for a new copy, then
+      503 + Retry-After 1 while the copy is made. The caller that started the copy
+      pays one page unit; its retries until the 302 are free.
     - `GET /api/overlay/{request_id}/...`: `request_id` = the job id of the
-      caller's own search. 202 at once; the client polls the job.
+      caller's own search. 200 when the job ends within 2 s, else 202; the client
+      polls the job.
+    (Waits of api-limits-v2, 2026-12-17; v1 was 5 s / 0 s / 0 s.)
     - 429 without `error.code` (`{"message":"Too Many Requests"}`): the API Gateway
       route throttle, not the daily quota. Retry after 1–2 s.
     - 401 `unauthorized`: a bearer token was sent and is not valid (never a
@@ -514,8 +516,8 @@ components:
     JobAccepted:
       x-broker-only: true
       description: |
-        202 body of `POST /api/search` (the job did not end within 5 s) and of
-        `GET /api/overlay/...` (always). Poll `GET /api/jobs/{job_id}` (about every 1 s; Retry-After: 1).
+        202 body of `POST /api/search` (the job did not end within 8 s) and of
+        `GET /api/overlay/...` (the job did not end within 2 s). Poll `GET /api/jobs/{job_id}` (about every 1 s; Retry-After: 1).
       type: object
       additionalProperties: false
       required: [job_id, status]
