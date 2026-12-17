@@ -157,7 +157,7 @@ describe('CertStack + SiteStack', () => {
     });
   });
 
-  test('bucket: private, TLS only, versioned with 30-day noncurrent expiry, retained', () => {
+  test('bucket: private, TLS only, versioned, retained', () => {
     ts.hasResource('AWS::S3::Bucket', {
       DeletionPolicy: 'Retain',
       Properties: Match.objectLike({
@@ -311,12 +311,18 @@ describe('CertStack + SiteStack', () => {
     expect(run('/pages/abc/3/512')).toBe('/pages/abc/3/512');
   });
 
-  test('query log: anonymous records expire after 90 days, account records are kept', () => {
+  test('lifecycle: the query log never expires; only site/, map/, pages/ old versions go after 30 days', () => {
     const b = (Object.values(ts.findResources('AWS::S3::Bucket'))[0] as any).Properties;
     const rules = b.LifecycleConfiguration.Rules;
-    const anon = rules.find((r: any) => r.Id === 'anonymous-query-log-90d');
-    expect(anon).toMatchObject({ Prefix: 'log/anonymous/', ExpirationInDays: 90, Status: 'Enabled' });
-    expect(rules.filter((r: any) => r.ExpirationInDays !== undefined)).toHaveLength(1);
+    // no current-object expiry anywhere (unlimited retention, the user 2026-12-17)
+    expect(rules.filter((r: any) => r.ExpirationInDays !== undefined || r.ExpirationDate !== undefined)).toHaveLength(0);
+    // old versions expire only under the served prefixes, never for the whole bucket or log/
+    const nc = rules.filter((r: any) => r.NoncurrentVersionExpiration !== undefined);
+    expect(nc.map((r: any) => r.Prefix).sort()).toEqual(['map/', 'pages/', 'site/']);
+    for (const r of nc) expect(r).toMatchObject({ NoncurrentVersionExpiration: { NoncurrentDays: 30 }, Status: 'Enabled' });
+    for (const r of rules) expect(r.Prefix ?? '').not.toMatch(/^log\//);
+    // the multipart clean-up stays (it removes only unfinished uploads)
+    expect(rules.find((r: any) => r.Id === 'abort-incomplete-multipart')).toMatchObject({ AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 } });
   });
 });
 

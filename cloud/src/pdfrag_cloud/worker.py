@@ -285,7 +285,7 @@ RUNNERS = {"search": run_search, "page": run_page, "overlay": run_overlay}
 
 
 def log_key(item: dict) -> str:
-    """log/anonymous/ expires after 90 days (S3 lifecycle, decision Q5); log/account/ is kept."""
+    """log/anonymous/ and log/account/ are kept without a time limit (the user, 2026-12-17)."""
     part = "anonymous" if item.get("tier") == "anonymous" else "account"
     d = time.strftime("%Y/%m/%d", time.gmtime(float(item["created"])))
     return f"log/{part}/{d}/{item['id']}.json"
