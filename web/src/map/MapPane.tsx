@@ -322,11 +322,15 @@ export function MapPane(props: {
     if (!viewState) return
     const t = setTimeout(() => {
       const [x = WORLD / 2, y = WORLD / 2] = viewState.target ?? []
-      const next = new URLSearchParams(params)
+      // Start from the URL as it is now, not from `params`: BrowserRouter changes the history at
+      // once but renders the new location in a transition. Until that render, `params` can be
+      // older than the URL, and a write from it puts back a value that was just removed (view=).
+      const now = new URLSearchParams(window.location.search)
+      const next = new URLSearchParams(now)
       next.set('mx', (x / WORLD).toFixed(5))
       next.set('my', (y / WORLD).toFixed(5))
       next.set('mz', (viewState.zoom as number).toFixed(2))
-      if (next.toString() !== params.toString()) setParams(next, { replace: true })
+      if (next.toString() !== now.toString()) setParams(next, { replace: true })
     }, 400)
     return () => clearTimeout(t)
   }, [viewState, params, setParams])
