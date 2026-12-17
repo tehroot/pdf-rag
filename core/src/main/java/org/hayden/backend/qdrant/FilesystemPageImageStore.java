@@ -130,7 +130,8 @@ public class FilesystemPageImageStore implements PageImageStore {
         return deleteTree(docDir);
     }
 
-    static String keyFor(String kbName, String docId, int pageNumber) {
+    /** The store key {@code <kb>/<doc_id>/<NNNNNN>.png} (public: the bulk page cache job uses it). */
+    public static String keyFor(String kbName, String docId, int pageNumber) {
         if (pageNumber < 1) {
             throw new IngestException("page_number must be >= 1, got " + pageNumber);
         }

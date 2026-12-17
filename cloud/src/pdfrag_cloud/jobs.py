@@ -20,6 +20,10 @@ FINAL = ("done", "error")
 DOC_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 REQUEST_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 PAGE_WIDTHS = (256, 512, 1024)
+# The S3 object of a page copy, pages/<doc>/<page>/<w>.png: the worker's on-demand copies and the
+# bulk cache job (pagebulk.py) write the same headers (docs/plans/page-cache-bulk-v1.md).
+PAGE_CONTENT_TYPE = "image/png"
+PAGE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 MAX_PAGE = 100_000
 MAX_BODY_BYTES = 64 * 1024
 
