@@ -107,10 +107,10 @@ def quota_key(tier: str, unit: str, who: str, now: float) -> str:
     return f"q#{tier}#{unit}#{who}#{day(now)}"
 
 
-def terms_key(owner: str) -> str:
-    """The search-terms record of a signed-in account (owner "u#<sub>"); plan search-terms-v1 S1.
-    No TTL: the acceptance is kept."""
-    return f"terms#{owner}"
+def terms_key(owner: str, version: str) -> str:
+    """The record of a signed-in account's (owner "u#<sub>") acceptance of one search-terms version;
+    plan search-terms-v1 S1. One record per version, no TTL: each acceptance is kept."""
+    return f"terms#{owner}#{version}"
 
 
 def viewer_network(address: str) -> str:

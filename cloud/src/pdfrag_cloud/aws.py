@@ -146,11 +146,14 @@ class Cloud:
                                "ExpressionAttributeNames": {"#ttl": "ttl"},
                                "ExpressionAttributeValues": {":now": int(now)}}})
         if terms:
-            # No condition: it never refuses the search. Last after the conditional items, so the
-            # positions of the condition codes below stay the same.
-            tx.append({"Put": {"TableName": self.table_name,
-                               "Item": {"id": jobs.terms_key(item["owner"]), "version": terms,
-                                        "accepted_at": _dec(now)}}})
+            # An update with no condition: it never refuses the search, and if_not_exists keeps the
+            # time of the first acceptance (two first searches at once, a later write). Last after
+            # the conditional items, so the positions of the condition codes below stay the same.
+            tx.append({"Update": {"TableName": self.table_name,
+                                  "Key": {"id": jobs.terms_key(item["owner"], terms)},
+                                  "UpdateExpression": "SET accepted_at = if_not_exists(accepted_at, :now), "
+                                                      "version = :v",
+                                  "ExpressionAttributeValues": {":now": _dec(now), ":v": terms}}})
         for attempt in range(CONFLICT_TRIES):
             try:
                 self.ddb.transact_write_items(TransactItems=tx)
@@ -167,10 +170,10 @@ class Cloud:
                 _conflict_pause(attempt)
         raise Conflict()  # not reached: _conflict_pause raises at the last try
 
-    def terms_record(self, owner: str) -> str | None:
-        """The search-terms version that a signed-in account accepted (plan search-terms-v1 S1)."""
-        r = self.table.get_item(Key={"id": jobs.terms_key(owner)}, ConsistentRead=True).get("Item") or {}
-        return r.get("version")
+    def terms_accepted(self, owner: str, version: str) -> bool:
+        """True when the signed-in account accepted this search-terms version (plan search-terms-v1 S1)."""
+        r = self.table.get_item(Key={"id": jobs.terms_key(owner, version)}, ConsistentRead=True).get("Item")
+        return r is not None
 
     def counter(self, key: str) -> int:
         r = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item") or {}

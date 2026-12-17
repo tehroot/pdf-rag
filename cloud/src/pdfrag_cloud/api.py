@@ -246,12 +246,11 @@ def search_terms(c, body: dict, who: dict) -> tuple[str | None, str | None, bool
         if sent not in accepted:
             metric("Refused", 1, Reason="terms")
             raise ApiError("terms_required")
-        record = who["sub"] is not None and c.terms_record(who["owner"]) != sent
+        record = who["sub"] is not None and not c.terms_accepted(who["owner"], sent)
         return sent, "request", record
-    if who["sub"] is not None:
-        rec = c.terms_record(who["owner"])
-        if rec in accepted:
-            return rec, "account", False
+    rec = terms_accepted(c, who)
+    if rec is not None:
+        return rec, "account", False
     if terms_required():
         metric("Refused", 1, Reason="terms")
         raise ApiError("terms_required")
@@ -369,11 +368,11 @@ def health(who: dict, now: float) -> dict:
 
 
 def terms_accepted(c, who: dict) -> str | None:
-    """A signed-in account's recorded search-terms version, while the API accepts it."""
+    """The first version in TERMS_VERSIONS that a signed-in account accepted, or None (one read
+    per accepted version; normally one)."""
     if who["sub"] is None:
         return None
-    rec = c.terms_record(who["owner"])
-    return rec if rec in terms_versions() else None
+    return next((v for v in terms_versions() if c.terms_accepted(who["owner"], v)), None)
 
 
 def route(event: dict, context=None) -> dict:
