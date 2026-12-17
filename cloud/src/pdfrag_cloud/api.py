@@ -441,14 +441,15 @@ def warm_in_init() -> bool:
     init phase only about 110 ms). That time is the boto3 import, the DynamoDB resource and S3 client
     (botocore loads the service models) and the first TLS connection, all inside the first request
     and inside the route hold times. In a Lambda (AWS_LAMBDA_FUNCTION_NAME set) the init phase now
-    makes the client and reads one counter item (one read per cold start), so the connection is open
-    before the first request. A fault here never stops the Lambda: the first request tries again.
-    True when the client is ready."""
+    imports boto3 and makes the client (the service models load here). It makes no network call:
+    the init phase has a 10 s limit and the client has the default 60 s timeouts, so a hung read
+    would cost more than it saves. The first request opens the connection (about 0.1 s).
+    A fault here never stops the Lambda: the first request tries again. True when the client is ready."""
     global _CLOUD
     if not os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
         return False
     try:
-        cloud().counter(jobs.QUEUE_SHARED[0])
+        cloud()
         return True
     except Exception:  # noqa: BLE001 - see above
         _CLOUD = None

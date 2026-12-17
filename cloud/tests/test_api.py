@@ -378,9 +378,19 @@ def test_warm_in_init_only_in_a_lambda(aws, monkeypatch):
     monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
     assert api.warm_in_init() is False and api._CLOUD is None          # tests and the worker: nothing
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "pdf-rag-api")
+    from botocore.client import BaseClient
+
+    calls = []
+    real = BaseClient._make_api_call
+
+    def counted(self, op, params):
+        calls.append(op)
+        return real(self, op, params)
+
+    monkeypatch.setattr(BaseClient, "_make_api_call", counted)
     assert api.warm_in_init() is True and api._CLOUD is not None        # the client is made once
-    made = api._CLOUD
-    assert api.cloud() is made
+    assert calls == []                                                   # no network call in init
+    assert api.cloud() is api._CLOUD
 
 
 def test_warm_in_init_fault_does_not_stop_the_lambda(monkeypatch):
