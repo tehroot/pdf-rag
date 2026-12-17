@@ -399,7 +399,27 @@ def route(event: dict, context=None) -> dict:
     raise ApiError("not_found")
 
 
+HEARTBEAT_EVENT = {"pdfrag_heartbeat": True}
+
+
+def is_heartbeat_event(event) -> bool:
+    """The EventBridge schedule (infra ApiStack rule pdf-rag-heartbeat) sends exactly this object.
+    An HTTP API event always has requestContext and routeKey, so no web request matches."""
+    return isinstance(event, dict) and event == HEARTBEAT_EVENT
+
+
+def heartbeat() -> dict:
+    """Alarm A6 (worker silent): every 5 min, read the worker heartbeat and emit HeartbeatAgeS, also
+    when no API request arrives. Reads only: no quota, no job, no counter."""
+    ok, age = online(cloud(), time.time())
+    print(json.dumps({"req": "heartbeat", "online": ok, "age_s": None if age is None else round(age, 1)},
+                     separators=(",", ":")))
+    return {"online": ok}
+
+
 def handler(event: dict, context=None) -> dict:
+    if is_heartbeat_event(event):
+        return heartbeat()
     t0 = time.time()
     r = _handle(event, context)
     log_request(event, context, r, t0)

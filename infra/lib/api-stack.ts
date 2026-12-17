@@ -3,6 +3,8 @@ import { CfnOutput, CfnParameter, Duration, RemovalPolicy, Stack, StackProps } f
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -171,6 +173,22 @@ export class ApiStack extends Stack {
         TERMS_VERSIONS: 'terms-v1',
         TERMS_REQUIRED: 'true',
       },
+    });
+
+    // Alarm A6 (worker silent): HeartbeatAgeS comes only from requests, so a dead worker at a quiet
+    // hour gave no alarm. This schedule calls the Lambda every 5 min with exactly
+    // {"pdfrag_heartbeat": true}: the heartbeat-only path (reads the worker heartbeat, emits the
+    // metric; no quota, no job). The user chose option B (2026-12-17).
+    new events.Rule(this, 'Heartbeat', {
+      ruleName: `${PREFIX}-heartbeat`,
+      description: 'pdf-rag: emit HeartbeatAgeS every 5 min (alarm A6 worker silent)',
+      schedule: events.Schedule.rate(Duration.minutes(5)),
+      targets: [
+        new targets.LambdaFunction(this.fn, {
+          event: events.RuleTargetInput.fromObject({ pdfrag_heartbeat: true }),
+          retryAttempts: 0,
+        }),
+      ],
     });
 
     // ---- HTTP API (no JWT authorizer: anonymous calls must pass; the Lambda checks tokens) ----
