@@ -25,6 +25,11 @@ export function TopicsPanel(props: {
 }) {
   const { meta, filter } = props
   const regions = meta.regions ?? []
+  // names.json (page-type add-on) when present: the region and topic names of the map, not the
+  // generation's c-TF-IDF terms (those list page-type words such as "figure", "fig", "vol")
+  const names = props.pageTypes?.names
+  const regionName = new Map((names?.regions ?? []).map((r) => [r.id, r.name]))
+  const topicName = new Map((names?.topics ?? []).map((t) => [t.id, t.name]))
   const byId = new Map(meta.topics.map((t) => [t.id, t]))
   const candidates = candidateTopics(
     meta.topics,
@@ -91,7 +96,7 @@ export function TopicsPanel(props: {
           <option value="">None</option>
           {regions.map((r) => (
             <option key={r.id} value={r.id}>
-              {`${r.id}: ${terms(r)}`}
+              {`${r.id}: ${regionName.get(r.id) ?? terms(r)}`}
             </option>
           ))}
         </select>
@@ -128,7 +133,7 @@ export function TopicsPanel(props: {
                   <label className={styles.inline}>
                     <input type="checkbox" checked={chosen.has(id)} onChange={() => toggle(id)} />
                     <span>
-                      {t ? terms(t) : `topic ${id}`}
+                      {topicName.get(id) ?? (t ? terms(t) : `topic ${id}`)}
                       <span className={styles.cardLine}> · {t?.size ?? 0} pages</span>
                     </span>
                   </label>
