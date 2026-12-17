@@ -1,11 +1,12 @@
 import type { CSSProperties, Ref } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { pageUrl } from '../api/client'
 import { RetryImage } from '../app/RetryImage'
 import type { Hit } from '../api/types'
 import { SaveToggle } from '../saved/SaveToggle'
 import { hitName } from './labels'
 import { hitInfo, hitLink, hitState } from './links'
+import { rememberReturn, searchPath } from './returnTo'
 import styles from './SearchPage.module.css'
 
 function pages(hit: Hit): string {
@@ -28,6 +29,7 @@ export function HitRow(props: {
   const { hit } = props
   const name = hitName(hit)
   const to = hitLink(hit, props.requestId, props.query)
+  const state = hitState(hit, searchPath(useLocation().search))
   return (
     <li
       ref={props.ref}
@@ -53,7 +55,7 @@ export function HitRow(props: {
             alt=""
             width={96}
             wrap={(img) => (
-              <Link to={to} state={hitState(hit)} tabIndex={-1} aria-hidden>
+              <Link to={to} state={state} onClick={rememberReturn} tabIndex={-1} aria-hidden>
                 {img}
               </Link>
             )}
@@ -61,7 +63,7 @@ export function HitRow(props: {
         )}
       </div>
       <div className={styles.body}>
-        <Link to={to} state={hitState(hit)} className={styles.name}>
+        <Link to={to} state={state} onClick={rememberReturn} className={styles.name}>
           {name}
         </Link>
         <div className={styles.meta}>

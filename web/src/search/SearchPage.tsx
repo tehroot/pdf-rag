@@ -55,9 +55,12 @@ export function SearchPage() {
   const jobStatus = useJobStatus(searchStatusKey(query, mode, depth))
   // the counters of the status line change with each search that ends
   const client = useQueryClient()
+  // Only a search that ends while this page is open: a return to cached results sends no call.
   const settled = result.dataUpdatedAt + result.errorUpdatedAt
+  const settledAtMount = useRef(settled)
   useEffect(() => {
-    if (settled > 0) void client.invalidateQueries({ queryKey: ['health'] })
+    if (settled > 0 && settled !== settledAtMount.current)
+      void client.invalidateQueries({ queryKey: ['health'] })
   }, [settled, client])
   // 403 terms_required (a new version, a cleared store, an old account acceptance): ask again.
   // After Accept, the search runs again (enabled goes from false to true).

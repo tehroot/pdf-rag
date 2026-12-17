@@ -43,7 +43,8 @@ export function PageView() {
   )
 
   if (!valid) return <p>Page not found.</p>
-  const back = query ? `/?${new URLSearchParams({ q: query })}` : null
+  // the full search URL from the result link (depth, mode, view, map); a pasted link has the query only
+  const back = known.back ?? (query ? `/?${new URLSearchParams({ q: query })}` : null)
 
   return (
     <article className={styles.view}>
