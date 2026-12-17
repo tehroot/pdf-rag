@@ -485,3 +485,112 @@ Measured on pages that no training run saw (r2, equations as a flag):
 κ between the labelers and the user: 0.839.
 
 Next: PT2b (the names preview, gate G1b).
+
+## PT2b: the names preview (gate G1b)
+
+### How the names are made
+
+1. **Subject labels** (`pt2b_labels.py`): the g1 label pass of mapbuild (`steps.labels()`)
+   with the new `drop` argument. It removes the page-type terms (the step-1 word lists +
+   filler words, `pagetype.PAGE_TYPE_TERMS`) and the OCR-noise pattern from the
+   vocabulary (13,832 terms). 90 s on the Mac.
+2. **Document-subject labels** (`pt2b_docsubject.py`): for each topic, c-TF-IDF over the
+   **subject-text pages of the documents** that hold the topic's pages, weighted by the
+   topic's pages per document (1,347,686 chunks).
+   - Reason: the text of a code listing gives identifiers ("xval, gosub, istatus"), and
+     the text of a reference list gives publishers and places. The report around those
+     pages gives the subject.
+3. **Names** (`pt2b_names.py`, from field v1):
+   - **Type part.** One non-subject type has ≥ 50 % of the pages, or two types have ≥ 25 %
+     each and ≥ 50 % together ("code / tables"). "figure" is replaced by its dominant fine
+     kind: plots, circuits / diagrams or photos / figures (from the score bytes).
+   - **Region name.** Type part + 2 subject terms. A region with no type part takes its
+     first 3 subject terms. Forms / front matter and blank take the type alone.
+   - **Topic name.** Type part + the first 3 **document-subject** terms. A subject topic
+     takes its own first 3 subject terms. Forms / front matter and blank topics take the
+     type alone: these pages are boilerplate, and the subject of their documents is not
+     theirs.
+
+All names: [`pt2b_names_g1.json`](pt2b_names_g1.json) (40 regions, 967 topics).
+
+### The 40 regions
+
+| Region | Pages | Old label (first 6 terms) | Page types | New name |
+|---:|---:|---|---|---|
+| 0 | 25,015 | file rcs data initial turnover xrod | code 41 %, tables 40 %, forms / front matter 8 % | **code / tables · initial, turnover** |
+| 1 | 21,092 | report page appendix air research test | blank 57 %, forms / front matter 28 %, figure 11 % | **blank** |
+| 2 | 22,476 | function noise filter signal given matrix | subject text 95 % | **function, noise, filter** |
+| 3 | 32,269 | vol ieee york phys conference proc | references 92 %, forms / front matter 5 % | **references · university, international** |
+| 4 | 24,029 | figure fig frequency noise time shown | figure 92 %, subject text 7 % | **plots · frequency, noise** |
+| 5 | 17,883 | figure data time error results table | figure 53 %, subject text 35 %, tables 11 % | **plots · error, measured** |
+| 6 | 21,745 | figure fig wavelength frequency spectral time | figure 96 % | **plots · wavelength, frequency** |
+| 7 | 29,304 | contrast results motion used stimulus data | subject text 80 %, forms / front matter 9 %, references 5 % | **contrast, motion, stimulus** |
+| 8 | 22,916 | image edge object points images algorithm | subject text 90 %, figure 6 % | **image, edge, object** |
+| 9 | 29,308 | test power control shall pressure failure | subject text 86 %, tables 8 % | **power, shall, control** |
+| 10 | 6,385 | figure image data shown used control | figure 73 %, subject text 22 % | **photos / figures · image, control** |
+| 11 | 13,123 | figure systems research http technology www | subject text 45 %, forms / front matter 29 %, figure 13 % | **technology, haiti, air** |
+| 12 | 56,825 | figure error time sec fig plot | figure 99 % | **plots · error, frequency** |
+| 13 | 57,752 | report attn number unclassified distribution research | forms / front matter 92 % | **forms / front matter** |
+| 14 | 30,518 | image images data target resolution used | subject text 89 %, figure 6 % | **image, images, target** |
+| 15 | 18,575 | figure fig output circuit power signal | figure 94 %, subject text 5 % | **circuits / diagrams · circuit, output** |
+| 16 | 24,555 | figure fig image target test confidential | figure 98 % | **photos / figures · image, target** |
+| 17 | 29,411 | aircraft systems test training program development | subject text 81 %, forms / front matter 11 % | **aircraft, training, equipment** |
+| 18 | 17,367 | equation noise given temperature surface detector | subject text 89 %, tables 7 % | **noise, temperature, surface** |
+| 19 | 18,210 | fig figure used target beam detector | subject text 74 %, figure 15 %, tables 5 % | **target, beam, detector** |
+| 20 | 22,783 | laser growth temperature energy fig gaas | subject text 86 %, figure 6 % | **laser, growth, temperature** |
+| 21 | 6,208 | nonperiodic-templates figure data signal fpga output | subject text 44 %, figure 39 %, tables 13 % | **nonperiodic-templates, signal, fpga** |
+| 22 | 43,557 | end file int begin return print | code 78 %, subject text 17 % | **code · input, set** |
+| 23 | 24,306 | figure sched data output input diagram | figure 93 %, subject text 5 % | **circuits / diagrams · sched, output** |
+| 24 | 39,202 | table sec total nca time data | tables 92 %, subject text 5 % | **tables · nca, error** |
+| 25 | 11,234 | equation matrix vector sin cos function | subject text 96 % | **matrix, vector, function** |
+| 26 | 18,479 | equation velocity cos sin frame axis | subject text 86 %, figure 6 %, tables 6 % | **velocity, frame, axis** |
+| 27 | 23,732 | list appendix figure page introduction diagram | forms / front matter 91 % | **forms / front matter** |
+| 28 | 309 | air engineering united fulfillment faculty department | forms / front matter 100 % | **forms / front matter** |
+| 29 | 12,373 | fpga design data software memory hardware | subject text 91 % | **fpga, design, software** |
+| 30 | 17,616 | temperature material stress surface pressure test | subject text 91 % | **temperature, material, stress** |
+| 31 | 18,336 | data water surface atmospheric cloud measurements | subject text 79 %, forms / front matter 7 %, tables 6 % | **water, atmospheric, surface** |
+| 32 | 19,143 | figure image images fig shown edge | figure 92 % | **photos / figures · image, images** |
+| 33 | 16,944 | control systems software model data information | subject text 91 %, forms / front matter 5 % | **control, software, model** |
+| 34 | 8,021 | cells figure temperature using layer material | subject text 87 %, figure 5 % | **cells, temperature, layer** |
+| 35 | 10,548 | error errors navigation filter position gps | subject text 96 % | **error, errors, navigation** |
+| 36 | 27,940 | equation equations cos sin matrix function | subject text 96 % | **matrix, function, case** |
+| 37 | 32,723 | data memory processor bit input output | subject text 87 %, figure 7 % | **memory, processor, bit** |
+| 38 | 22,403 | data target using used sensor algorithm | subject text 94 % | **target, sensor, algorithm** |
+| 39 | 40,219 | frequency signal noise output phase figure | subject text 90 %, figure 5 % | **frequency, signal, noise** |
+
+### 20 topics from the page-type regions (old label → new name)
+
+The step-1 examples are in this table:
+- "end, file, int, begin, return, print" is region 22, topics 953–833;
+- "york, mcgraw-hill, monterey, vol" is topic 105.
+
+| Topic | Region | Old label (first 6 terms) | New name |
+|---:|---:|---|---|
+| 953 | 22 | mat print continue euler bvn goto | **code · stars, star, catalog** |
+| 199 | 22 | print xval goto write gosub istatus | **code · disk, irig, menu** |
+| 711 | 22 | continue spec s-i print write format | **code · apodization, random, optics** |
+| 377 | 22 | printf fprintf int char unsigned strcat | **code · interferogram, template, vga** |
+| 833 | 22 | void int char define extern printf | **code · calvin, vhdl, adf** |
+| 688 | 3 | ecom- asl-tr- afb december york april | **references · atmospheric, weather, air** |
+| 85 | 3 | ieee vol trans proc york theory | **references · ani, nonlinear, transform** |
+| 663 | 3 | ieee conference international proceedings vol transactions | **references · fpga, algorithm, estimation** |
+| 105 | 3 | york mcgraw-hill monterey vol school postgraduate | **references · transform, noise, frequency** |
+| 603 | 13 | approved public government dtic unlimited report | **forms / front matter** |
+| 761 | 13 | government approved public unlimited report force | **forms / front matter** |
+| 152 | 13 | contract report prepared government research approved | **forms / front matter** |
+| 71 | 12 | ggc hazeltine hbb ill confidential xco | **plots · metal, inductor, silox** |
+| 181 | 12 | plot luj ctr cdc llj category | **plots · mmaf, flir, filter** |
+| 198 | 12 | iiiiiiiiii aaaa aaaaaa aaaaaaaaa crown aaaaa | **plots · rotor, accelerometer, axis** |
+| 281 | 1 | microcopy bureau chart national standards- public | **photos / figures · ion, image, output** |
+| 78 | 1 | fkclojba kdb blank intentionally bytesavailable clo | **blank** |
+| 759 | 0 | a-a ili diff a-i rcl lii | **code · listings, accept, imu** |
+| 440 | 0 | s-i f-s s-s s--i f--s s--s | **code · mds, plasma, ship** |
+| 708 | 36 | integral exp cos sin integrals equation | **integration, cosh, function** |
+
+Known weak points:
+
+- Topic 281 is the microfiche resolution test chart ("microcopy bureau chart"). The
+  classifier calls it photos / figures, and its tail comes from its documents.
+- Some document terms are OCR fragments ("ion", "ing").
+- A region-level subject tail of a page-type region is broad ("code · input, set"). The
+  subject comes with the topic names at zoom.
