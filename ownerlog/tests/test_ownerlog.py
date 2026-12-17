@@ -181,3 +181,51 @@ def test_cli_run_end_to_end(tmp_path, monkeypatch, capsys):
     q = json.loads((data / "exports" / "g9" / "7d" / "queries.json").read_text())
     assert [x["text"] for x in q] == [secret]
     assert ((data / "reports" / "g9.html").stat().st_mode & 0o777) == 0o600
+
+
+# --- serve (V1) ----------------------------------------------------------------------------------
+def test_serve_resolves_exports_only(tmp_path):
+    from ownerlog import serve
+
+    ex = tmp_path / "exports"
+    datadir.write_json(ex / "g9" / "7d" / "summary.json", {"asof": 1.0, "records": 3})
+    datadir.write_json(ex / "g9" / "footprints" / "a-b.json", {})
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / "x.json").write_text("{}")
+    datadir.write_json(ex / ".g9.tmp" / "7d" / "summary.json", {})
+    ok = serve.resolve(ex, "/owner-data/g9/7d/summary.json")
+    assert ok is not None and ok.name == "summary.json"
+    assert serve.resolve(ex, "/owner-data/g9/footprints/a-b.json") is not None
+    for bad in ("/owner-data/../raw/x.json", "/owner-data/g9/../../raw/x.json", "/owner-data/.g9.tmp/7d/summary.json",
+                "/owner-data/g9/7d/missing.json", "/owner-data/g9/7d", "/other/g9/7d/summary.json",
+                "/owner-data/g9/7d/summary.json%00", "/owner-data//etc/passwd.json"):
+        assert serve.resolve(ex, bad) is None, bad
+    idx = serve.index(ex)
+    assert idx["generations"] == [{"generation": "g9", "windows": [{"window": "7d", "asof": 1.0, "records": 3}]}]
+
+
+def test_serve_http_loopback(tmp_path):
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from ownerlog import serve
+
+    ex = tmp_path / "exports"
+    datadir.write_json(ex / "g9" / "7d" / "summary.json", {"asof": 1.0, "records": 3})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), serve.make_handler(ex))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        with urllib.request.urlopen(base + "/owner-data/index.json") as r:
+            assert json.load(r)["generations"][0]["generation"] == "g9"
+            assert r.headers["Access-Control-Allow-Origin"] is None and r.headers["Cache-Control"] == "no-store"
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + "/owner-data/../raw/x.json")
+        assert e.value.code == 404
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(urllib.request.Request(base + "/owner-data/index.json", data=b"x", method="POST"))
+        assert e.value.code == 405
+    finally:
+        httpd.shutdown()

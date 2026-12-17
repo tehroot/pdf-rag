@@ -358,4 +358,7 @@ e2e/        Playwright specs + fixtures
 ```
 
 Routes: `/` (search list + map pane side by side; view in the URL as `?mx&my&mz`), `/page/:docId/:page`, `/terms`, and a
-plain "Page not found." for anything else. No owner routes (P5).
+plain "Page not found." for anything else. Dev builds only: `/owner`, the owner query-log view
+(plan owner-query-log-v1 V1, `src/owner/`); its data comes from `ownerlog serve` through the dev
+proxy `/owner-data/*` (`ownerlog/README.md`). The production build has no owner route
+(`import.meta.env.DEV` is false at build time; an e2e test checks it). The site owner route is V3 (P5).

@@ -1426,3 +1426,15 @@ test('429 rate_limited: the text with the time, no retry, no /api/ request until
   await expect(page.getByRole('listitem')).toHaveCount(3)
   expect(n).toBe(2)
 })
+
+test.describe('owner view', () => {
+  test('the production build has no owner route and asks for no owner data', async ({ page }) => {
+    const owner: string[] = []
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname.startsWith('/owner-data')) owner.push(r.url())
+    })
+    await page.goto('/owner')
+    await expect(page.getByText('Page not found.')).toBeVisible()
+    expect(owner).toEqual([])
+  })
+})
