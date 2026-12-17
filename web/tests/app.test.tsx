@@ -12,6 +12,11 @@ import searchEmpty from '../e2e/fixtures/search-empty.json'
 import { AppRoutes } from '../src/app/App'
 import { clearTerms, storeTerms } from '../src/terms/terms'
 
+// The map pane loads lazily (deck.gl) and uses ResizeObserver and WebGL, which jsdom lacks. When
+// its chunk arrives during a test (a slow CI runner), its error unmounts the whole tree. The map
+// has its own unit tests and the e2e; here it is an empty pane.
+vi.mock('../src/map/MapPane', () => ({ MapPane: () => null }))
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
