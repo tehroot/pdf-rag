@@ -669,3 +669,49 @@ This is the deferred name draw after the tiles; one indicative GPU run showed it
 disappear.
 
 **G2 passes.** PT4 (publish to `/tank/map/g1/` and S3) needs the user's separate go.
+
+## PT4: publish of the g1 add-on (user's go, 2026-12-16)
+
+The user typed the go for PT4 in this window.
+
+### Host: `/tank/map/g1/` (the admin user; no sudo)
+
+| Step | Result |
+|---|---|
+| check before | no `pagetypes/`, `pagescores/`, `names.json`; the published `relations.json` was byte-identical to the copy the add-on was built from (sha256 `ff25ee47…`) |
+| data | `pagetypes/` (15 shards), `pagescores/` (229 shards) and `names.json`, written in one `tar` stream |
+| backup | `relations.json` → `relations.pre-pagetype-2026-12-16.json` |
+| manifest | the new `relations.json` (9 kinds), moved in place by an atomic rename |
+| check after | all 246 files match the local build by sha256 |
+
+`/tank/map/current` stays `g1` and was not touched.
+
+### S3 `map/g1/`
+
+The upload follows "Map publish" in `infra/README.md`, with the operator SSO profile.
+
+| Order | Objects | Headers |
+|---|---|---|
+| 1 | 244 `.bin` files (`pagetypes/`, `pagescores/`), `gzip -9 -n` (260 KB + 3.4 MB) | `application/octet-stream`, `Content-Encoding: gzip`, `public, max-age=31536000, immutable` |
+| 2 | `names.json`, raw | `application/json`, immutable |
+| 3 | `relations.json`, raw, LAST (2,666 bytes) | `application/json`, `no-cache` |
+| 4 | CloudFront invalidation of `/map/g1/relations.json` only | completed |
+
+There was no `--delete`, and `map/current.json` was not touched.
+
+### Check through CloudFront
+
+| Item | Result |
+|---|---|
+| `relations.json` | byte-identical to the new file; 9 kinds |
+| `names.json`, `pagetypes/0.bin`, `pagetypes/14.bin`, `pagescores/0.bin`, `pagescores/228.bin` | byte-identical after decompression |
+| `.bin` headers | gzip, octet-stream, immutable |
+| `lookup.bin` | 403 (still blocked) |
+
+**Old web builds:** a web build without the page-type code reads only the relation kinds it
+knows (the `KNOWN` allowlist in `data.ts`). The new `relations.json` therefore has no effect
+on it.
+
+**Rollback:** upload `relations.pre-pagetype-2026-12-16.json` as `map/g1/relations.json`
+(no-cache) and invalidate that path. The add-on files can stay: nothing reads them without
+the manifest entries.
