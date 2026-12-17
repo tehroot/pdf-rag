@@ -13,6 +13,7 @@ import statistics
 import numpy as np
 
 from .mapdata import MapData
+from .records import UNKNOWN
 
 WINDOWS = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400, "all": None}
 TERMS_SHOWN = 5
@@ -133,6 +134,26 @@ def queries_export(rows, weights, top: int):
     return out[:top]
 
 
+def country_key(q) -> str:
+    return q["country"] or UNKNOWN
+
+
+def countries_export(rows, counted):
+    """Searches by country: `searches` and `sessions` follow the heat rules (once per session and
+    query; the owner's searches left out unless included); `records` counts every search."""
+    by: dict[str, dict] = {}
+    for q in rows:
+        by.setdefault(country_key(q), {"records": 0, "searches": 0, "sessions": set()})["records"] += 1
+    for q in counted:
+        c = by[country_key(q)]
+        c["searches"] += 1
+        c["sessions"].add(q["session"])
+    out = [{"country": k, "searches": v["searches"], "sessions": len(v["sessions"]), "records": v["records"]}
+           for k, v in by.items()]
+    out.sort(key=lambda r: (-r["searches"], r["country"] == UNKNOWN, r["country"]))
+    return out
+
+
 def footprint(q, weights):
     return {"request_id": q["request_id"], "ts": q["ts"], "map_generation": q["map_generation"],
             "hits": [{"rank": r, "doc_id": doc, "page": page, "weight": round(w, 6),
@@ -141,8 +162,12 @@ def footprint(q, weights):
                      for r, (doc, page, w, loc) in enumerate(weights.get(q["request_id"], []), 1)]}
 
 
-def build_window(rows_all, m: MapData, name: str, asof: float, include_owner: bool, top: int):
+def build_window(rows_all, m: MapData, name: str, asof: float, include_owner: bool, top: int,
+                 country: str | None = None):
+    """country: None = all countries; else one country code or UNKNOWN (the country filter)."""
     span = WINDOWS[name]
+    if country is not None:
+        rows_all = [q for q in rows_all if country_key(q) == country]
     rows = [q for q in in_window(rows_all, asof, span, include_owner) if q["map_generation"] == m.generation]
     owner_left_out = 0 if include_owner else sum(
         1 for q in in_window(rows_all, asof, span, True) if q["tier"] == "owner" and q["map_generation"] == m.generation)
@@ -155,6 +180,7 @@ def build_window(rows_all, m: MapData, name: str, asof: float, include_owner: bo
     total_w = float(h.sum()) + not_on_map
     summary = {
         "window": name, "asof": asof, "map_generation": m.generation, "include_owner": include_owner,
+        "country": country, "country_not_recorded": sum(1 for q in rows if not q["country_recorded"]),
         "records": len(rows), "counted": len(counted), "owner_left_out": owner_left_out,
         "sessions": len({q["session"] for q in rows}), "clients": len({q["client_key"] for q in rows}),
         "distinct_queries": len({q["query_norm"] for q in rows}),
@@ -170,5 +196,6 @@ def build_window(rows_all, m: MapData, name: str, asof: float, include_owner: bo
         "topics": topics_export(m, h, sessions),
         "regions": regions_export(m, h, sessions),
         "queries": queries_export(rows, weights, top),
+        "countries": countries_export(rows, counted),
         "footprints": [footprint(q, weights) for q in rows],
     }

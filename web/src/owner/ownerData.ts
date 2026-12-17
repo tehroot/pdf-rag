@@ -30,7 +30,21 @@ export interface OwnerSummary {
   total_ms_p50: number | null
   total_ms_p95: number | null
   per_day: [number, number][]
+  /** the country filter of these files (null = all); absent in exports from before the field */
+  country?: string | null
+  /** searches from before the country field (logged since 2026-12-17 18:55 UTC) */
+  country_not_recorded?: number
 }
+
+/** Searches by country (ISO 3166-1 alpha-2, or "unknown"); searches and sessions follow the heat rules. */
+export interface OwnerCountry {
+  country: string
+  searches: number
+  sessions: number
+  records: number
+}
+
+export const COUNTRY_RE = /^([A-Z]{2}|unknown)$/
 
 export interface OwnerTopic {
   id: number
@@ -106,12 +120,14 @@ export function useOwnerIndex() {
   })
 }
 
-export function useOwnerWindow(generation: string | null, window: Window) {
+/** The files of one window; with a country, the files of that country only (<window>/country/<CC>/). */
+export function useOwnerWindow(generation: string | null, window: Window, country: string | null = null) {
   return useQuery({
-    queryKey: ['owner', 'window', generation, window],
+    queryKey: ['owner', 'window', generation, window, country],
     queryFn: async (): Promise<OwnerWindow> => {
       if (!generation || !SAFE.test(generation)) throw new Error('bad generation')
-      const base = `${OWNER_DATA}/${generation}/${window}`
+      if (country != null && !COUNTRY_RE.test(country)) throw new Error('bad country')
+      const base = `${OWNER_DATA}/${generation}/${window}${country ? `/country/${country}` : ''}`
       const [summary, topics, regions, queries] = await Promise.all([
         getJson<OwnerSummary>(`${base}/summary.json`),
         getJson<OwnerTopic[]>(`${base}/topics.json`),
@@ -119,6 +135,22 @@ export function useOwnerWindow(generation: string | null, window: Window) {
         getJson<OwnerQuery[]>(`${base}/queries.json`),
       ])
       return { summary, topics, regions, queries }
+    },
+    enabled: generation != null,
+    retry: false,
+  })
+}
+
+/** countries.json of a window; [] for exports from before the field (404). */
+export function useOwnerCountries(generation: string | null, window: Window) {
+  return useQuery({
+    queryKey: ['owner', 'countries', generation, window],
+    queryFn: async (): Promise<OwnerCountry[]> => {
+      if (!generation || !SAFE.test(generation)) throw new Error('bad generation')
+      const res = await fetch(`${OWNER_DATA}/${generation}/${window}/countries.json`, { cache: 'no-store' })
+      if (res.status === 404) return []
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return (await res.json()) as OwnerCountry[]
     },
     enabled: generation != null,
     retry: false,
