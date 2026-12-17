@@ -190,12 +190,12 @@ describe('CertStack + SiteStack', () => {
     expect(st.filter((s: any) => s.Effect === 'Allow')).toHaveLength(1);
   });
 
-  test('distribution: alias, TLS 1.2_2021, PriceClass_100, site + map origins, SPA fallback on default only', () => {
+  test('distribution: alias, TLS 1.2_2021, PriceClass_All (Pro), site + map origins, SPA fallback on default only', () => {
     const d = (Object.values(ts.findResources('AWS::CloudFront::Distribution'))[0] as any).Properties
       .DistributionConfig;
     expect(d.Aliases).toEqual(['dtic.example.com']);
     expect(d.ViewerCertificate.MinimumProtocolVersion).toBe('TLSv1.2_2021');
-    expect(d.PriceClass).toBe('PriceClass_100');
+    expect(d.PriceClass).toBe('PriceClass_All'); // the Pro plan sets it (live drift fixed 2026-12-17)
     expect(d.HttpVersion).toBe('http2and3');
     expect(d.CustomErrorResponses).toBeUndefined(); // would hide missing map files
     const originPaths = d.Origins.map((o: any) => o.OriginPath ?? '');
@@ -253,10 +253,12 @@ describe('CertStack + SiteStack', () => {
     expect(acl.Scope).toBe('CLOUDFRONT');
     expect(acl.DefaultAction).toEqual({ Allow: {} });
     expect(acl.VisibilityConfig).toMatchObject({ CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true });
-    expect(acl.CustomResponseBodies).toEqual({
-      'pdf-rag-region': { ContentType: 'TEXT_PLAIN', Content: 'This service is not available in your region.' },
+    expect(acl.CustomResponseBodies['pdf-rag-region']).toEqual({
+      ContentType: 'TEXT_PLAIN',
+      Content: 'This service is not available in your region.',
     });
-    const rules = acl.Rules;
+    // the geo rules; the per-IP rate rules (priority 20+) have their own test file
+    const rules = acl.Rules.filter((r: any) => !r.Statement.RateBasedStatement);
     expect(rules.map((r: any) => [r.Priority, r.Name])).toEqual([
       [10, 'pdf-rag-block-countries'],
       [11, 'pdf-rag-label-ukraine'],
