@@ -119,6 +119,44 @@ timeouts). Deployed with the search-terms step 4 (below) at 06:23:40 UTC. First 
 Init Duration 569 ms, first invoke 200 ms (health 197 ms). The cold total: about 3.6 s → about
 0.77 s. One container so far; a full T8 under load is open.
 
+## T8 under load after the cold-start fix (06:30:24 UTC, the user: "go t8")
+
+The same load as run 2; the searches send `terms: "terms-v1"` (enforcement is on). 0 × 5xx.
+
+| Test | Result | Pass |
+|---|---|---|
+| T8 | page p99 2.07 s (302) / 2.33 s (503) ≤ H 3 s; search p99 6.8 s ≤ 9 s; health p99 0.26 s | ✓ |
+| cold starts | 10; Init p50 581 / max 797 ms; the first request on a container about +0.3 s against a warm one (health 72 vs 70 ms; page 503 2,318 vs 2,052 ms) | ✓ |
+| T2 | 27/27 × 200 in the first request; p95 5.16 s > 4 s: 3 searches at once on 2 worker slots | ✗ |
+| T4, T5, T6, T9 | 40/40 × 302 (12 in 1 request); 5/5; 132 × 302 / 102 × 429; max 12 at once, 0 throttles, 0 errors | ✓ |
+
+## Worker slots (the user: "increase the worker slots", then "go 20")
+
+The worker option `--slots` in the unit `ExecStart` (the code default stays 2). PRs #67 (4) and the
+20-slot PR. Host steps: the unit installed, `daemon-reload`, restart (4 slots 06:37:02, 20 slots
+06:42:41 UTC). The same load each time; the C240 sampled every 5 s (vmstat, iostat `md127`, zpool
+iostat `tank`), the queue counter every 2 s, the run time per job from the job items.
+
+| Measure | 2 slots (06:30) | 4 slots (06:37) | 20 slots (06:43) |
+|---|---|---|---|
+| T2 search p95 (rule ≤ 4 s) | 5.16 s | 3.14 s | 3.37 s |
+| T4 new pages in 1 request | 12/40 | 29/40 | **40/40** |
+| T4 slowest page | 16.3 s | 4.9 s | 4.0 s |
+| page 503 `busy` | 52 | 11 | 0 |
+| worker run, search p50 / p95 | 1.24 / 1.31 s | 1.25 / 1.33 s | 1.29 / 2.83 s |
+| worker run, page p50 / p95 | 0.29 / 0.41 s | 0.32 / 0.43 s | 0.33 / 0.41 s |
+| queue wait max (search / page) | 5.4 / 15.1 s | 1.2 / 4.3 s | 1.2 / 1.6 s |
+| C240 CPU avg / max (96 CPUs) | — | 5 % / 20 % | 5.4 % / 32 % |
+| `md127` max util; `a#queue` max | — | 2 %; 8 of 20 | 0 %; 5 of 20 |
+| job errors / 5xx | 0 / 0 | 0 / 0 | 0 / 0 |
+
+The v2 route bursts (search 3 + page 8 + overlay 2) can send about 13 jobs at once, so slots above
+13 stay idle until the route limits rise. With 20 slots the page grid answers every new page in one
+request. A search shares server-search with up to 12 page jobs, so its run p95 rises (1.33 → 2.83 s);
+the user-side p95 does not change, because the queue wait falls. The queue limit 20 stays: with 20
+slots every accepted job runs at once, and the 21st gets 503 `busy`. A conflict retry in `finish()`
+is silent; the journal had 0 error lines. Rollback: `--slots 4`.
+
 ## Other deploys of the same night on these stacks
 
 | Time (UTC) | Stack | Change | On the user's word | Check |
@@ -135,6 +173,6 @@ Rollback: limits v1 = the Api stack from `6f04c55`; enforcement off = `TERMS_REQ
 
 ## Open
 
-- The full T8 under load with the new cold start.
-- The worker `SLOTS` (2): the limit of new pages per second (T4), the next capacity item.
+- Route limits above v2: the worker (20 slots) and the C240 have room; the throttles are now the
+  limit (a new plan and a new cost check first).
 - A2 threshold: review after one week of traffic (plan §7).
