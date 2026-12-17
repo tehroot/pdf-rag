@@ -129,9 +129,10 @@ class Cloud:
         raise Conflict()  # not reached: _conflict_pause raises at the last try
 
     def submit(self, item: dict, quota: tuple[str, int], queue: tuple[str, int], now: float,
-               page_pointer: str | None = None) -> str:
+               page_pointer: str | None = None, terms: str | None = None) -> str:
         """In one transaction: one unit on the quota counter, one slot on the queue counter, the job,
-        and (page jobs) the de-duplication pointer with the paying caller (item["owner"]).
+        (page jobs) the de-duplication pointer with the paying caller (item["owner"]), and (a
+        signed-in search with a new acceptance) the account's search-terms record `terms`.
         Returns "ok", "quota", "queue" or "pointer"; nothing is written unless "ok". Conflict:
         still a transaction conflict after the retries (nothing written)."""
         tx = [self._count(quota[0], quota[1], int(now + jobs.COUNTER_TTL_S)),
@@ -144,6 +145,15 @@ class Cloud:
                                "ConditionExpression": "attribute_not_exists(id) OR #ttl < :now",
                                "ExpressionAttributeNames": {"#ttl": "ttl"},
                                "ExpressionAttributeValues": {":now": int(now)}}})
+        if terms:
+            # An update with no condition: it never refuses the search, and if_not_exists keeps the
+            # time of the first acceptance (two first searches at once, a later write). Last after
+            # the conditional items, so the positions of the condition codes below stay the same.
+            tx.append({"Update": {"TableName": self.table_name,
+                                  "Key": {"id": jobs.terms_key(item["owner"], terms)},
+                                  "UpdateExpression": "SET accepted_at = if_not_exists(accepted_at, :now), "
+                                                      "version = :v",
+                                  "ExpressionAttributeValues": {":now": _dec(now), ":v": terms}}})
         for attempt in range(CONFLICT_TRIES):
             try:
                 self.ddb.transact_write_items(TransactItems=tx)
@@ -159,6 +169,11 @@ class Cloud:
                     raise
                 _conflict_pause(attempt)
         raise Conflict()  # not reached: _conflict_pause raises at the last try
+
+    def terms_accepted(self, owner: str, version: str) -> bool:
+        """True when the signed-in account accepted this search-terms version (plan search-terms-v1 S1)."""
+        r = self.table.get_item(Key={"id": jobs.terms_key(owner, version)}, ConsistentRead=True).get("Item")
+        return r is not None
 
     def counter(self, key: str) -> int:
         r = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item") or {}

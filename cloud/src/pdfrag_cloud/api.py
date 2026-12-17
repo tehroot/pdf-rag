@@ -8,13 +8,21 @@ Routes (CloudFront sends /api/* here; there is no JWT authorizer, so anonymous c
   GET  /api/health                           status, queue, the caller's tier, limits and use today
 
 Order per request: origin header (all routes) -> token, if one is sent (401 when not valid,
-never a fall-back to anonymous) -> tier -> checks -> home heartbeat (503 home_offline) -> one
-transaction (quota + queue slot + job). Refused = nothing written.
+never a fall-back to anonymous) -> tier -> checks (search: the search terms, 403 terms_required)
+-> home heartbeat (503 home_offline) -> one transaction (quota + queue slot + job [+ the account's
+terms record]). Refused = nothing written.
 
-Lambda time (finding 16): the account runs at most 10 Lambdas at once, shared with roman. A request
-holds one while it waits for its job, so only search waits (WAIT_S); page and overlay answer at once
-(503 + Retry-After 1, or 202) and the client asks again. The route throttles in infra/lib/api-stack.ts
-keep the sum of (burst + rate x hold time) at or below 7.
+Search terms (docs/plans/search-terms-v1.md §5): TERMS_VERSIONS (comma list) are the versions the
+API accepts; TERMS_REQUIRED=true refuses a search with no accepted version. A body field `terms`
+marks one search; a signed-in account's first marked search also records the acceptance, and
+later searches of that account need no field.
+
+Lambda time (finding 16): the account's Lambda concurrency is shared with roman. A request holds one
+Lambda while it waits for its job: search up to WAIT_S, page up to PAGE_WAIT_S, overlay up to
+OVERLAY_WAIT_S (the stack sets them); then 202 (search, overlay) or 503 + Retry-After 1 (page), and the
+client asks again. The route throttles in infra/lib/api-stack.ts (ROUTE_LIMITS,
+docs/plans/api-limits-v2.md §4) keep the sum of (burst + rate x hold time) within the budget given
+there.
 """
 
 from __future__ import annotations
@@ -34,6 +42,7 @@ OVERLAY_WAIT_S = float(os.environ.get("OVERLAY_WAIT_S", "0"))   # overlay: then 
 PAGE_RETRY_AFTER = "1"
 WAIT_STEP_S = 0.2
 OFFLINE_S = 90
+TERMS_DEFAULT = "terms-v1"
 
 _CLOUD = None
 _JWKS = None
@@ -151,8 +160,9 @@ def quota_error(who: dict, unit: str, now: float) -> ApiError:
 
 
 def submit(c, kind: str, spec: dict, who: dict, unit: str, now: float, page_pointer: str | None = None,
-           job_id: str | None = None) -> tuple[str, dict | None]:
-    """Write a job (quota + queue + job [+ page pointer]). ("ok", item) or ("pointer", None)."""
+           job_id: str | None = None, terms: str | None = None) -> tuple[str, dict | None]:
+    """Write a job (quota + queue + job [+ page pointer] [+ the account's terms record]).
+    ("ok", item) or ("pointer", None)."""
     if not online(c, now)[0]:
         metric("Refused", 1, Reason="offline")
         raise ApiError("home_offline", headers={"Retry-After": "30"})
@@ -160,7 +170,7 @@ def submit(c, kind: str, spec: dict, who: dict, unit: str, now: float, page_poin
     item = jobs.new_job(kind, spec, tier, who["owner"], now, job_id)
     queue = jobs.QUEUE_OWNER if tier["tier"] == "owner" else jobs.QUEUE_SHARED
     res = c.submit(item, (jobs.quota_key(tier["tier"], unit, who["owner"], now), limit(tier["tier"], unit)),
-                   queue, now, page_pointer)
+                   queue, now, page_pointer, terms)
     if res == "quota":
         raise quota_error(who, unit, now)
     if res == "queue":
@@ -217,6 +227,36 @@ def body_json(event: dict) -> dict:
     return b
 
 
+def terms_versions() -> list[str]:
+    """The search-terms versions that the API accepts (TERMS_VERSIONS, comma list)."""
+    return [v.strip() for v in os.environ.get("TERMS_VERSIONS", TERMS_DEFAULT).split(",") if v.strip()]
+
+
+def terms_required() -> bool:
+    return os.environ.get("TERMS_REQUIRED", "false").lower() == "true"
+
+
+def search_terms(c, body: dict, who: dict) -> tuple[str | None, str | None, bool]:
+    """(version, source, record) for one search: the accepted version or None, "request" or
+    "account", and whether this search writes the account record. ApiError 403 terms_required:
+    a version that is not accepted, or (TERMS_REQUIRED) no accepted version at all."""
+    accepted = terms_versions()
+    sent = body.get("terms")
+    if sent is not None:
+        if sent not in accepted:
+            metric("Refused", 1, Reason="terms")
+            raise ApiError("terms_required")
+        record = who["sub"] is not None and not c.terms_accepted(who["owner"], sent)
+        return sent, "request", record
+    rec = terms_accepted(c, who)
+    if rec is not None:
+        return rec, "account", False
+    if terms_required():
+        metric("Refused", 1, Reason="terms")
+        raise ApiError("terms_required")
+    return None, None, False
+
+
 def search(event: dict, who: dict, now: float, context) -> dict:
     body = body_json(event)
     try:
@@ -224,7 +264,9 @@ def search(event: dict, who: dict, now: float, context) -> dict:
     except schema.Invalid as e:
         raise ApiError(schema.search_error_code(e)) from None
     c = cloud()
-    _, item = submit(c, "search", body, who, "s", now)
+    version, source, record = search_terms(c, body, who)   # before the quota: a refusal writes nothing
+    spec = body if version is None else {**body, "terms": version, "terms_source": source}
+    _, item = submit(c, "search", spec, who, "s", now, terms=version if record else None)
     done = wait(c, item["id"], context)
     if done is None or done["status"] not in jobs.FINAL:
         return accepted(done or item)
@@ -321,7 +363,16 @@ def health(who: dict, now: float) -> dict:
                       "tier": t,
                       "limits": {"searches": limit(t, "s"), "pages": limit(t, "p")},
                       "used": {"searches": used["s"], "pages": used["p"]},
-                      "reset_at": jobs.next_reset(now)})
+                      "reset_at": jobs.next_reset(now),
+                      "terms_accepted": terms_accepted(c, who)})
+
+
+def terms_accepted(c, who: dict) -> str | None:
+    """The first version in TERMS_VERSIONS that a signed-in account accepted, or None (one read
+    per accepted version; normally one)."""
+    if who["sub"] is None:
+        return None
+    return next((v for v in terms_versions() if c.terms_accepted(who["owner"], v)), None)
 
 
 def route(event: dict, context=None) -> dict:
