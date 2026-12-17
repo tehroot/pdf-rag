@@ -1,0 +1,173 @@
+# Run doc: page type, PT1 → PT9 → PT2 (gate G1) on g1
+
+Date: 2026-12-16. Plan: [`docs/plans/page-type-v1.md`](../../plans/page-type-v1.md).
+The user's go was typed in this window (scope PT1, PT9, PT2, PT2b, PT3, PT5; PT4 needs its
+own go; no Qdrant writes). **Result: G1 fails.** The work stops at the gate for the user's
+review.
+
+## Effect on data and on the host
+
+- No change to Qdrant, to `/tank` or to a container.
+- Two jobs ran on the C240 as transient systemd units, as the user `<user>`. The user
+  saw both scripts before they ran. Both wrote only to `~/pt1/` (the user's home, 94 MB).
+  - `pt1-features`: MemoryMax 12G, CPUQuota 800 %, Nice 19, IO class idle. It read the g1
+    export and `chunks.jsonl`. Run time: 4 min. It ran twice; the second run had the fixed
+    dot-leader count and the new short-token feature.
+  - `pt1-payload`: MemoryMax 4G, Nice 19. It ran a payload-only scroll of
+    `dtic_archive_pages` with the read-only key, from `EnvironmentFile=/srv/pdf-rag/.env`
+    (the key was never on a command line). 935 calls in 86 s; all 934,834 points read.
+- 200 page images were read with one `sudo tar` to stdout. No file was written on the host.
+- Everything else ran on the Mac.
+
+## PT1: features and rules
+
+`mapbuild/src/mapbuild/pagetype.py` (new) does three things:
+
+- `text_features()`: 22 counts per chunk text. A chunk adds its counts to each page in
+  `[p, q]`, divided by the number of pages it spans.
+- `text_scores()`: the scores $s_k$.
+- `classify()`: the primary type, the flags and the 12 score bytes (plan §2, §3.3).
+
+The thresholds were set from the step-1 topic categories (`calib.py`). For each rate,
+the table compares the median in topics of the category with the 95th percentile in
+subject topics. Pages with ≥ 200 characters: 742,997.
+
+| Rate | Subject topics, median / p95 | Category topics, median |
+|---|---|---|
+| code lines / lines | 0.000 / 0.056 | code 0.125 |
+| reference hits / line | 0.000 / 0.043 | references 0.263 |
+| form-phrase hits | 0 / 0.3 | forms 0.87 |
+| numeric lines / lines | 0.000 / 0.147 | tables 0.292 |
+| 1–2-letter tokens / tokens | 0.25 / 0.66 | OCR noise 0.70 |
+| math characters / characters | 0.000 / 0.011 | equations 0.010 (does not separate) |
+
+Image bytes per pixel (payload) separate blank pages:
+
+| Pages | Bytes per pixel |
+|---|---|
+| region 1 (blank pages), median | 0.014 |
+| region 1 (blank pages), 25th percentile | 0.008 |
+| other regions, 5th percentile | ≥ 0.022 |
+
+The first threshold is 0.013.
+
+Result of the rules alone: unknown 88,743 pages (9.5 %). This is inside the estimate of
+the plan (6–11 %).
+
+## PT9: visual classifier
+
+`pt9_probe.py` trains a logistic regression on the 320-dim page summaries, with weak labels:
+
+- text pages with a confident rule label ($s_k \ge 0.8$);
+- blank pages from the image rule;
+- for low-text pages, the cluster types plots, circuits and photos.
+
+There are 20,000 pages at most per class, with an 80/20 split.
+
+- Accuracy on the held-out weak labels: 0.81.
+- Recall by class on those labels: plots 0.92, circuits 0.94, blank 0.96, references 0.91,
+  code 0.90, forms 0.84, subject text 0.78, tables 0.75, equations 0.72, front matter 0.68,
+  OCR noise 0.61.
+- With the classifier, unknown falls to 31,075 pages (3.3 %).
+
+| Type | Pages | % |
+|---|---:|---:|
+| unknown | 31,075 | 3.32 |
+| subject text | 513,311 | 54.91 |
+| forms | 41,958 | 4.49 |
+| front matter | 38,998 | 4.17 |
+| references | 35,552 | 3.80 |
+| code | 35,029 | 3.75 |
+| equations | 53,697 | 5.74 |
+| tables | 36,942 | 3.95 |
+| plots | 13,946 | 1.49 |
+| circuits / diagrams | 7,961 | 0.85 |
+| photos / figures | 17,138 | 1.83 |
+| blank | 8,441 | 0.90 |
+| OCR noise | 74,072 | 7.92 |
+| mixed | 26,714 | 2.86 |
+
+## PT2: labeled sample and G1
+
+- **Sample** (`pt2_sample.py`, seed 1234): 156 pages stratified by predicted type (12 for
+  each of types 1–13) plus 44 pages uniform. The pages are in a mixed, blind order.
+- **Labels:** four Claude subagents labeled 50 pages each from the page images and
+  [`label_guide.md`](label_guide.md) only. They did not see the predictions. 34 of 200 are
+  marked unsure. The labels are in [`pt2_labels.jsonl`](pt2_labels.jsonl).
+- **User check:** the 50-page user check (§3.5, κ) was **not** done in this round. G1 fails
+  on precision, and the next round needs a new sample, so the check moves to that round.
+
+| Predicted type | n | Correct | Precision | Wilson 95 % | Labels given |
+|---|---:|---:|---:|---|---|
+| subject text | 12 | 8 | 0.67 | [0.39, 0.86] | subject text 8, tables 2, front matter 1, circuits 1 |
+| forms | 12 | 6 | 0.50 | [0.25, 0.75] | forms 6, subject text 4, front matter 2 |
+| front matter | 12 | 8 | 0.67 | [0.39, 0.86] | front matter 8, subject text 3, blank 1 |
+| references | 12 | 7 | 0.58 | [0.32, 0.81] | references 7, subject text 2, mixed 2, blank 1 |
+| code | 12 | 8 | 0.67 | [0.39, 0.86] | code 8, subject text 3, tables 1 |
+| equations | 12 | 5 | 0.42 | [0.19, 0.68] | equations 5, subject text 3, plots 2, blank 1 |
+| tables | 12 | 4 | 0.33 | [0.14, 0.61] | tables 4, photos 2, front matter 2, plots 2 |
+| plots | 12 | 11 | 0.92 | [0.65, 0.99] | plots 11, photos 1 |
+| circuits / diagrams | 12 | 12 | 1.00 | [0.76, 1.00] | circuits 12 |
+| photos / figures | 12 | 7 | 0.58 | [0.32, 0.81] | photos 7, circuits 4, front matter 1 |
+| blank | 12 | 8 | 0.67 | [0.39, 0.86] | blank 8, forms 2, front matter 1, subject text 1 |
+| OCR noise | 12 | 0 | 0.00 | [0.00, 0.24] | plots 3, code 2, subject text 2, tables 2, ... |
+| mixed | 12 | 1 | 0.08 | [0.01, 0.35] | tables 4, front matter 4, ... |
+
+| G1 item | Mark | Result | Pass |
+|---|---|---|---|
+| precision over the strata | ≥ 0.85 | 85/156 = 0.55 [0.47, 0.62] | no |
+| forms, front matter, references, code, blank | ≥ 11/12 each | 6, 8, 7, 8, 8 of 12 | no |
+| primary-type accuracy, 44 uniform pages | ≥ 0.80 | 20/44 = 0.45 [0.32, 0.60] | no |
+| unknown, all pages | ≤ 5 % | 3.3 % | yes |
+| κ (Claude vs user, 50 pages) | ≥ 0.7 | not measured | – |
+
+### Why the rules fail
+
+1. **"OCR noise" is not a page type.** It is a property of the text layer. All 12 pages
+   predicted "OCR noise" show a plot, code, a table or text with a bad text layer. It
+   must be a flag ("bad text layer"), and the type must come from the image.
+2. **The text rules fire on parts of a page.** A distribution statement in a footer gives
+   "forms". Axis numbers give "tables". Symbols in a plot give "equations". The chunk text
+   also spans pages (692,787 of 2,012,201 chunks), so text from the next page counts too.
+3. **"mixed" from the top-two margin is noise:** 1/12.
+4. **Photos vs circuits:** the step-1 region "photos / figures" holds many drawings.
+
+### What the image signal does (direction only, tuned on the same 200 pages)
+
+`variants.py` compares other decision orders on the same labels. These numbers are
+optimistic: a choice tuned on a sample must be re-tested on a new sample.
+
+| Decision | All 200 | 44 uniform |
+|---|---:|---:|
+| current rules (PT1 + PT9 as unknown-filler) | 0.525 | 0.455 |
+| visual classifier only (argmax) | 0.705 | 0.591 |
+| visual if p ≥ 0.5, else rules | 0.695 | 0.636 |
+| strong text rule (s ≥ 0.8: forms, front, refs, code), else visual if p ≥ 0.5, else rules | 0.695 | 0.659 |
+
+The page image is the stronger signal. The visual classifier was trained on weak labels,
+which hold the rule errors. No variant reaches the G1 marks.
+
+## Options for the next round (user decision)
+
+| Option | What | Cost | Expected effect |
+|---|---|---|---|
+| R1 | label about 1,000 more pages (blind subagents, as here); train the classifier on the 320-dim vectors **plus** the text rates, with real labels; "OCR noise" becomes a flag; "mixed" only from labels; re-test G1 on a **new** 200-page sample, with the user's 50-page check | about 20 subagent batches (≈ 2.4 M tokens), 1 day | the largest gain: real labels against weak labels |
+| R2 | fewer, coarser types for v1: text, front matter / forms, references, code, table, figure (plots + diagrams + photos), blank | small | higher precision; less detail on the map |
+| R3 | lower the G1 marks | none | hides the problem; not proposed |
+
+Recommendation: R1, with R2 as the fall-back if R1 stays below the marks.
+
+## Files
+
+| File | What |
+|---|---|
+| `pt1_features.py`, `pt1_payload.py` | host jobs (above) |
+| `calib.py` | rates by step-1 category |
+| `pt1_run.py` | classification on the Mac (`--visual` with the PT9 output) |
+| `pt9_probe.py` | the visual classifier |
+| `pt2_sample.py`, `label_guide.md`, `pt2_labels.jsonl` | sample, guide, labels |
+| `pt2_eval.py`, `variants.py` | G1 metrics, decision variants |
+| `contact_sheet.py` | the local HTML sheet for the user's 50-page check (next round) |
+
+The scripts on the Mac read their inputs from a scratch folder (copies of the g1 export,
+the step-1 files, `~/pt1/` from the host) and `mapbuild/src` from this repository.
