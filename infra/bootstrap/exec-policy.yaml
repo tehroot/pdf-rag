@@ -10,7 +10,7 @@ Description: >-
 # account. This policy limits a pdf-rag deploy to pdf-rag resources:
 #   - S3 buckets named pdf-rag-* (configuration only, no object data),
 #   - Cognito user pools tagged project=pdf-rag,
-#   - budgets named pdf-rag-*,
+#   - budgets named pdf-rag-*, CloudWatch alarms and SNS topics named pdf-rag-*,
 #   - ACM certificates and CloudFront distributions tagged project=pdf-rag,
 #     CloudFront functions named pdf-rag-*, and OAC + response headers
 #     policies (no tag, no name: not limitable),
@@ -522,7 +522,8 @@ Resources:
       ManagedPolicyName: pdf-rag-cfn-exec-api
       Description: >-
         CloudFormation execution policy, part 3 (public search API: DynamoDB, Lambda, API Gateway,
-        logs, dashboard, the worker IAM user). pdf-rag names only; roman's API by ARN.
+        logs, dashboard, alarms and their SNS topic, the worker IAM user). pdf-rag names only;
+        roman's API by ARN.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -601,6 +602,48 @@ Resources:
               - cloudwatch:GetDashboard
               - cloudwatch:DeleteDashboards
             Resource: !Sub arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/pdf-rag-*
+          # The early alarms (L0, docs/plans/api-limits-v2.md): pdf-rag-* names only. Roman's topics
+          # (roman-sky-*) and alarms are never touched. Actions from the CloudFormation handler
+          # permissions (describe-type, 2026-12-16); no delivery-status roles (no iam:PassRole).
+          - Sid: AlarmTopicPdfRag
+            Effect: Allow
+            Action:
+              - sns:CreateTopic
+              - sns:DeleteTopic
+              - sns:GetTopicAttributes
+              - sns:SetTopicAttributes
+              - sns:GetDataProtectionPolicy
+              - sns:PutDataProtectionPolicy
+              - sns:ListSubscriptionsByTopic
+              - sns:Subscribe
+              - sns:Unsubscribe
+              - sns:GetSubscriptionAttributes
+              - sns:SetSubscriptionAttributes
+              - sns:TagResource
+              - sns:UntagResource
+              - sns:ListTagsForResource
+            Resource:
+              - !Sub arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:pdf-rag-*
+          - Sid: AlarmTopicList
+            Effect: Allow
+            Action:
+              - sns:ListTopics
+              - sns:ListSubscriptions
+            Resource: "*"
+          - Sid: AlarmsPdfRag
+            Effect: Allow
+            Action:
+              - cloudwatch:PutMetricAlarm
+              - cloudwatch:DeleteAlarms
+              - cloudwatch:DescribeAlarms
+              - cloudwatch:TagResource
+              - cloudwatch:UntagResource
+              - cloudwatch:ListTagsForResource
+            Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:pdf-rag-*
+          - Sid: AlarmsDescribe
+            Effect: Allow
+            Action: cloudwatch:DescribeAlarms
+            Resource: "*"
           # The home worker's IAM user: pdf-rag-* only, always with the boundary, inline policy only.
           - Sid: IamUserWriteWithBoundary
             Effect: Allow
