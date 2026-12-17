@@ -367,8 +367,8 @@ class Cloud:
         return state
 
     def put_page(self, key: str, data: bytes) -> None:
-        self.s3.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType="image/png",
-                           CacheControl="public, max-age=31536000, immutable")
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=jobs.PAGE_CONTENT_TYPE,
+                           CacheControl=jobs.PAGE_CACHE_CONTROL)
 
     def put_log(self, key: str, record: dict) -> None:
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=json.dumps(record, separators=(",", ":")).encode(),
