@@ -1,6 +1,9 @@
 # Plan: per-IP rate rules on the dtic web ACL
 
-Status: PLAN, rev 1 (2026-12-17). Nothing is built or deployed. **FREEZE**: the site is public
+Status: PLAN, rev 2 (2026-12-17). Rev 2: the S1 deploy failed — the CloudFront Pro plan accepts
+only the 300 s evaluation window ("WAF features that are not included in the CloudFront Pricing
+Plan"; roman's Pro rate rules all use 300). The limits below keep the rev 1 average rates in 300 s:
+search 50, page + overlay 750, all /api/ 1,500; `Retry-After` 310. Nothing is built or deployed. **FREEZE**: the site is public
 (the user: "don't load it down or do anything that mucks with the routes"). This plan is written and
 committed only. Each deploy needs the user's word in worker C's window.
 
@@ -49,9 +52,9 @@ reference (read 2026-12-17).
 
 | Priority | Name | Scope-down (URI path, no text transformation) | Limit / window | Per second | Site-wide route rate | Share of the site rate for one IP |
 |---|---|---|---|---|---|---|
-| 20 | `pdf-rag-rate-search` | method `POST` AND path starts with `/api/search` | **10 / 60 s** | 0.167 | 0.4/s, burst 3 | 42 % |
-| 21 | `pdf-rag-rate-page` | path starts with `/api/page/` OR `/api/overlay/` | **150 / 60 s** | 2.5 | page 4/s + overlay 0.5/s | 56 % |
-| 22 | `pdf-rag-rate-api` | path starts with `/api/` | **300 / 60 s** | 5 | sum of the 5 routes 10.9/s | 46 % |
+| 20 | `pdf-rag-rate-search` | method `POST` AND path starts with `/api/search` | **50 / 300 s** (rev 1: 10 / 60 s) | 0.167 | 0.4/s, burst 3 | 42 % |
+| 21 | `pdf-rag-rate-page` | path starts with `/api/page/` OR `/api/overlay/` | **750 / 300 s** (rev 1: 150 / 60 s) | 2.5 | page 4/s + overlay 0.5/s | 56 % |
+| 22 | `pdf-rag-rate-api` | path starts with `/api/` | **1,500 / 300 s** (rev 1: 300 / 60 s) | 5 | sum of the 5 routes 10.9/s | 46 % |
 
 Why these numbers:
 
