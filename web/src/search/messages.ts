@@ -10,7 +10,10 @@ export type CallKind = 'search' | 'page'
 
 /** A busy service (a limit for a short time), not a fault: shown in the status style. */
 export function busy(error: unknown): boolean {
-  return error instanceof ApiFailure && (error.code === 'throttled' || error.code === 'busy')
+  return (
+    error instanceof ApiFailure &&
+    (error.code === 'throttled' || error.code === 'busy' || error.code === 'rate_limited')
+  )
 }
 
 /** The text a person reads for a failed call (5d §3). */
@@ -45,6 +48,8 @@ export function failureText(error: unknown, kind: CallKind = 'search'): string {
         : 'The search service is busy. Try again in a few seconds.'
     case 'throttled':
       return 'The search service is busy. Try again in a few seconds.'
+    case 'rate_limited':
+      return `You sent many requests in a short time. Try again in about ${error.retryAfter ?? 70} s.`
     case 'backend_unavailable':
       return 'A part of the search service is not available. Try again later.'
     case 'unexpected':
