@@ -3,12 +3,13 @@ import { TileLayer } from '@deck.gl/geo-layers'
 import { LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import DeckGL from '@deck.gl/react'
 import { useMemo, useState } from 'react'
-import { applyFocus, dotColors, dotRadii } from './colors'
+import { applyFocus, dotColors, dotRadii, type PageFilter } from './colors'
 import { fetchTile } from './data'
 import type { Tile } from './formats'
 import type { PathPage } from './m7formats'
 import type { Line, RelationView } from './relationsView'
 import styles from './MapView.module.css'
+import { placeLabels, type MapLabel } from './labels'
 import { drawOrder, NUMBERED_MARKS, numberedMarks } from './marks'
 import { WORLD, type Mark } from './view'
 
@@ -37,6 +38,11 @@ export interface MapViewProps {
   chosenTopics: number[] | null
   /** hover label of a topic ("no text" when it has no terms) */
   labelOf: (topic: number) => string
+  /** region names (zoom < TOPIC_ZOOM) and topic names (zoom ≥ TOPIC_ZOOM) from names.json; [] = none */
+  regionNames: MapLabel[]
+  topicNames: MapLabel[]
+  /** the page-type filter (page-type v1 §6.3) once its shards are loaded, else null; key = the URL value */
+  pageFilter: { key: string; pass: PageFilter } | null
   viewState: OrthographicViewState
   onViewState: (v: OrthographicViewState) => void
 }
@@ -81,6 +87,35 @@ export function MapView(p: MapViewProps) {
   const focusPages = relations?.focusPages ?? null
   const focus = useMemo(() => (focusPages ? new Set(focusPages) : null), [focusPages])
   const focusKey = useMemo(() => (focusPages ? focusPages.join(',') : ''), [focusPages])
+  const pageFilter = p.pageFilter
+  const colorKey = `${hitKey}|${focusKey}|${pageFilter?.key ?? ''}`
+
+  // Names: region names when zoomed out, topic names when zoomed in; placed per quarter zoom step.
+  const zoomStep = Math.round((p.viewState.zoom as number) * 4) / 4
+  const nameKind = lowZoom ? 'regions' : 'topics'
+  const nameSource = lowZoom ? p.regionNames : p.topicNames
+  const names = useMemo(
+    () => placeLabels(nameSource, zoomStep, lowZoom ? 13 : 12),
+    [nameSource, zoomStep, lowZoom],
+  )
+  const namesLayer = useMemo(
+    () =>
+      new TextLayer<MapLabel>({
+        id: `names-${nameKind}`,
+        data: names,
+        getPosition: (l) => [l.x * WORLD, l.y * WORLD],
+        getText: (l) => l.text,
+        getSize: lowZoom ? 13 : 12,
+        getColor: [25, 25, 30, 255],
+        fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+        fontWeight: lowZoom ? 700 : 600,
+        characterSet: 'auto',
+        fontSettings: { sdf: true },
+        outlineWidth: 0.4,
+        outlineColor: [255, 255, 255, 230],
+      }),
+    [names, nameKind, lowZoom],
+  )
 
   // Memoized: the hover label changes on every mouse move and must not rebuild the layers.
   const layers = useMemo(
@@ -96,7 +131,7 @@ export function MapView(p: MapViewProps) {
             ? fetchTile(generation, index.z, index.x, index.y, signal)
             : null,
         pickable: true,
-        updateTriggers: { renderSubLayers: `${hitKey}|${focusKey}` },
+        updateTriggers: { renderSubLayers: colorKey },
         renderSubLayers: (props) => {
           const t = props.data as Tile | null
           if (!t) return null
@@ -113,17 +148,21 @@ export function MapView(p: MapViewProps) {
                 getPosition: { value: positions, size: 2 },
                 getFillColor: {
                   value: focus
-                    ? applyFocus(dotColors(t.topic, hitTopics), t.pageIndex, focus)
-                    : dotColors(t.topic, hitTopics),
+                    ? applyFocus(
+                        dotColors(t.topic, hitTopics, t.pageIndex, pageFilter?.pass),
+                        t.pageIndex,
+                        focus,
+                      )
+                    : dotColors(t.topic, hitTopics, t.pageIndex, pageFilter?.pass),
                   size: 4,
                   normalized: true,
                 },
-                getRadius: { value: dotRadii(t.topic, hitTopics), size: 1 },
+                getRadius: { value: dotRadii(t.topic, hitTopics, t.pageIndex, pageFilter?.pass), size: 1 },
               },
             },
             radiusUnits: 'pixels',
             pickable: true,
-            updateTriggers: { getFillColor: `${hitKey}|${focusKey}`, getRadius: hitKey },
+            updateTriggers: { getFillColor: colorKey, getRadius: colorKey },
           })
         },
       }),
@@ -250,11 +289,16 @@ export function MapView(p: MapViewProps) {
       relations,
       lowZoom,
       focus,
-      focusKey,
       hitTopics,
-      hitKey,
+      colorKey,
+      pageFilter,
     ],
   )
+  // the names over the relation lines, under the search marks and the selection
+  const allLayers = useMemo(() => {
+    const at = layers.findIndex((l) => l.id === 'marks')
+    return [...layers.slice(0, at), namesLayer, ...layers.slice(at)]
+  }, [layers, namesLayer])
 
   function onClick(info: PickingInfo, tapCount: number) {
     const open = tapCount >= 2
@@ -298,6 +342,9 @@ export function MapView(p: MapViewProps) {
       data-topic-links={lowZoom ? (relations?.topicLinks.length ?? 0) : 0}
       data-dup-links={relations?.dupLinks.length ?? 0}
       data-focus={relations?.focusPages?.length ?? 0}
+      data-names={names.length > 0 ? nameKind : ''}
+      data-name-count={names.length}
+      data-page-filter={pageFilter?.key ?? ''}
       data-view={JSON.stringify({ target: p.viewState.target, zoom: p.viewState.zoom })}
       tabIndex={0}
       aria-label="Map of the archive. Click a dot to select it; Enter opens the selection."
@@ -312,7 +359,7 @@ export function MapView(p: MapViewProps) {
         views={view}
         viewState={p.viewState}
         controller={{ dragRotate: false, doubleClickZoom: false }}
-        layers={layers}
+        layers={allLayers}
         onViewStateChange={({ viewState }) => p.onViewState(viewState as OrthographicViewState)}
         onHover={onHover}
         onClick={(info, event) => onClick(info, (event as { tapCount?: number }).tapCount ?? 1)}
