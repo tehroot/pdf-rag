@@ -319,3 +319,67 @@ export class PositionShard {
     }
   }
 }
+
+// ---- CMPT page types and CMPS page scores (page-type add-on, plan page-type-v1 §5.1) --------
+// Header (16 bytes): magic, u16 version 1, u16 record size (2 / 12), u32 first, u32 count.
+
+function pageAddon(buf: ArrayBuffer, want: string, name: string, size: number) {
+  const v = magic(buf, want, name)
+  const got = v.getUint16(6, true)
+  if (got !== size) throw new FormatError(`${name}: record size ${got}, expected ${size}`)
+  const first = v.getUint32(8, true)
+  const count = v.getUint32(12, true)
+  length(buf, 16 + size * count, name)
+  return { first, count }
+}
+
+/** The page-type field (u16) by page index: bits 0-3 the primary type, flags above. */
+export class PageTypeShard {
+  readonly first: number
+  readonly count: number
+  readonly field: Uint16Array
+
+  private constructor(first: number, count: number, field: Uint16Array) {
+    this.first = first
+    this.count = count
+    this.field = field
+  }
+
+  static parse(buf: ArrayBuffer): PageTypeShard {
+    const { first, count } = pageAddon(buf, 'CMPT', 'pagetypes', 2)
+    return new PageTypeShard(first, count, new Uint16Array(buf, 16, count))
+  }
+
+  /** The field of a page index, or null when the page is not in this shard. */
+  fieldOf(pageIndex: number): number | null {
+    const i = pageIndex - this.first
+    return Number.isInteger(i) && i >= 0 && i < this.count ? (this.field[i] ?? null) : null
+  }
+}
+
+export const PAGE_SCORES = 12
+
+/** The 12 score bytes by page index (round(255 · s), in the score order of names.json). */
+export class PageScoreShard {
+  readonly first: number
+  readonly count: number
+  private readonly bytes: Uint8Array
+
+  private constructor(first: number, count: number, bytes: Uint8Array) {
+    this.first = first
+    this.count = count
+    this.bytes = bytes
+  }
+
+  static parse(buf: ArrayBuffer): PageScoreShard {
+    const { first, count } = pageAddon(buf, 'CMPS', 'pagescores', PAGE_SCORES)
+    return new PageScoreShard(first, count, new Uint8Array(buf, 16, PAGE_SCORES * count))
+  }
+
+  /** The 12 scores of a page index in [0, 1], or null when the page is not in this shard. */
+  scoresOf(pageIndex: number): number[] | null {
+    const i = pageIndex - this.first
+    if (!Number.isInteger(i) || i < 0 || i >= this.count) return null
+    return Array.from(this.bytes.subarray(i * PAGE_SCORES, (i + 1) * PAGE_SCORES), (b) => b / 255)
+  }
+}

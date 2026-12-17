@@ -1,0 +1,272 @@
+{
+ "format": "cmnames",
+ "version": 1,
+ "generation": "t0",
+ "page_type_version": 1,
+ "types": [
+  {
+   "code": 0,
+   "name": "unknown",
+   "color": "#000000",
+   "pages": 14
+  },
+  {
+   "code": 1,
+   "name": "subject text",
+   "color": "#999999",
+   "pages": 131
+  },
+  {
+   "code": 2,
+   "name": "forms / front matter",
+   "color": "#E69F00",
+   "pages": 80
+  },
+  {
+   "code": 3,
+   "name": "references",
+   "color": "#56B4E9",
+   "pages": 68
+  },
+  {
+   "code": 4,
+   "name": "code",
+   "color": "#009E73",
+   "pages": 63
+  },
+  {
+   "code": 5,
+   "name": "tables",
+   "color": "#F0E442",
+   "pages": 71
+  },
+  {
+   "code": 6,
+   "name": "figure",
+   "color": "#0072B2",
+   "pages": 129
+  },
+  {
+   "code": 7,
+   "name": "blank",
+   "color": "#D55E00",
+   "pages": 44
+  }
+ ],
+ "field_layout": {
+  "primary_bits": "0-3",
+  "type_flag_bit": "type + 3 (types 2-7, bits 5-10)",
+  "flags": [
+   {
+    "bit": 5,
+    "name": "forms / front matter"
+   },
+   {
+    "bit": 6,
+    "name": "references"
+   },
+   {
+    "bit": 7,
+    "name": "code"
+   },
+   {
+    "bit": 8,
+    "name": "tables"
+   },
+   {
+    "bit": 9,
+    "name": "figure"
+   },
+   {
+    "bit": 10,
+    "name": "blank"
+   },
+   {
+    "bit": 11,
+    "name": "equations"
+   },
+   {
+    "bit": 15,
+    "name": "bad text layer"
+   }
+  ]
+ },
+ "score_order": [
+  "forms",
+  "front matter",
+  "references",
+  "code",
+  "equations",
+  "tables",
+  "plots",
+  "circuits / diagrams",
+  "photos / figures",
+  "blank",
+  "bad text layer",
+  "subject text"
+ ],
+ "regions": [
+  {
+   "id": 0,
+   "name": "imaging, sensor, target",
+   "type": "tables / photos / figures",
+   "subject_terms": [
+    "imaging",
+    "sensor",
+    "target"
+   ],
+   "center": [
+    0.484713,
+    0.433896
+   ],
+   "pages": 198,
+   "mix": {
+    "unknown": 0.025,
+    "subject text": 0.278,
+    "tables": 0.359,
+    "figure": 0.288,
+    "blank": 0.051
+   }
+  },
+  {
+   "id": 1,
+   "name": "navigation, hardware, detector",
+   "type": "photos / figures / code",
+   "subject_terms": [
+    "navigation",
+    "hardware",
+    "detector"
+   ],
+   "center": [
+    0.478846,
+    0.437898
+   ],
+   "pages": 239,
+   "mix": {
+    "unknown": 0.017,
+    "subject text": 0.318,
+    "code": 0.264,
+    "figure": 0.301,
+    "blank": 0.1
+   }
+  },
+  {
+   "id": 2,
+   "name": "signal, receiver, channel",
+   "type": "forms / front matter / references",
+   "subject_terms": [
+    "signal",
+    "receiver",
+    "channel"
+   ],
+   "center": [
+    0.350084,
+    0.660288
+   ],
+   "pages": 163,
+   "mix": {
+    "unknown": 0.031,
+    "forms / front matter": 0.491,
+    "references": 0.417,
+    "blank": 0.061
+   }
+  }
+ ],
+ "topics": [
+  {
+   "id": 0,
+   "region": 0,
+   "name": "sensor, target, tracking",
+   "type": "photos / figures",
+   "subject_terms": [
+    "sensor",
+    "target",
+    "tracking"
+   ],
+   "subject_source": "documents"
+  },
+  {
+   "id": 1,
+   "region": 0,
+   "name": "radar, aperture",
+   "type": null,
+   "subject_terms": [
+    "radar",
+    "aperture"
+   ],
+   "subject_source": "topic"
+  },
+  {
+   "id": 2,
+   "region": 0,
+   "name": "image, enhancement, display",
+   "type": "tables",
+   "subject_terms": [
+    "image",
+    "enhancement",
+    "display"
+   ],
+   "subject_source": "documents"
+  },
+  {
+   "id": 3,
+   "region": 1,
+   "name": "kalman, navigation",
+   "type": null,
+   "subject_terms": [
+    "kalman",
+    "navigation"
+   ],
+   "subject_source": "topic"
+  },
+  {
+   "id": 4,
+   "region": 1,
+   "name": "hardware, logic, timing",
+   "type": "code",
+   "subject_terms": [
+    "hardware",
+    "logic",
+    "timing"
+   ],
+   "subject_source": "documents"
+  },
+  {
+   "id": 5,
+   "region": 1,
+   "name": "detector, pixel, cooling",
+   "type": "photos / figures",
+   "subject_terms": [
+    "detector",
+    "pixel",
+    "cooling"
+   ],
+   "subject_source": "documents"
+  },
+  {
+   "id": 6,
+   "region": 2,
+   "name": "filter, spectrum, noise",
+   "type": "references",
+   "subject_terms": [
+    "filter",
+    "spectrum",
+    "noise"
+   ],
+   "subject_source": "documents"
+  },
+  {
+   "id": 7,
+   "region": 2,
+   "name": "forms / front matter",
+   "type": "forms / front matter",
+   "subject_terms": [
+    "receiver",
+    "channel",
+    "fading"
+   ],
+   "subject_source": "documents"
+  }
+ ],
+ "rules": "name = 3 subject terms (user, 2026-12-16: no type words in names; the type is a colour cue from 'type'); page-type regions and topics take the subject terms of their documents; forms / front matter and blank: the type name; type = >= 50 % one type, or two types >= 25 % each (figure: its fine kind)"
+}

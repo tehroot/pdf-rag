@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { SearchResponse } from '../api/types'
 import {
+  namedTopic,
   pageOf,
   pickGeneration,
   topicLabel,
@@ -12,10 +13,19 @@ import {
   useDocTable,
   useGeneration,
   usePageEntry,
+  usePageTypeAddon,
   useRelations,
 } from './data'
-import { parseSelection, withSelection, type Selection } from './selection'
-import { SelectionCard } from './SelectionCard'
+import { typeSwatch, type MapLabel } from './labels'
+import { loadAllPageTypes, loadPageScoreShard, loadPageTypeShard } from './m7data'
+import {
+  pageTypeMatcher,
+  parsePageTypeFilter,
+  serializePageTypeFilter,
+  withPageTypeFilter,
+} from './pageTypeFilter'
+import { pageTypeLine, parseSelection, scoreRows, withSelection, type Selection } from './selection'
+import { ScoreTable, SelectionCard } from './SelectionCard'
 import { parseTopicFilter, withTopicFilter } from './topicFilter'
 import { TopicsPanel } from './TopicsPanel'
 import { parseRelFilter, withRelFilter, type RelKind } from './relFilter'
@@ -77,8 +87,101 @@ export function MapPane(props: {
 
   // ---- topic interest filter (M7 step 1b) ------------------------------------------------
   const topicFilter = parseTopicFilter(params)
+  const ptFilter = parsePageTypeFilter(params)
   const [panel, setPanel] = useState<'topics' | 'relations' | null>(
-    topicFilter.chosen != null ? 'topics' : null,
+    topicFilter.chosen != null || ptFilter != null ? 'topics' : null,
+  )
+
+  // ---- page-type add-on (plan page-type-v1 §6): names with relations.json; shards lazily --------
+  const addon = usePageTypeAddon(gen.data ? generation : null, relations.data)
+  const [ptOpen, setPtOpen] = useState(ptFilter != null)
+  const typesFile = addon?.types ?? null
+  // all CMPT shards: only when the filter is set or the "Page type" section is open (gate G2)
+  const allTypes = useQuery({
+    queryKey: ['map', 'pagetypes', generation],
+    queryFn: () => loadAllPageTypes(generation as string, typesFile!),
+    enabled: typesFile != null && (ptFilter != null || (ptOpen && panel === 'topics')),
+    staleTime: Infinity,
+    retry: 1,
+  })
+  const ptKey = ptFilter ? serializePageTypeFilter(ptFilter) : ''
+  const ptData = allTypes.data
+  const pageFilter = useMemo(() => {
+    const f = parsePageTypeFilter(new URLSearchParams({ pt: ptKey }))
+    if (!f || !ptData) return null
+    const match = pageTypeMatcher(f)
+    return {
+      key: ptKey,
+      pass: (i: number) => {
+        const field = ptData.fieldOf(i)
+        return field != null && match(field)
+      },
+      matching: ptData.countWhere(match),
+    }
+  }, [ptKey, ptData])
+  // one CMPT shard and one CMPS shard for the card of a selected page
+  const scoresFile = addon?.scores ?? null
+  const selIndex = selPage?.pageIndex ?? null
+  const selField = useQuery({
+    queryKey: ['map', 'pagetype', generation, selIndex],
+    queryFn: async () =>
+      (await loadPageTypeShard(generation as string, typesFile!, selIndex!))?.fieldOf(selIndex!) ?? null,
+    enabled: typesFile != null && selIndex != null,
+    staleTime: Infinity,
+    retry: 1,
+  })
+  const selScores = useQuery({
+    queryKey: ['map', 'pagescores', generation, selIndex],
+    queryFn: async () =>
+      (await loadPageScoreShard(generation as string, scoresFile!, selIndex!))?.scoresOf(selIndex!) ?? null,
+    enabled: scoresFile != null && selIndex != null,
+    staleTime: Infinity,
+    retry: 1,
+  })
+  // the score table is tall: it covers the map center (the selected dot) on a small map, so
+  // it shows on request; the choice stays for the next selection
+  const [showScores, setShowScores] = useState(false)
+  const names = addon?.names ?? null
+  const meta = gen.data?.meta
+  const regionNames = useMemo(
+    (): MapLabel[] =>
+      names
+        ? names.regions.flatMap((r) =>
+            r.center
+              ? [
+                  {
+                    text: r.name,
+                    x: r.center[0],
+                    y: r.center[1],
+                    weight: r.pages,
+                    swatch: typeSwatch(r.type, names),
+                  },
+                ]
+              : [],
+          )
+        : [],
+    [names],
+  )
+  // topic names on the map: subject terms only (the type is the swatch colour)
+  const topicNames = useMemo(
+    (): MapLabel[] =>
+      names && meta
+        ? meta.topics.flatMap((t) => {
+            const n = namedTopic(names, t.id)
+            return t.center
+              ? [
+                  {
+                    text: n?.name ?? topicLabel(meta, t.id),
+                    x: t.center[0],
+                    y: t.center[1],
+                    weight: t.size,
+                    swatch: typeSwatch(n?.type, names),
+                  },
+                ]
+              : []
+          })
+        : [],
+    [names, meta],
   )
 
   // ---- Relations (M7 step 3) ------------------------------------------------------------------
@@ -255,6 +358,7 @@ export function MapPane(props: {
           onClick={() => setPanel(panel === 'topics' ? null : 'topics')}
         >
           {topicFilter.chosen != null ? `Topics (${topicFilter.chosen.length})` : 'Topics'}
+          {ptFilter != null && names ? ' · page type' : ''}
         </button>
         <button type="button" className={styles.expand} onClick={() => props.onFull(!props.full)}>
           {props.full ? (total > 0 ? 'Show results' : 'Exit full map') : 'Expand map'}
@@ -285,7 +389,10 @@ export function MapPane(props: {
             }}
             onClear={() => selection && select(null)}
             onOpen={() => void openSelection()}
-            labelOf={(t) => topicLabel(gen.data?.meta, t)}
+            labelOf={(t) => topicLabel(gen.data?.meta, t, names)}
+            regionNames={regionNames}
+            topicNames={topicNames}
+            pageFilter={pageFilter}
             viewState={viewState}
             onViewState={setViewState}
           />
@@ -304,6 +411,19 @@ export function MapPane(props: {
           <TopicsPanel
             meta={gen.data.meta}
             filter={topicFilter}
+            pageTypes={
+              names && typesFile
+                ? {
+                    names,
+                    filter: ptFilter,
+                    open: ptOpen,
+                    matching: allTypes.isPending ? null : (pageFilter?.matching ?? null),
+                    loading: allTypes.isFetching,
+                    onOpen: setPtOpen,
+                    onChange: (f) => setParams(withPageTypeFilter(params, f), { replace: true }),
+                  }
+                : null
+            }
             onChange={(f) => setParams(withTopicFilter(params, f), { replace: true })}
             onClose={() => setPanel(null)}
           />
@@ -316,11 +436,32 @@ export function MapPane(props: {
                 : 'Selected page'
             }
             lines={[
-              `Topic: ${topicLabel(gen.data.meta, selPage.topic)}`,
+              `Topic: ${topicLabel(gen.data.meta, selPage.topic, names)}`,
+              ...(names && typesFile
+                ? selField.data != null
+                  ? [pageTypeLine(names, selField.data)]
+                  : [selField.isPending ? 'Page type: loading…' : 'Page type: not known']
+                : []),
               ...(pathLine ? [pathLine] : []),
               ...relLines(),
             ]}
-            actions={docActions(entry.data?.docId ?? null)}
+            extra={
+              showScores && names && selField.data != null && selScores.data ? (
+                <ScoreTable rows={scoreRows(names, selField.data, selScores.data)} />
+              ) : null
+            }
+            actions={[
+              ...docActions(entry.data?.docId ?? null),
+              ...(names && selField.data != null && selScores.data
+                ? [
+                    {
+                      label: showScores ? 'Hide scores' : 'Show scores',
+                      pressed: showScores,
+                      onClick: () => setShowScores(!showScores),
+                    },
+                  ]
+                : []),
+            ]}
             openLabel="Open page"
             onOpen={entry.data ? () => void openSelection() : null}
             onClear={() => select(null)}

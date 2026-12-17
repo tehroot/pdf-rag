@@ -1,0 +1,200 @@
+{"sid": "g000", "file": "DTIC_ADA367536.pdf", "page": 2, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "SF 298 report documentation page with abstract"}
+{"sid": "g001", "file": "DTIC_ADA214262.pdf", "page": 129, "kind": "stratum", "pred": 5, "label": "tables", "secondary": ["code"], "unsure": true, "note": "module call cross-reference listing in columns"}
+{"sid": "g002", "file": "DTIC_ADA539959.pdf", "page": 83, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": ["blank"], "unsure": true, "note": "four lines of prose, rest of page empty"}
+{"sid": "g003", "file": "DTIC_ADA532677.pdf", "page": 7, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose section introduction, machine intelligence group"}
+{"sid": "g004", "file": "DTIC_ADA104760.pdf", "page": 6, "kind": "uniform", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "contents of the proceedings, accession stamp"}
+{"sid": "g005", "file": "DTIC_ADA1024710.pdf", "page": 103, "kind": "uniform", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "UNIBUS processor interface block diagram"}
+{"sid": "g006", "file": "DTIC_ADA092565.pdf", "page": 8, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "table of contents"}
+{"sid": "g007", "file": "DTIC_ADA614323.pdf", "page": 66, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": false, "note": "partial derivative and Jacobian equations"}
+{"sid": "g008", "file": "DTIC_ADA190965.pdf", "page": 104, "kind": "stratum", "pred": 9, "label": "photos / figures", "secondary": ["circuits / diagrams"], "unsure": true, "note": "multiframe edge smoothing pixel images with lines"}
+{"sid": "g009", "file": "DTIC_AD0744630.pdf", "page": 199, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "paper title page with author and conference"}
+{"sid": "g010", "file": "DTIC_ADA460616.pdf", "page": 14, "kind": "stratum", "pred": 10, "label": "subject text", "secondary": ["photos / figures"], "unsure": false, "note": "rotated presentation slide, summary bullets"}
+{"sid": "g011", "file": "DTIC_ADA342559.pdf", "page": 167, "kind": "uniform", "pred": 7, "label": "tables", "secondary": ["forms"], "unsure": true, "note": "blank test answer sheet with check-box tables"}
+{"sid": "g012", "file": "DTIC_ADA1000159.pdf", "page": 917, "kind": "uniform", "pred": 4, "label": "mixed", "secondary": ["plots", "references"], "unsure": true, "note": "two plots top, reference list bottom"}
+{"sid": "g013", "file": "DTIC_ADA1049450.pdf", "page": 27, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose, future work and machine design"}
+{"sid": "g014", "file": "DTIC_ADA326710.pdf", "page": 14, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose on automation philosophy"}
+{"sid": "g015", "file": "DTIC_ADA368679.pdf", "page": 64, "kind": "stratum", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "filter performance summary numeric table"}
+{"sid": "g016", "file": "DTIC_ADA167685.pdf", "page": 9, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose simulation results section"}
+{"sid": "g017", "file": "DTIC_ADA034213.pdf", "page": 58, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "rotated phase-locked loop block diagram"}
+{"sid": "g018", "file": "DTIC_ADA206968.pdf", "page": 107, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "scatter plot depth versus record number"}
+{"sid": "g019", "file": "DTIC_ADA410694.pdf", "page": 150, "kind": "uniform", "pred": 9, "label": "circuits / diagrams", "secondary": ["subject text"], "unsure": true, "note": "CCD timing diagram below definitions of terms"}
+{"sid": "g020", "file": "DTIC_AD0403332.pdf", "page": 203, "kind": "stratum", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "IR observations numeric table"}
+{"sid": "g021", "file": "DTIC_ADA1018450.pdf", "page": 36, "kind": "uniform", "pred": 9, "label": "circuits / diagrams", "secondary": ["photos / figures"], "unsure": false, "note": "recognition flowchart with tank sketches"}
+{"sid": "g022", "file": "DTIC_ADA323328.pdf", "page": 169, "kind": "uniform", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "X-ray diffraction pattern plot"}
+{"sid": "g023", "file": "DTIC_ADA370497.pdf", "page": 251, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "assembly listing with comments"}
+{"sid": "g024", "file": "DTIC_AD0712645.pdf", "page": 17, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "four photographs of dynamic aircraft model"}
+{"sid": "g025", "file": "DTIC_ADA620583.pdf", "page": 21, "kind": "stratum", "pred": 7, "label": "front matter", "secondary": [], "unsure": false, "note": "acronym list"}
+{"sid": "g026", "file": "DTIC_ADA476038.pdf", "page": 11, "kind": "uniform", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "list of figures"}
+{"sid": "g027", "file": "DTIC_ADA232118.pdf", "page": 24, "kind": "uniform", "pred": 7, "label": "subject text", "secondary": [], "unsure": false, "note": "prose with list of gases, half page"}
+{"sid": "g028", "file": "DTIC_ADA493221.pdf", "page": 258, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "appendix heading and short proof"}
+{"sid": "g029", "file": "DTIC_ADA064800.pdf", "page": 118, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose input/output considerations"}
+{"sid": "g030", "file": "DTIC_ADA1033936.pdf", "page": 1, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "DTIC microfiche header card, end filmed"}
+{"sid": "g031", "file": "DTIC_ADA493104.pdf", "page": 55, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "photos of tower and landscape"}
+{"sid": "g032", "file": "DTIC_AD1026586.pdf", "page": 13, "kind": "uniform", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "list of figures continuation"}
+{"sid": "g033", "file": "DTIC_ADA233045.pdf", "page": 59, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "micrograph of scar formation"}
+{"sid": "g034", "file": "DTIC_ADA522402.pdf", "page": 150, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "Fortran subroutine listing"}
+{"sid": "g035", "file": "DTIC_ADA289826.pdf", "page": 399, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "end of reference list, mostly empty page"}
+{"sid": "g036", "file": "DTIC_ADA100015.pdf", "page": 1093, "kind": "stratum", "pred": 8, "label": "mixed", "secondary": ["plots", "photos / figures"], "unsure": true, "note": "cooling capacity plot and cryostat photo"}
+{"sid": "g037", "file": "DTIC_ADA053984.pdf", "page": 60, "kind": "uniform", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "photos of lab test and handguns"}
+{"sid": "g038", "file": "DTIC_ADA082127.pdf", "page": 14, "kind": "stratum", "pred": 11, "label": "blank", "secondary": ["front matter"], "unsure": true, "note": "section divider page, title only"}
+{"sid": "g039", "file": "DTIC_AD0757361.pdf", "page": 75, "kind": "uniform", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "two tables of receiver characteristics"}
+{"sid": "g040", "file": "DTIC_ADA044189.pdf", "page": 129, "kind": "stratum", "pred": 6, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "short prose with two formulas, footnote"}
+{"sid": "g041", "file": "DTIC_ADA326155.pdf", "page": 567, "kind": "stratum", "pred": 6, "label": "subject text", "secondary": ["front matter", "equations"], "unsure": false, "note": "paper title, introduction and definitions"}
+{"sid": "g042", "file": "DTIC_AD1027608.pdf", "page": 135, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "initial distribution list"}
+{"sid": "g043", "file": "DTIC_AD0414185.pdf", "page": 3, "kind": "stratum", "pred": 2, "label": "front matter", "secondary": [], "unsure": false, "note": "Philco report cover title page"}
+{"sid": "g044", "file": "DTIC_ADA405605.pdf", "page": 45, "kind": "uniform", "pred": 8, "label": "plots", "secondary": ["subject text"], "unsure": false, "note": "quantum well energy plot with short text"}
+{"sid": "g045", "file": "DTIC_ADA473944.pdf", "page": 211, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "list of references"}
+{"sid": "g046", "file": "DTIC_ADA1000150.pdf", "page": 470, "kind": "uniform", "pred": 8, "label": "plots", "secondary": ["tables"], "unsure": false, "note": "atmospheric transmission plots"}
+{"sid": "g047", "file": "DTIC_ADA428714.pdf", "page": 33, "kind": "uniform", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "slide with animation still image"}
+{"sid": "g048", "file": "DTIC_ADA372297.pdf", "page": 11, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "list of figures"}
+{"sid": "g049", "file": "DTIC_ADA1000153.pdf", "page": 1010, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose on imaging tubes"}
+{"sid": "g050", "file": "DTIC_ADA031483.pdf", "page": 9, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "Table of contents continued page"}
+{"sid": "g051", "file": "DTIC_ADA1044402.pdf", "page": 203, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "Two micrographs of failed FET"}
+{"sid": "g052", "file": "DTIC_ADA176583.pdf", "page": 69, "kind": "uniform", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "Empty page"}
+{"sid": "g053", "file": "DTIC_ADA212272.pdf", "page": 69, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "Ada task body listing"}
+{"sid": "g054", "file": "DTIC_AD0009909.pdf", "page": 14, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["tables", "equations"], "unsure": false, "note": "Prose with small table and one equation"}
+{"sid": "g055", "file": "DTIC_AD0282750.pdf", "page": 149, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "Test program prose section"}
+{"sid": "g056", "file": "DTIC_ADA405793.pdf", "page": 172, "kind": "uniform", "pred": 1, "label": "tables", "secondary": [], "unsure": false, "note": "Three tables of pipeline stage clock cycles"}
+{"sid": "g057", "file": "DTIC_ADA1013219.pdf", "page": 166, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "Empty page with only page number"}
+{"sid": "g058", "file": "DTIC_ADA217994.pdf", "page": 876, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Dipole excitation amplitude vs time plot"}
+{"sid": "g059", "file": "DTIC_ADA1000156.pdf", "page": 1141, "kind": "uniform", "pred": 9, "label": "circuits / diagrams", "secondary": ["subject text"], "unsure": false, "note": "Schematic drawings of view-factor configurations, text below"}
+{"sid": "g060", "file": "DTIC_ADA204232.pdf", "page": 68, "kind": "uniform", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": true, "note": "Image algebra formulas with prose, about equal"}
+{"sid": "g061", "file": "DTIC_ADA088914.pdf", "page": 29, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": false, "note": "Integral equations dominate page"}
+{"sid": "g062", "file": "DTIC_ADA115503.pdf", "page": 25, "kind": "uniform", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": false, "note": "EKF update equations"}
+{"sid": "g063", "file": "DTIC_ADA138466.pdf", "page": 95, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "C program listing SYM.C"}
+{"sid": "g064", "file": "DTIC_ADA115459.pdf", "page": 74, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "Block diagram of simulation area"}
+{"sid": "g065", "file": "DTIC_ADA201000.pdf", "page": 34, "kind": "uniform", "pred": 1, "label": "tables", "secondary": ["subject text"], "unsure": true, "note": "Stirling engine table top half, prose bottom half"}
+{"sid": "g066", "file": "DTIC_ADA315312.pdf", "page": 55, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Three error vs rate plots"}
+{"sid": "g067", "file": "DTIC_ADA304211.pdf", "page": 137, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "C++ function listing"}
+{"sid": "g068", "file": "DTIC_AD0726219.pdf", "page": 54, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "Laplace transform prose with equations"}
+{"sid": "g069", "file": "DTIC_ADA242038.pdf", "page": 33, "kind": "uniform", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Two mode coupling plots"}
+{"sid": "g070", "file": "DTIC_ADA1037862.pdf", "page": 10, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "Two-column journal article text"}
+{"sid": "g071", "file": "DTIC_AD0758776.pdf", "page": 6, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "DD Form 1473 document control data"}
+{"sid": "g072", "file": "DTIC_ADA171080.pdf", "page": 28, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text", "circuits / diagrams"], "unsure": true, "note": "Gradient formulas, prose, small pixel array figure"}
+{"sid": "g073", "file": "DTIC_ADA396799.pdf", "page": 155, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Voltage vs magnetic field plot"}
+{"sid": "g074", "file": "DTIC_ADA474043.pdf", "page": 75, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "Conclusion chapter prose"}
+{"sid": "g075", "file": "DTIC_AD0825369.pdf", "page": 365, "kind": "stratum", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "Radiosonde sounding data table, rotated"}
+{"sid": "g076", "file": "DTIC_ADA120502.pdf", "page": 62, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "PTPU process flow block diagram"}
+{"sid": "g077", "file": "DTIC_ADA1046784.pdf", "page": 256, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "Reference list 26-33"}
+{"sid": "g078", "file": "DTIC_ADA333480.pdf", "page": 28, "kind": "uniform", "pred": 1, "label": "circuits / diagrams", "secondary": ["subject text"], "unsure": true, "note": "CGI block diagram with prose above and below"}
+{"sid": "g079", "file": "DTIC_ADA473189.pdf", "page": 6, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "Preface page"}
+{"sid": "g080", "file": "DTIC_ADA164043.pdf", "page": 94, "kind": "uniform", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "Set/reset flip-flop transistor schematic"}
+{"sid": "g081", "file": "DTIC_ADB006226.pdf", "page": 37, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "Assembly drawing of composite barrel"}
+{"sid": "g082", "file": "DTIC_ADA399011.pdf", "page": 19, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Raman scan spectrum plot"}
+{"sid": "g083", "file": "DTIC_ADA110870.pdf", "page": 182, "kind": "stratum", "pred": 9, "label": "plots", "secondary": ["circuits / diagrams", "photos / figures"], "unsure": true, "note": "F-T plots, block diagram, resonator photo"}
+{"sid": "g084", "file": "DTIC_ADA1000154.pdf", "page": 225, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Stacked sky spectra plots"}
+{"sid": "g085", "file": "DTIC_ADA083704.pdf", "page": 32, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "Short prose, rest of page empty"}
+{"sid": "g086", "file": "DTIC_AD0665465.pdf", "page": 24, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": ["photos / figures"], "unsure": false, "note": "Oscilloscope image photo above prose"}
+{"sid": "g087", "file": "DTIC_ADA196983.pdf", "page": 132, "kind": "uniform", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "Gate counts data table"}
+{"sid": "g088", "file": "DTIC_ADA071452.pdf", "page": 158, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "Ceiling analysis map with stations"}
+{"sid": "g089", "file": "DTIC_ADA321599.pdf", "page": 40, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "Reference list 1-8"}
+{"sid": "g090", "file": "DTIC_ADA292992.pdf", "page": 12, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "Testing procedure prose"}
+{"sid": "g091", "file": "DTIC_ADA125466.pdf", "page": 114, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "Chapter 5 introduction prose"}
+{"sid": "g092", "file": "DTIC_AD0007798.pdf", "page": 14, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "References (a)-(e)"}
+{"sid": "g093", "file": "DTIC_ADA284436.pdf", "page": 124, "kind": "uniform", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Five panels percentage correct vs distance"}
+{"sid": "g094", "file": "DTIC_ADA235019.pdf", "page": 20, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "Composition vs distance plot with inset"}
+{"sid": "g095", "file": "DTIC_ADA158217.pdf", "page": 34, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "Ada package specification, rotated"}
+{"sid": "g096", "file": "DTIC_ADA514215.pdf", "page": 72, "kind": "uniform", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": true, "note": "Error probability derivation, large equations with prose"}
+{"sid": "g097", "file": "DTIC_ADA1000158.pdf", "page": 478, "kind": "stratum", "pred": 10, "label": "plots", "secondary": ["subject text"], "unsure": true, "note": "Solar spectra traces with wavelength axes, prose top"}
+{"sid": "g098", "file": "DTIC_ADA1001096.pdf", "page": 216, "kind": "stratum", "pred": 7, "label": "photos / figures", "secondary": ["subject text"], "unsure": true, "note": "Figure that is French bullet-text slide"}
+{"sid": "g099", "file": "DTIC_ADA235435.pdf", "page": 141, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": ["circuits / diagrams"], "unsure": false, "note": "Two-column prose with crystal geometry drawing"}
+{"sid": "g100", "file": "DTIC_ADA365293.pdf", "page": 83, "kind": "stratum", "pred": 7, "label": "plots", "secondary": ["tables"], "unsure": true, "note": "GPR A-scan waveform below a layer table"}
+{"sid": "g101", "file": "DTIC_ADA093411.pdf", "page": 96, "kind": "uniform", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "two NTDS channel interface block diagrams"}
+{"sid": "g102", "file": "DTIC_AD0004335.pdf", "page": 3, "kind": "stratum", "pred": 4, "label": "subject text", "secondary": ["front matter", "references"], "unsure": false, "note": "journal reprint first page, title, abstract, intro text"}
+{"sid": "g103", "file": "DTIC_ADA069537.pdf", "page": 38, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": ["circuits / diagrams"], "unsure": true, "note": "text with parylene deposition process schematic"}
+{"sid": "g104", "file": "DTIC_ADA1026644.pdf", "page": 35, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": false, "note": "derivation with hyperbolic trig relations"}
+{"sid": "g105", "file": "DTIC_ADA091613.pdf", "page": 63, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "distribution list with addresses and copy counts"}
+{"sid": "g106", "file": "DTIC_ADA126676.pdf", "page": 185, "kind": "uniform", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "rotated data table of extinction coefficients"}
+{"sid": "g107", "file": "DTIC_AD1042220.pdf", "page": 2, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "this page is intentionally blank"}
+{"sid": "g108", "file": "DTIC_ADA1041734.pdf", "page": 52, "kind": "uniform", "pred": 6, "label": "equations", "secondary": [], "unsure": false, "note": "integral equations 3.56 to 3.59"}
+{"sid": "g109", "file": "DTIC_ADA1013037.pdf", "page": 38, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "empty page"}
+{"sid": "g110", "file": "DTIC_ADA425222.pdf", "page": 61, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["photos / figures"], "unsure": false, "note": "three camera images above prose paragraphs"}
+{"sid": "g111", "file": "DTIC_ADA088593.pdf", "page": 395, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "filter output versus time plot"}
+{"sid": "g112", "file": "DTIC_ADA399434.pdf", "page": 15, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": true, "note": "matrices and algorithm text, DUCE algorithm"}
+{"sid": "g113", "file": "DTIC_ADA100148.pdf", "page": 15, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "equipment selection prose with bulleted supplier list"}
+{"sid": "g114", "file": "DTIC_ADA119623.pdf", "page": 34, "kind": "uniform", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "two RMS estimate error tables"}
+{"sid": "g115", "file": "DTIC_ADA186609.pdf", "page": 241, "kind": "uniform", "pred": 1, "label": "mixed", "secondary": ["plots", "subject text", "tables"], "unsure": true, "note": "two-column: table, two response plots, prose"}
+{"sid": "g116", "file": "DTIC_ADA429138.pdf", "page": 24, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": true, "note": "two image frames with pixel axes"}
+{"sid": "g117", "file": "DTIC_ADA086284.pdf", "page": 5, "kind": "uniform", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "DD 1473 report documentation page"}
+{"sid": "g118", "file": "DTIC_ADA243834.pdf", "page": 144, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "VHDL listing"}
+{"sid": "g119", "file": "DTIC_ADA133272.pdf", "page": 155, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "log-log cost curves plot"}
+{"sid": "g120", "file": "DTIC_ADA268448.pdf", "page": 95, "kind": "stratum", "pred": 4, "label": "references", "secondary": ["front matter"], "unsure": false, "note": "acknowledgement then reference list"}
+{"sid": "g121", "file": "DTIC_ADA1034388.pdf", "page": 4, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "DD 1473 with accession stamp"}
+{"sid": "g122", "file": "DTIC_ADA060153.pdf", "page": 79, "kind": "stratum", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "area and perimeter frequency distribution listings"}
+{"sid": "g123", "file": "DTIC_ADA230495.pdf", "page": 144, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "C program listing"}
+{"sid": "g124", "file": "DTIC_ADA289533.pdf", "page": 79, "kind": "uniform", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "empty page with page number"}
+{"sid": "g125", "file": "DTIC_ADA426619.pdf", "page": 5, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "table of contents"}
+{"sid": "g126", "file": "DTIC_ADA399434.pdf", "page": 16, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": false, "note": "matrix forms and rotation parameter definitions"}
+{"sid": "g127", "file": "DTIC_ADA118430.pdf", "page": 19, "kind": "stratum", "pred": 8, "label": "plots", "secondary": ["subject text", "tables"], "unsure": true, "note": "transmittance step plots, caption, text, small table"}
+{"sid": "g128", "file": "DTIC_ADA383159.pdf", "page": 35, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "Visual Basic listing"}
+{"sid": "g129", "file": "DTIC_AD0403781.pdf", "page": 16, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "distribution list, quarterly and final copies"}
+{"sid": "g130", "file": "DTIC_ADA081584.pdf", "page": 1, "kind": "stratum", "pred": 2, "label": "forms", "secondary": ["photos / figures"], "unsure": true, "note": "DTIC microfiche header card with thumbnails"}
+{"sid": "g131", "file": "DTIC_ADA443353.pdf", "page": 14, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "this page intentionally left blank"}
+{"sid": "g132", "file": "DTIC_ADA209969.pdf", "page": 5, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "table of contents continuation"}
+{"sid": "g133", "file": "DTIC_ADA315615.pdf", "page": 1, "kind": "stratum", "pred": 2, "label": "forms", "secondary": ["subject text"], "unsure": false, "note": "SF 298 with abstract text"}
+{"sid": "g134", "file": "DTIC_ADA545910.pdf", "page": 40, "kind": "uniform", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "this page intentionally left blank"}
+{"sid": "g135", "file": "DTIC_AD0377073.pdf", "page": 932, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "two short paragraphs, bleed-through from reverse"}
+{"sid": "g136", "file": "DTIC_ADA562268.pdf", "page": 189, "kind": "uniform", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "bibliography"}
+{"sid": "g137", "file": "DTIC_ADA462997.pdf", "page": 16, "kind": "stratum", "pred": 2, "label": "front matter", "secondary": [], "unsure": false, "note": "list of figures continuation"}
+{"sid": "g138", "file": "DTIC_ADP011777.pdf", "page": 1, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": true, "note": "fully black page, no content visible"}
+{"sid": "g139", "file": "DTIC_ADA297220.pdf", "page": 825, "kind": "uniform", "pred": 8, "label": "mixed", "secondary": ["subject text", "plots", "tables"], "unsure": true, "note": "paper page: text, table, two plots, references"}
+{"sid": "g140", "file": "DTIC_ADB020488.pdf", "page": 11, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "list of tables"}
+{"sid": "g141", "file": "DTIC_ADA303483.pdf", "page": 17, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": true, "note": "appendix title separator page"}
+{"sid": "g142", "file": "DTIC_ADA247836.pdf", "page": 170, "kind": "stratum", "pred": 2, "label": "forms", "secondary": [], "unsure": false, "note": "distribution list"}
+{"sid": "g143", "file": "DTIC_ADA231196.pdf", "page": 129, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "prose with two equations and symbol definitions"}
+{"sid": "g144", "file": "DTIC_ADA311729.pdf", "page": 167, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "empty page with page number"}
+{"sid": "g145", "file": "DTIC_ADA1040876.pdf", "page": 13, "kind": "stratum", "pred": 6, "label": "subject text", "secondary": ["equations"], "unsure": true, "note": "prose with cross-correlation equations"}
+{"sid": "g146", "file": "DTIC_ADA503440.pdf", "page": 8, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": ["subject text"], "unsure": true, "note": "four SAR images with axes and colorbars"}
+{"sid": "g147", "file": "DTIC_ADA355652.pdf", "page": 28, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": false, "note": "derivation, equations 2.66 to 2.71"}
+{"sid": "g148", "file": "DTIC_ADA091994.pdf", "page": 119, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": ["tables"], "unsure": true, "note": "character-printout clutter map figure"}
+{"sid": "g149", "file": "DTIC_AD0009108.pdf", "page": 28, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "confidential report prose on signal detection"}
+{"sid": "g150", "file": "DTIC_ADA330004.pdf", "page": 128, "kind": "stratum", "pred": 5, "label": "subject text", "secondary": ["code"], "unsure": true, "note": "manual prose with state-delta command listings, about half code"}
+{"sid": "g151", "file": "DTIC_ADA021526.pdf", "page": 41, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "engineering drawing of mechanical assembly, cut off at edge"}
+{"sid": "g152", "file": "DTIC_ADA242068.pdf", "page": 9, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "table of contents page v"}
+{"sid": "g153", "file": "DTIC_ADA248371.pdf", "page": 76, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "section 5 prose, finite-element technique"}
+{"sid": "g154", "file": "DTIC_ADA377783.pdf", "page": 14, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose, follow-up statement on ISAR research"}
+{"sid": "g155", "file": "DTIC_ADA443355.pdf", "page": 83, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "list of references 1-10"}
+{"sid": "g156", "file": "DTIC_AD0006725.pdf", "page": 19, "kind": "uniform", "pred": 9, "label": "circuits / diagrams", "secondary": ["tables"], "unsure": false, "note": "dimensioned drawing of aircraft model with small tables"}
+{"sid": "g157", "file": "DTIC_ADA400263.pdf", "page": 3, "kind": "uniform", "pred": 1, "label": "plots", "secondary": ["subject text"], "unsure": true, "note": "probability vs warning time curves plus prose"}
+{"sid": "g158", "file": "DTIC_ADA354324.pdf", "page": 53, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": ["subject text"], "unsure": false, "note": "emitter localization filter block diagram"}
+{"sid": "g159", "file": "DTIC_ADA390708.pdf", "page": 80, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": ["subject text"], "unsure": true, "note": "VLSI layout figure plus section text"}
+{"sid": "g160", "file": "DTIC_ADA456947.pdf", "page": 118, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "this page intentionally left blank"}
+{"sid": "g161", "file": "DTIC_AD0007868.pdf", "page": 143, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "rotated mechanical drawing of precession mechanism"}
+{"sid": "g162", "file": "DTIC_ADA108598.pdf", "page": 9, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "contents page"}
+{"sid": "g163", "file": "DTIC_ADA1004766.pdf", "page": 66, "kind": "stratum", "pred": 6, "label": "equations", "secondary": ["subject text"], "unsure": false, "note": "matrix equations E-5 to E-7, short connecting text"}
+{"sid": "g164", "file": "DTIC_ADA443355.pdf", "page": 6, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "this page intentionally left blank"}
+{"sid": "g165", "file": "DTIC_ADA032001.pdf", "page": 97, "kind": "stratum", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose on vendor device failures"}
+{"sid": "g166", "file": "DTIC_ADA366381.pdf", "page": 139, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "empty page with page number"}
+{"sid": "g167", "file": "DTIC_ADA224094.pdf", "page": 100, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "list of references 1-8"}
+{"sid": "g168", "file": "DTIC_ADA007135.pdf", "page": 115, "kind": "stratum", "pred": 8, "label": "plots", "secondary": [], "unsure": false, "note": "strip-chart step and sinusoidal response traces"}
+{"sid": "g169", "file": "DTIC_ADA481191.pdf", "page": 26, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": ["tables"], "unsure": false, "note": "reconstructed absorption color images, table above"}
+{"sid": "g170", "file": "DTIC_ADA1026930.pdf", "page": 547, "kind": "uniform", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "rotated PL/M compiler listing"}
+{"sid": "g171", "file": "DTIC_ADA1046780.pdf", "page": 75, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": [], "unsure": false, "note": "prose on system model, TRMs, footnote"}
+{"sid": "g172", "file": "DTIC_ADA281052.pdf", "page": 72, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["front matter"], "unsure": true, "note": "safety plan topic outline in appendix"}
+{"sid": "g173", "file": "DTIC_ADA044822.pdf", "page": 30, "kind": "stratum", "pred": 6, "label": "subject text", "secondary": ["equations"], "unsure": true, "note": "prose top half, equations of motion bottom half"}
+{"sid": "g174", "file": "DTIC_ADA427236.pdf", "page": 54, "kind": "uniform", "pred": 10, "label": "photos / figures", "secondary": ["subject text"], "unsure": false, "note": "photos of cell mounting plate"}
+{"sid": "g175", "file": "DTIC_ADA076340.pdf", "page": 36, "kind": "stratum", "pred": 7, "label": "tables", "secondary": ["equations"], "unsure": true, "note": "table of regression formulas with ESE values"}
+{"sid": "g176", "file": "DTIC_ADA1007767.pdf", "page": 56, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "pipe arithmetic block diagram, rotated"}
+{"sid": "g177", "file": "DTIC_ADA186104.pdf", "page": 377, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["references"], "unsure": true, "note": "conclusions column plus reference list column"}
+{"sid": "g178", "file": "DTIC_AD0703279.pdf", "page": 6, "kind": "stratum", "pred": 1, "label": "front matter", "secondary": ["subject text"], "unsure": true, "note": "summary page in roman-numbered front pages"}
+{"sid": "g179", "file": "DTIC_ADA257835.pdf", "page": 73, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "list of references, bracket keys"}
+{"sid": "g180", "file": "DTIC_ADA1000155.pdf", "page": 1432, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "prose with signal-to-noise equation"}
+{"sid": "g181", "file": "DTIC_ADA274140.pdf", "page": 95, "kind": "stratum", "pred": 7, "label": "tables", "secondary": ["subject text"], "unsure": false, "note": "table of image file names and IQ codes"}
+{"sid": "g182", "file": "DTIC_ADA149314.pdf", "page": 30, "kind": "uniform", "pred": 6, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "prose on noise models with numbered equations"}
+{"sid": "g183", "file": "DTIC_ADA477026.pdf", "page": 20, "kind": "uniform", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "presentation slide with ionosphere color maps"}
+{"sid": "g184", "file": "DTIC_ADA080839.pdf", "page": 494, "kind": "stratum", "pred": 9, "label": "circuits / diagrams", "secondary": [], "unsure": false, "note": "flowchart of PCB tester parameter checks"}
+{"sid": "g185", "file": "DTIC_ADA223845.pdf", "page": 388, "kind": "stratum", "pred": 4, "label": "mixed", "secondary": ["references", "subject text", "photos / figures"], "unsure": true, "note": "figure, discussion text, acknowledgements, references in similar areas"}
+{"sid": "g186", "file": "DTIC_ADA429976.pdf", "page": 98, "kind": "stratum", "pred": 11, "label": "blank", "secondary": [], "unsure": false, "note": "this page intentionally left blank"}
+{"sid": "g187", "file": "DTIC_ADA177355.pdf", "page": 70, "kind": "stratum", "pred": 5, "label": "code", "secondary": [], "unsure": false, "note": "CALL CREATE_EVC program listing"}
+{"sid": "g188", "file": "DTIC_ADA439080.pdf", "page": 169, "kind": "uniform", "pred": 10, "label": "plots", "secondary": ["subject text", "photos / figures"], "unsure": true, "note": "3D impedance plots and photo, with prose"}
+{"sid": "g189", "file": "DTIC_ADA148465.pdf", "page": 25, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["equations"], "unsure": false, "note": "journal page with propositions and proofs"}
+{"sid": "g190", "file": "DTIC_AD0003890.pdf", "page": 104, "kind": "uniform", "pred": 3, "label": "blank", "secondary": ["front matter"], "unsure": true, "note": "near-empty appendix II divider title page"}
+{"sid": "g191", "file": "DTIC_ADA430002.pdf", "page": 48, "kind": "stratum", "pred": 11, "label": "front matter", "secondary": [], "unsure": false, "note": "last two entries of list of figures"}
+{"sid": "g192", "file": "DTIC_ADA272017.pdf", "page": 96, "kind": "uniform", "pred": 1, "label": "subject text", "secondary": ["circuits / diagrams", "plots"], "unsure": false, "note": "two-column prose with trap drawing and fluorescence plot"}
+{"sid": "g193", "file": "DTIC_AD0695492.pdf", "page": 113, "kind": "uniform", "pred": 7, "label": "tables", "secondary": [], "unsure": false, "note": "small table of flow damage in fluids"}
+{"sid": "g194", "file": "DTIC_ADA085847.pdf", "page": 67, "kind": "stratum", "pred": 10, "label": "photos / figures", "secondary": [], "unsure": false, "note": "two photos of controller breadboard equipment"}
+{"sid": "g195", "file": "DTIC_ADA162898.pdf", "page": 266, "kind": "stratum", "pred": 4, "label": "references", "secondary": [], "unsure": false, "note": "references 25-29, rest of page empty"}
+{"sid": "g196", "file": "DTIC_ADA510033.pdf", "page": 75, "kind": "stratum", "pred": 7, "label": "subject text", "secondary": ["tables"], "unsure": true, "note": "table of XOR counts top, prose below"}
+{"sid": "g197", "file": "DTIC_ADA092515.pdf", "page": 49, "kind": "stratum", "pred": 7, "label": "subject text", "secondary": [], "unsure": false, "note": "conclusions prose on gyro tests"}
+{"sid": "g198", "file": "DTIC_ADA318742.pdf", "page": 144, "kind": "stratum", "pred": 7, "label": "tables", "secondary": ["subject text"], "unsure": false, "note": "linearity coefficient table, short text below"}
+{"sid": "g199", "file": "DTIC_ADA1041636.pdf", "page": 7, "kind": "stratum", "pred": 3, "label": "front matter", "secondary": [], "unsure": false, "note": "table of contents continued"}

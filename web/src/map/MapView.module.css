@@ -198,3 +198,79 @@
   padding: 0 var(--space-1);
   font-size: 0.9em;
 }
+
+/* page-type scores on the selection card (page-type v1 §6.3a) */
+.scores {
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.scores caption {
+  margin: 0 0 var(--space-1);
+  text-align: left;
+}
+
+.scores th,
+.scores td {
+  padding: 0 var(--space-1) 0 0;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.scores td:nth-child(3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreBar {
+  width: 90px;
+}
+
+.scoreBar span {
+  display: block;
+  height: 8px;
+  min-width: 1px;
+  border: 1px solid var(--rule);
+  box-sizing: border-box;
+}
+
+.scorePrimary th,
+.scorePrimary td {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* page-type chips in the topics panel (page-type v1 §6.3) */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  font: inherit;
+  font-size: 0.85em;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--rule);
+}

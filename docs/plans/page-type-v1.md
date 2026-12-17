@@ -44,6 +44,20 @@ flowchart LR
 
 ## 2. The category list
 
+> **As decided after G1 (2026-12-16, run doc `docs/runs/page-type/README.md`):** the
+> published field v1 has 7 primary types: 1 subject text, 2 forms / front matter,
+> 3 references, 4 code, 5 tables, 6 figure (plots, circuits/diagrams, photos), 7 blank;
+> 0 unknown.
+>
+> - "Equations" is a flag (bit 11), not a primary type.
+> - "OCR noise" is the flag "bad text layer" (bit 15).
+> - "Mixed" is not a type: a page with several types carries flags.
+> - The type comes from a classifier trained on labeled pages (model r2), not from the
+>   rules of §3.3.
+> - The 12 score bytes keep the fine classes.
+>
+> The rest of this section is the first draft.
+
 One primary type per page (4 bits) plus a flag for each type that the rules also find on
 the page (12 bits). Together they are one `u16`.
 
