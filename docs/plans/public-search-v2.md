@@ -279,7 +279,7 @@ The \$10 pdf-rag budget covers it. A WAF, if needed later, adds about \$5–7.
 | Q2 | Language: Lambda and worker | **default taken (2026-12-16): Python for both**, copied from roman's `cloud/api` and `cloud-worker` |
 | Q3 | Anonymous tier at launch | **decided (user, 2026-12-16): yes**, "I just want to see how the traffic is"; the capacity fix (5f) follows |
 | Q4 | Who gets member accounts | **default taken: none at launch**; the user invites per person later (roman's flow) |
-| Q5 | Query log retention (v1 D7) and a notice | **default taken: 90 days** for anonymous records (S3 lifecycle), owner records kept; a one-line notice under the search box that searches are logged |
+| Q5 | Query log retention (v1 D7) and a notice | ~~default taken: 90 days for anonymous records (S3 lifecycle)~~ **changed (user, 2026-12-17): unlimited retention** for all records, old versions included ("the data is more valuable than deleting it gains"); a one-line notice under the search box that searches are logged |
 
 ## 9. Superseded in public-search-v1
 
