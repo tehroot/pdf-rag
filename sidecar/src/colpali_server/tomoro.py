@@ -23,9 +23,14 @@ sequence instead of grid-pooling (see ``pooling.bucket_pool``).
 
 from __future__ import annotations
 
+import threading
+
 from typing import TYPE_CHECKING, Any
 
 from .config import Settings
+
+# One lock per process: the query path of the handle shares one tokenizer.
+_TOKENIZER_LOCK = threading.Lock()
 
 if TYPE_CHECKING:
     from PIL.Image import Image
@@ -105,7 +110,11 @@ class TomoroColQwen3Handle:
     def embed_query(self, query: str) -> list[list[float]]:
         import torch
 
-        batch = self._processor.process_texts(texts=[query]).to(self._device)
+        # The tokenizer is not safe for parallel use (fast tokenizers: "Already borrowed");
+        # the forward pass is. Lock only the tokenizer step (query_concurrency > 1).
+        with _TOKENIZER_LOCK:
+            batch = self._processor.process_texts(texts=[query])
+        batch = batch.to(self._device)
         with torch.no_grad():
             out = self._model(**batch)
         return _embeddings_of(out).detach().to("cpu").float().tolist()[0]
