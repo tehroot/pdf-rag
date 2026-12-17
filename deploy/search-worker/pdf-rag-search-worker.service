@@ -19,11 +19,10 @@ Environment=HOME=/var/lib/pdf-rag-search-worker
 # PDF_RAG_JOBS_TABLE, PDF_RAG_SITE_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 # (IAM user pdf-rag-search-worker). root:root, mode 0600: systemd reads it before it drops to User=.
 EnvironmentFile=/etc/pdf-rag/search-worker.env
-# --slots 20 (2026-12-17, the user: "go 20"; the code default is 2). 4 slots: the C240 stayed at CPU
-# avg 5 %, md127 util <= 2 %, and the run time per job did not grow. The v2 route bursts can send at
-# most about 13 jobs at once, so slots above 13 stay idle until the route limits rise.
-# Rollback: --slots 4.
-ExecStart=/opt/pdf-rag-search-worker/.venv/bin/pdf-rag-search-worker --name c240 --search-url http://127.0.0.1:8085 --slots 20
+# --slots 40 (limits v3 §4): the v3 bursts (search 100, page 200) send many jobs at once; at search
+# 2/s + new pages + overlays about 24 jobs run at once. 20 slots: CPU avg 5 %, max 32 %.
+# Rollback: --slots 20 (and TasksMax 64).
+ExecStart=/opt/pdf-rag-search-worker/.venv/bin/pdf-rag-search-worker --name c240 --search-url http://127.0.0.1:8085 --slots 40
 Restart=on-failure
 RestartSec=30
 Nice=5
@@ -31,7 +30,8 @@ Nice=5
 # a page PNG of a few MB).
 MemoryHigh=256M
 MemoryMax=384M
-TasksMax=64
+# Each job has 2 threads (the slot and its lease renewal): 40 slots = about 82 threads.
+TasksMax=128
 # --- sandbox (as roman-cloud-worker) ---
 NoNewPrivileges=yes
 CapabilityBoundingSet=

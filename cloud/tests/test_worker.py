@@ -322,3 +322,36 @@ def test_finish_after_a_lost_answer_is_true_and_releases_once(aws):
     assert aws.counter(jobs.QUEUE_SHARED[0]) == 0
     # another run's end is still "lost" (the fencing test covers the full path)
     assert aws.finish(run, "other", run["attempts"], "done", time.time(), result="{}") is False
+
+
+# --- limits v3 §4/§5: the larger poll and the conflict log lines ---------------------------------
+def test_poll_again_soon_after_a_full_poll_with_free_slots(aws, w, monkeypatch):
+    monkeypatch.setattr(worker, "POLL_LIMIT", 3)
+    for i in range(5):
+        enqueue(aws, "search", {"query": f"x{i}"})
+    w.slots = __import__("threading").BoundedSemaphore(10)
+    w.slot_count = 10
+    monkeypatch.setattr(w.pool, "submit", lambda fn, item: None)  # claim only; do not run
+    assert w.poll_once() == 3 and w.last_poll_full is True
+    assert w.next_wait() == worker.REPOLL_S
+    w.last_poll_full = False
+    assert worker.POLL_S * 0.8 <= w.next_wait() <= worker.POLL_S * 1.2
+
+
+def test_no_quick_repoll_without_a_free_slot(aws, w):
+    w.last_poll_full = True
+    w.running = {f"j{i}" for i in range(w.slot_count)}
+    assert w.next_wait() >= worker.POLL_S * 0.8
+
+
+def test_finish_conflict_writes_a_log_line(aws, w, monkeypatch, caplog):
+    it = enqueue(aws, "search", {"query": "x"})
+    _flaky_tx(monkeypatch, aws, 1)
+    with caplog.at_level("WARNING", logger="pdfrag_cloud.aws"):
+        assert w.run(claim(aws, w, it["id"])) == "done"
+    lines = [json.loads(r.getMessage()) for r in caplog.records if r.name == "pdfrag_cloud.aws"]
+    assert lines == [{"conflict": "tx", "op": "finish", "try": 1, "final": False}]
+
+
+def test_queue_cap_v3():
+    assert jobs.QUEUE_SHARED[1] == 128 and worker.POLL_LIMIT == 50
