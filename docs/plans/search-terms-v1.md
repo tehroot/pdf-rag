@@ -111,7 +111,7 @@ flowchart LR
   LS --> SB[Search form]
   SB -->|"② POST /api/search<br/>{query, ..., terms: terms-v1}"| CF[CloudFront]
   CF --> L["③ API Lambda<br/>marked, or account record current?<br/>no → 403 terms_required"]
-  L -->|"one transaction: quota + queue + job<br/>(+ account record, signed in, first time)"| D[("pdf-rag-jobs<br/>job item: spec.terms<br/>terms#u#&lt;sub&gt;: version, time")]
+  L -->|"one transaction: quota + queue + job<br/>(+ account record, signed in, first time)"| D[("pdf-rag-jobs<br/>job item: spec.terms<br/>terms#u#&lt;sub&gt;#&lt;version&gt;: time")]
   D --> W["④ Home worker<br/>log record: terms, terms_source"]
   D --> H
   L -.->|403 terms_required| G
@@ -122,7 +122,7 @@ flowchart LR
 | ① Gate | the version id, the short text, the `/terms` route | the logging notice line under the search box | the panel, the `/terms` page, the stored acceptance in the browser |
 | ② Mark | the accepted version | `PublicSearchRequest` = `query`, `kb`, `top_k`, `mode` (`additionalProperties: false`) | the body field `terms` |
 | ③ API check | the accepted versions; the account record | the request schema check, the submit transaction, `health` | env `TERMS_VERSIONS`, `TERMS_REQUIRED`; error `terms_required` (403); the account record write inside the submit transaction; `terms_accepted` in the health answer |
-| Account record | a key per account | the table `pdf-rag-jobs` (key `id`), owner key `u#<sub>` | item `terms#u#<sub>` = `{version, accepted_at}`, no TTL |
+| Account record | a key per account and version | the table `pdf-rag-jobs` (key `id`), owner key `u#<sub>` | item `terms#u#<sub>#<version>` = `{version, accepted_at}`, no TTL; `accepted_at` set once (`if_not_exists`) |
 | ④ Evidence | the version in the job spec | `log_record` | the fields `terms` and `terms_source` (`request` or `account`) in each log record |
 
 ## 4. Web (worker B)
@@ -207,14 +207,14 @@ used. Anonymous callers need the field on every search: there is no per-network 
   makes no job.
 - `TERMS_VERSIONS` (env, comma list): the versions that the API accepts; the first is the
   current one. `TERMS_REQUIRED` (env, `true`/`false`): refuse unmarked searches.
-- Cost: one consistent `GetItem` of `terms#u#<sub>` per signed-in search and per signed-in
+- Cost: one consistent `GetItem` of `terms#u#<sub>#<version>` per signed-in search and per signed-in
   health call. Anonymous calls read nothing new.
 
 ### 5.3 Where the account acceptance is stored (options)
 
 | Option | Where | Who writes, how | How the web reads it | Cost, weak points |
 |---|---|---|---|---|
-| **S1 (recommended)** | item `terms#u#<sub>` in `pdf-rag-jobs` (`{version, accepted_at}`, no TTL) | the API, inside the submit transaction of the first marked search; refused search = nothing written | `GET /api/health` adds `terms_accepted` | no new route, no route-budget change, no new table; the Lambda role already writes the table |
+| **S1 (recommended)** | item `terms#u#<sub>#<version>` in `pdf-rag-jobs` (`{version, accepted_at}`, no TTL; one per version, so an old acceptance is kept; `accepted_at` = the first time, `if_not_exists`) | the API, inside the submit transaction of the first marked search; refused search = nothing written | `GET /api/health` adds `terms_accepted` | no new route, no route-budget change, no new table; the Lambda role already writes the table |
 | S2 | the same item | a new route `POST /api/terms` (accept without a search) | the same health field | a share of the route budget (Σ 38.6 ≤ 40, api-limits-v2), infra (C), contract; an acceptance can exist with no search |
 | S3 | a Cognito custom attribute `custom:terms_version` | the Lambda (`AdminUpdateUserAttributes`) or the browser (needs the `aws.cognito.signin.user.admin` scope) | the ID token after a refresh | a user pool schema change (a custom attribute cannot be removed); the access token that the API reads does not carry custom attributes, so the API needs `AdminGetUser` per search; more IAM |
 

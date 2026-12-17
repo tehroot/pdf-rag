@@ -23,8 +23,8 @@ def spec_of(cloud, jid: str) -> dict:
     return json.loads(cloud.get_job(jid)["spec"])
 
 
-def record(cloud, owner: str) -> dict | None:
-    return cloud.table.get_item(Key={"id": jobs.terms_key(owner)}, ConsistentRead=True).get("Item")
+def record(cloud, owner: str, version: str = "terms-v1") -> dict | None:
+    return cloud.table.get_item(Key={"id": jobs.terms_key(owner, version)}, ConsistentRead=True).get("Item")
 
 
 def nothing_written(cloud, owner: str, tier: str = "anonymous") -> bool:
@@ -105,6 +105,16 @@ def test_a_second_marked_search_does_not_rewrite_the_record(lam, required):
     assert record(lam, "u#abc-123")["accepted_at"] == first
 
 
+def test_two_writes_of_one_acceptance_keep_the_first_time(lam):
+    """Two first searches at once both carry the record write: if_not_exists keeps the first time."""
+    for i, t in enumerate((1000.0, 2000.0)):
+        item = jobs.new_job("search", {"query": "x"}, jobs.TIERS["owner"], "u#abc-123", t, None)
+        assert lam.submit(item, (jobs.quota_key("owner", "s", "u#abc-123", t), 10), jobs.QUEUE_OWNER, t,
+                          terms="terms-v1") == "ok", i
+    rec = record(lam, "u#abc-123")
+    assert float(rec["accepted_at"]) == 1000.0 and rec["version"] == "terms-v1"
+
+
 def test_a_refused_search_writes_no_account_record(lam, required, monkeypatch):
     monkeypatch.setenv("LIMIT_OWNER_SEARCHES", "0")
     code, body, _ = call(ev("POST", "/api/search", {"query": "x", "terms": "terms-v1"}, auth=OWNER))
@@ -119,7 +129,8 @@ def test_a_new_version_asks_the_account_again(lam, required, monkeypatch):
     assert call(ev("POST", "/api/search", {"query": "y"}, auth=OWNER))[0] == 403
     assert call(ev("POST", "/api/search", {"query": "y", "terms": "terms-v1"}, auth=OWNER))[0] == 403
     assert call(ev("POST", "/api/search", {"query": "y", "terms": "terms-v2"}, auth=OWNER))[0] == 202
-    assert record(lam, "u#abc-123")["version"] == "terms-v2"
+    assert record(lam, "u#abc-123", "terms-v2")["version"] == "terms-v2"
+    assert record(lam, "u#abc-123", "terms-v1") is not None          # the old acceptance is kept
     assert call(ev("GET", "/api/health", auth=OWNER))[1]["terms_accepted"] == "terms-v2"
 
 
