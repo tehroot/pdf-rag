@@ -19,6 +19,11 @@
           "query": {
             "$ref": "#/components/schemas/SearchRequest/properties/query"
           },
+          "terms": {
+            "description": "The version of the search terms that the caller accepted (plan search-terms-v1).\nThe broker keeps it in the search log record. Not sent to server-search.\n",
+            "pattern": "^terms-v[0-9]{1,4}$",
+            "type": "string"
+          },
           "top_k": {
             "$ref": "#/components/schemas/SearchRequest/properties/top_k"
           }
@@ -87,5 +92,5 @@
     1024
   ],
   "source": "openapi/search-v1.yaml",
-  "version": "1.0.0-draft.6"
+  "version": "1.0.0-draft.7"
 }

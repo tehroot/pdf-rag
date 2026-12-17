@@ -157,6 +157,10 @@ export class ApiStack extends Stack {
         WAIT_S: '8',
         PAGE_WAIT_S: '2',
         OVERLAY_WAIT_S: '2',
+        // Search terms (docs/plans/search-terms-v1.md §5-§6): the versions the API accepts, and
+        // whether a search without one is refused. 'false' until the web gate is live (step 4).
+        TERMS_VERSIONS: 'terms-v1',
+        TERMS_REQUIRED: 'false',
       },
     });
 

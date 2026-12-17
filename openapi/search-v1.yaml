@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: pdf-rag public search
-  version: 1.0.0-draft.6
+  version: 1.0.0-draft.7
   summary: Public search contract (C1). The one source for server-search, the broker and web/.
   description: |
     DRAFT 2 (2026-12-15, worker B, phase P2). Draft 1 accepted by the coordinator
@@ -37,6 +37,13 @@ info:
 
     Draft 6 (2026-12-16, worker B, P5 step 5b, public-search-v2 §2a): `top_k` 1–100,
     up to 100 hits, and `visual_depth` in the search response.
+
+    Draft 7 (2026-12-17, worker B, plan search-terms-v1): the search terms. `terms` in
+    `PublicSearchRequest` (the version of the search terms that the caller accepted),
+    `terms_accepted` in `BrokerHealth` (a signed-in account's recorded acceptance), and
+    403 `terms_required`: the broker refuses a search that has no accepted version (no
+    `terms`, and for a signed-in caller no account acceptance), or that has a version it
+    does not accept. A refused search uses no quota and makes no job.
 
     Owner routes are not in this file (`openapi/owner-v1.yaml`, §5.2).
     The heat export (§3.5) is added in P4.
@@ -236,6 +243,12 @@ components:
         kb: { $ref: '#/components/schemas/SearchRequest/properties/kb' }
         top_k: { $ref: '#/components/schemas/SearchRequest/properties/top_k' }
         mode: { $ref: '#/components/schemas/SearchRequest/properties/mode' }
+        terms:
+          description: |
+            The version of the search terms that the caller accepted (plan search-terms-v1).
+            The broker keeps it in the search log record. Not sent to server-search.
+          type: string
+          pattern: '^terms-v[0-9]{1,4}$'
 
     SearchRequest:
       description: |
@@ -592,6 +605,13 @@ components:
             searches: { type: integer, minimum: 0 }
             pages: { type: integer, minimum: 0 }
         reset_at: { type: integer, minimum: 0, description: 'Next 00:00 UTC, Unix epoch seconds.' }
+        terms_accepted:
+          description: |
+            Signed-in callers: the search-terms version that the account accepted, when the
+            broker still accepts that version; else null. Always null for anonymous callers.
+            Absent from a broker before draft 7.
+          type: [string, 'null']
+          pattern: '^terms-v[0-9]{1,4}$'
 
     Error:
       type: object
@@ -606,7 +626,7 @@ components:
             code:
               type: string
               # Codes that only the broker (pdf-rag-api Lambda) sends; server-search never does.
-              x-broker-only: [unauthorized, quota_exceeded, home_offline]
+              x-broker-only: [unauthorized, quota_exceeded, home_offline, terms_required]
               enum:
                 - bad_request
                 - query_empty
@@ -625,6 +645,7 @@ components:
                 - unauthorized
                 - quota_exceeded
                 - home_offline
+                - terms_required
             message:
               description: A fixed text per code. Never an exception message, a host name or a path.
               type: string
