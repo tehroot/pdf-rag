@@ -155,3 +155,29 @@ export type PageWidth = 256 | 512 | 1024
 export function pageUrl(docId: string, page: number, width: PageWidth): string {
   return `${API}/page/${docId}/${page}?w=${width}`
 }
+
+/**
+ * The immutable copy of a page image (`/pages/<doc>/<page>/<w>.png`, CloudFront → S3) for a
+ * broker page URL from pageUrl(), or null for any other URL (plan page-direct-v1).
+ */
+export function pageCopyUrl(src: string): string | null {
+  const m = /^\/api\/page\/([0-9a-f-]{36})\/([1-9][0-9]{0,5})\?w=(256|512|1024)$/.exec(src)
+  return m ? `/pages/${m[1]}/${m[2]}/${m[3]}.png` : null
+}
+
+/**
+ * Load the copy directly, with no broker call (plan page-direct-v1): the final URL, or null when
+ * there is no usable copy (403 or 404 while the copy does not exist yet, any other status, a
+ * network fault, or a body that is not an image, such as an HTML fallback page). On null the
+ * caller uses the broker path (pageFetch with a page-request slot).
+ */
+export async function pageCopyFetch(url: string): Promise<{ url: string } | null> {
+  try {
+    const res = await fetch(url)
+    if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) return null
+    await res.blob()
+    return { url: res.url || url }
+  } catch {
+    return null
+  }
+}
