@@ -47,6 +47,7 @@ export async function failure(res: Response): Promise<ApiFailure> {
     const e = body.error
     if (e?.code) {
       if (e.code === 'unauthorized') reportTokenRefused()
+      if (e.code === 'rate_limited') pauseApi(retryAfter ?? RATE_LIMIT_PAUSE_S)
       return new ApiFailure(res.status, e.code, e.message, {
         limit: e.limit ?? null,
         resetAt: e.reset_at ?? null,
@@ -70,7 +71,43 @@ export function throttleDelayMs(f: ApiFailure, random: () => number = Math.rando
 
 const networkFailure = () => new ApiFailure(0, 'network', 'The search service did not answer.')
 
+/**
+ * 429 rate_limited (plan waf-rate-limit-v1): the site's WAF rate rules on /api/* block an address
+ * while its requests of the last 60 s, the blocked ones too, are over the limit. So after one
+ * rate_limited answer this tab sends NO /api/ request until Retry-After (a fixed 70 s) has passed;
+ * a request in that time gets the same answer from here, without the network. /pages/ and /map/
+ * are not covered: cached page copies and the map still load.
+ */
+export const RATE_LIMIT_PAUSE_S = 70
+let pausedUntil = 0
+
+export function pauseApi(seconds: number, now = Date.now()): void {
+  pausedUntil = Math.max(pausedUntil, now + seconds * 1000)
+}
+
+/** Seconds left of the pause (rounded up), or 0. */
+export function apiPauseLeft(now = Date.now()): number {
+  return Math.max(0, Math.ceil((pausedUntil - now) / 1000))
+}
+
+/** For tests. */
+export function resetApiPause(): void {
+  pausedUntil = 0
+}
+
+/** The answer of a request that the pause holds back: the same body as the WAF's. */
+function pausedResponse(left: number): Response {
+  return new Response(
+    JSON.stringify({
+      error: { code: 'rate_limited', message: 'Too many requests from your address. Wait and try again.' },
+    }),
+    { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(left) } },
+  )
+}
+
 async function send(input: string, init: RequestInit = {}): Promise<Response> {
+  const left = apiPauseLeft()
+  if (left > 0) return pausedResponse(left)
   let token: string | null
   try {
     token = await accessToken()
@@ -94,7 +131,11 @@ const jobDeps = {
   jobError: (e: { code: ErrorCode; message: string }) => new ApiFailure(500, e.code, e.message),
   network: networkFailure,
   timeout: () => new ApiFailure(0, 'timeout', `No answer after ${JOB_TIME_CAP_MS / 1000} s.`),
-  retryWait: (e: Error) => (e instanceof ApiFailure && e.code === 'throttled' ? throttleDelayMs(e) : null),
+  // a throttled poll: again after a short wait; rate_limited: after the pause (the job keeps running)
+  retryWait: (e: Error) =>
+    e instanceof ApiFailure && (e.code === 'throttled' || e.code === 'rate_limited')
+      ? throttleDelayMs(e)
+      : null,
 }
 
 export interface CallOptions {
@@ -139,6 +180,8 @@ export async function health(signal?: AbortSignal): Promise<BrokerHealth> {
  * until it answers, even when the person scrolls the thumbnail away.
  */
 export async function pageFetch(src: string): Promise<{ url: string } | ApiFailure> {
+  const left = apiPauseLeft()
+  if (left > 0) return failure(pausedResponse(left))
   try {
     const res = await fetch(src)
     if (!res.ok) return await failure(res)
@@ -171,9 +214,11 @@ export function pageCopyUrl(src: string): string | null {
  * network fault, or a body that is not an image, such as an HTML fallback page). On null the
  * caller uses the broker path (pageFetch with a page-request slot).
  */
-export async function pageCopyFetch(url: string): Promise<{ url: string } | null> {
+export async function pageCopyFetch(url: string): Promise<{ url: string } | ApiFailure | null> {
   try {
     const res = await fetch(url)
+    // a 429 (not expected: the rate rules cover /api/* only) is never answered with a broker call
+    if (res.status === 429) return failure(res)
     if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) return null
     await res.blob()
     return { url: res.url || url }

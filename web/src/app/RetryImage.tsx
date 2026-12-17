@@ -8,9 +8,10 @@ import styles from './RetryImage.module.css'
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000]
 
 /**
- * A busy answer (503 busy while the page copy is made, or API Gateway's 429 at the site-wide
- * page limit of about 1 request/s) is retried until this time from the first try, at the last
- * step (8 s) when the steps run out: a deep grid waits for its turn instead of failing.
+ * A busy answer (503 busy while the page copy is made, API Gateway's 429 at the site-wide page
+ * limit, or the WAF's 429 rate_limited, which also pauses all /api/ calls of the tab for its
+ * Retry-After) is retried until this time from the first try, never before its Retry-After, at
+ * the last step (8 s) when the steps run out: a deep grid waits for its turn instead of failing.
  */
 const BUSY_BUDGET_MS = 60_000
 
@@ -92,7 +93,9 @@ export function RetryImage({ src, wrap, className, width, priority = 0, ...rest 
     if (copy)
       void pageCopyFetch(copy).then((r) => {
         if (!mounted) return
-        if (r) setShown({ key, url: r.url })
+        if (r instanceof ApiFailure)
+          settle(r) // a 429: wait, no broker call
+        else if (r) setShown({ key, url: r.url })
         else viaBroker()
       })
     else viaBroker()

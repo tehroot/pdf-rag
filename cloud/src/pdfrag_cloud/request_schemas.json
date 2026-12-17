@@ -92,5 +92,5 @@
     1024
   ],
   "source": "openapi/search-v1.yaml",
-  "version": "1.0.0-draft.7"
+  "version": "1.0.0-draft.8"
 }
