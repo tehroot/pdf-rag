@@ -395,6 +395,38 @@ test('list and grid at depth 100: virtualized rows, lazy thumbnails, keyboard sw
   await expect(page).not.toHaveURL(/view=/)
 })
 
+test('a result click while the map URL write waits opens the page and stays there', async ({
+  page,
+  browserName,
+}) => {
+  // CPU throttling is a Chromium (CDP) feature
+  test.skip(browserName !== 'chromium', 'needs CDP')
+  await mockApi(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/?q=infrared')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  const rows = page.locator('ol li[data-rank]')
+  await expect(rows).toHaveCount(3)
+  const page2 = new RegExp('/page/0a0b0c0d-1111-5222-8333-444455556666/1\\?')
+  // A slow CPU makes the route render late: the map's 400 ms URL write can then fire after the
+  // URL is /page/... and before the search page unmounts (BrowserRouter renders in a transition).
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  for (let i = 0; i < 3; i++) {
+    const box = (await map.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.wheel(0, i % 2 ? 150 : -150) // a new map view: its URL write waits 400 ms
+    await rows.nth(1).getByRole('link', { name: 'Infrared focal plane arrays' }).click()
+    await expect(page).toHaveURL(page2)
+    // longer than the URL write delay: the page view must stay
+    await page.waitForTimeout(1200)
+    await expect(page).toHaveURL(page2)
+    await page.goBack()
+    await expect(rows).toHaveCount(3)
+  }
+})
+
 test('the map is resizable (drag, keys, double click) and expands to the full width', async ({ page }) => {
   await mockApi(page, { search: [200, 'search-map.json'] })
   await page.setViewportSize({ width: 1280, height: 800 })
