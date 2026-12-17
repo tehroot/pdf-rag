@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { SearchResponse } from '../api/types'
 import {
+  namedTopic,
   pageOf,
   pickGeneration,
   topicLabel,
@@ -15,7 +16,7 @@ import {
   usePageTypeAddon,
   useRelations,
 } from './data'
-import type { MapLabel } from './labels'
+import { typeSwatch, type MapLabel } from './labels'
 import { loadAllPageTypes, loadPageScoreShard, loadPageTypeShard } from './m7data'
 import {
   pageTypeMatcher,
@@ -144,19 +145,41 @@ export function MapPane(props: {
   const meta = gen.data?.meta
   const regionNames = useMemo(
     (): MapLabel[] =>
-      (names?.regions ?? []).flatMap((r) =>
-        r.center ? [{ text: r.name, x: r.center[0], y: r.center[1], weight: r.pages }] : [],
-      ),
+      names
+        ? names.regions.flatMap((r) =>
+            r.center
+              ? [
+                  {
+                    text: r.name,
+                    x: r.center[0],
+                    y: r.center[1],
+                    weight: r.pages,
+                    swatch: typeSwatch(r.type, names),
+                  },
+                ]
+              : [],
+          )
+        : [],
     [names],
   )
+  // topic names on the map: subject terms only (the type is the swatch colour)
   const topicNames = useMemo(
     (): MapLabel[] =>
       names && meta
-        ? meta.topics.flatMap((t) =>
-            t.center
-              ? [{ text: topicLabel(meta, t.id, names), x: t.center[0], y: t.center[1], weight: t.size }]
-              : [],
-          )
+        ? meta.topics.flatMap((t) => {
+            const n = namedTopic(names, t.id)
+            return t.center
+              ? [
+                  {
+                    text: n?.name ?? topicLabel(meta, t.id),
+                    x: t.center[0],
+                    y: t.center[1],
+                    weight: t.size,
+                    swatch: typeSwatch(n?.type, names),
+                  },
+                ]
+              : []
+          })
         : [],
     [names, meta],
   )

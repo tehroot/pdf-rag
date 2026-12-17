@@ -48,7 +48,7 @@ async function mockMap(page: Page, current = 't0') {
 /** names.json of t0 (page-type add-on, plan page-type-v1 §5.1) */
 const T0_NAMES = JSON.parse(fixture('map/t0/names.json').toString()) as {
   types: { code: number; name: string; pages: number }[]
-  topics: { name: string }[]
+  topics: { name: string; type: string | null }[]
 }
 
 /** The screen point of a map-space position, from the view on the map element. */
@@ -218,7 +218,9 @@ test('a dot: hover shows its topic; a click selects it (ring, card with accessio
   await expect(map).toHaveAttribute('data-generation', 't0')
   const p = await screenPoint(map, 0.6, 0.35)
   // t0 has names.json (page-type add-on): the hover label is the topic name
-  const terms = new Set(T0_NAMES.topics.map((t) => t.name))
+  const terms = new Set(
+    T0_NAMES.topics.map((t) => (t.type && t.type !== t.name ? `${t.name} · ${t.type}` : t.name)),
+  )
 
   // hover: the topic label
   await expect(async () => {
@@ -659,6 +661,8 @@ test('page-type add-on: region names zoomed out, topic names zoomed in; no CMPT 
   const map = page.getByTestId('map')
   await expect(map).toHaveAttribute('data-names', 'regions')
   expect(await page.evaluate(() => (window as { __tilesAtNames?: number }).__tilesAtNames)).toBeGreaterThan(0)
+  // the names grow with the zoom (12 px at zoom 0)
+  await expect(map).toHaveAttribute('data-name-size', '12.0')
   expect(Number(await map.getAttribute('data-name-count'))).toBeGreaterThan(0)
   await expect
     .poll(() => requests.filter((r) => r.startsWith('t0/tiles/') && r.endsWith('.bin')).length)
@@ -667,10 +671,15 @@ test('page-type add-on: region names zoomed out, topic names zoomed in; no CMPT 
   // gate G2: the first view loads no page-type shard and no score shard
   expect(pageTypeRequests(requests)).toEqual([])
 
-  await page.goto('/?mx=0.5&my=0.5&mz=3')
+  await page.goto('/?mx=0.5&my=0.5&mz=1')
+  await expect(map).toHaveAttribute('data-names', 'regions')
+  await expect(map).toHaveAttribute('data-name-size', '20.0')
+  // only names in the view are placed: center on topic 5 (0.60, 0.36)
+  await page.goto('/?mx=0.6&my=0.36&mz=3')
   await expect(map).toHaveAttribute('data-generation', 't0')
   await expect(map).toHaveAttribute('data-names', 'topics')
-  expect(Number(await map.getAttribute('data-name-count'))).toBeGreaterThan(1)
+  await expect(map).toHaveAttribute('data-name-size', '18.0')
+  expect(Number(await map.getAttribute('data-name-count'))).toBeGreaterThan(0)
 
   // the Topics panel alone loads nothing; the "Page type" section loads all CMPT shards, no CMPS
   await page.getByRole('button', { name: 'Topics' }).click()

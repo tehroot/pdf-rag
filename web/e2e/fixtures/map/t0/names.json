@@ -108,11 +108,12 @@
  "regions": [
   {
    "id": 0,
-   "name": "tables / photos / figures \u00b7 infrared, imagery",
+   "name": "imaging, sensor, target",
    "type": "tables / photos / figures",
    "subject_terms": [
-    "infrared",
-    "imagery"
+    "imaging",
+    "sensor",
+    "target"
    ],
    "center": [
     0.484713,
@@ -129,11 +130,12 @@
   },
   {
    "id": 1,
-   "name": "photos / figures / code \u00b7 kalman, navigation",
+   "name": "navigation, hardware, detector",
    "type": "photos / figures / code",
    "subject_terms": [
-    "kalman",
-    "navigation"
+    "navigation",
+    "hardware",
+    "detector"
    ],
    "center": [
     0.478846,
@@ -150,11 +152,12 @@
   },
   {
    "id": 2,
-   "name": "forms / front matter / references \u00b7 signal, processor",
+   "name": "signal, receiver, channel",
    "type": "forms / front matter / references",
    "subject_terms": [
     "signal",
-    "processor"
+    "receiver",
+    "channel"
    ],
    "center": [
     0.350084,
@@ -173,7 +176,7 @@
   {
    "id": 0,
    "region": 0,
-   "name": "photos / figures \u00b7 sensor, target, tracking",
+   "name": "sensor, target, tracking",
    "type": "photos / figures",
    "subject_terms": [
     "sensor",
@@ -196,7 +199,7 @@
   {
    "id": 2,
    "region": 0,
-   "name": "tables \u00b7 image, enhancement, display",
+   "name": "image, enhancement, display",
    "type": "tables",
    "subject_terms": [
     "image",
@@ -219,7 +222,7 @@
   {
    "id": 4,
    "region": 1,
-   "name": "code \u00b7 hardware, logic, timing",
+   "name": "hardware, logic, timing",
    "type": "code",
    "subject_terms": [
     "hardware",
@@ -231,7 +234,7 @@
   {
    "id": 5,
    "region": 1,
-   "name": "photos / figures \u00b7 detector, pixel, cooling",
+   "name": "detector, pixel, cooling",
    "type": "photos / figures",
    "subject_terms": [
     "detector",
@@ -243,7 +246,7 @@
   {
    "id": 6,
    "region": 2,
-   "name": "references \u00b7 filter, spectrum, noise",
+   "name": "filter, spectrum, noise",
    "type": "references",
    "subject_terms": [
     "filter",
@@ -265,5 +268,5 @@
    "subject_source": "documents"
   }
  ],
- "rules": "region: type part (>= 50 % one type, or two types >= 25 % each) + 2 subject terms; topic: type part + 3 subject terms of its documents, or its own 3 subject terms; forms / front matter and blank: type only"
+ "rules": "name = 3 subject terms (user, 2026-12-16: no type words in names; the type is a colour cue from 'type'); page-type regions and topics take the subject terms of their documents; forms / front matter and blank: the type name; type = >= 50 % one type, or two types >= 25 % each (figure: its fine kind)"
 }
