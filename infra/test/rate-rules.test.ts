@@ -40,9 +40,9 @@ describe('per-IP rate rules (waf-rate-limit-v1)', () => {
     }
   });
 
-  test('limits and windows of plan §3; WAF minimum 10', () => {
+  test('limits and windows of plan §3 rev 2 (300 s, Pro); WAF minimum 10', () => {
     const lim = rate.map((r: any) => [r.Statement.RateBasedStatement.Limit, r.Statement.RateBasedStatement.EvaluationWindowSec]);
-    expect(lim).toEqual([[10, 60], [150, 60], [300, 60]]);
+    expect(lim).toEqual([[50, 300], [750, 300], [1500, 300]]); // the Pro plan allows the 300 s window only
     for (const [l] of lim) expect(l).toBeGreaterThanOrEqual(10);
   });
 
