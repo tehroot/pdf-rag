@@ -4,6 +4,7 @@
     ownerlog sync    [--data DIR] [--profile pdf-rag] [--bucket NAME]
     ownerlog build   [--data DIR] [--asof ISO] [--include-owner] [--top N] [--map-dir DIR]
     ownerlog report  [--data DIR]
+    ownerlog serve   [--data DIR] [--port 8766]   the exports for the web/ dev server (127.0.0.1 only)
 
 S3: read only (LIST, GET). Output: counts only; query text goes to the data folder only.
 """
@@ -99,8 +100,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data", default=os.environ.get("OWNERLOG_DATA", datadir.DEFAULT),
                     help="owner data folder, outside every git work tree (default ~/pdf-rag-owner)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("run", "sync", "build", "report"):
+    for name in ("run", "sync", "build", "report", "serve"):
         p = sub.add_parser(name)
+        if name == "serve":
+            p.add_argument("--port", type=int, default=8766)
         if name in ("run", "sync"):
             p.add_argument("--profile", default="pdf-rag")
             p.add_argument("--bucket", help="the site bucket (default: the one pdf-rag-site-* bucket)")
@@ -123,6 +126,10 @@ def main(argv: list[str] | None = None) -> int:
         cmd_build(a, data)
     if a.cmd in ("run", "report"):
         cmd_report(a, data)
+    if a.cmd == "serve":
+        from .serve import serve
+
+        serve(data, a.port)
     return 0
 
 

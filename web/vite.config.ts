@@ -28,7 +28,13 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), brokerProxy({ target }), mapStatic(mapDir(import.meta.dirname, env.MAP_DATA_DIR))],
     // loopback only: the proxy imitates the broker for this machine, not for the network
-    server: { host: '127.0.0.1', port: DEV_PORT, strictPort: true },
+    // /owner-data: the owner exports from `ownerlog serve` (loopback; dev server only, never preview)
+    server: {
+      host: '127.0.0.1',
+      port: DEV_PORT,
+      strictPort: true,
+      proxy: { '/owner-data': { target: env.OWNERLOG_URL || 'http://127.0.0.1:8766', changeOrigin: false } },
+    },
     preview: {
       host: '127.0.0.1',
       port: PREVIEW_PORT,
