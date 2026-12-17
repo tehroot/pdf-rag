@@ -41,8 +41,25 @@ The API, the site and the data do not change.
 Note: CDK makes the logical id of the e-mail subscription from the address. The id is in the
 template in AWS and in the local `cdk.out` (git ignores it), never in the repository.
 
+## Step 2: the limits code (2026-12-17, code; the deploy waits for the user's word)
+
+The user: "ok limits v2 next yes" (before the search-terms work).
+
+| File | Change |
+|---|---|
+| `infra/lib/api-stack.ts` | `ROUTE_LIMITS` v2 (search 3/0.4/9, page 8/4/3, overlay 2/0.5/3, jobs 5/5/0.25, health 2/1/0.25; Σ 38.6), `MAX_HELD_LAMBDAS` 40, timeout 12 s, `WAIT_S` 8, `PAGE_WAIT_S` 2, `OVERLAY_WAIT_S` 2; no reservation |
+| `infra/test/stacks.test.ts` | Σ ≤ 40 (= 38.6), each hold time covers its wait, timeout ≥ `WAIT_S` + 1.5 s, no `ReservedConcurrentExecutions` |
+| `openapi/search-v1.yaml` | the broker wait text (8 s / 2 s / 2 s) |
+
+Template diff against the live `pdf-rag-api` (template only: NoEcho parameters): adds 0,
+modifies 2 (the Lambda environment + timeout; the stage `RouteSettings`), replacements 0,
+removes 0. The Lambda code does not change.
+
+Next: the Api change set (`cdk deploy Api --exclusively --no-execute`), the user's execute, then
+the tests T1–T9 of plan §8, then B's web pacing (6 parallel, 500 ms).
+Rollback: the Api stack from `6f04c55` (v1 limits; the live v1 code since `7223e57`).
+
 ## Open
 
-- Step 2 (the limits code: route limits Σ 38.6, waits 8/2/2 s, timeout 12 s; web pacing by
-  worker B), after the user's go.
+- Step 2 deploy and tests (above). Then worker B: web pacing 6 / 500 ms.
 - A2 threshold: review after one week of traffic (plan §7).
