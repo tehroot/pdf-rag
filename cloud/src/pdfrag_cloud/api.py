@@ -433,3 +433,27 @@ def _handle(event: dict, context=None) -> dict:
     except Exception as e:  # noqa: BLE001 - the client gets the fixed internal text only
         print(f"ERROR {type(e).__name__}: {e}")
         return err(ApiError("internal"))
+
+
+def warm_in_init() -> bool:
+    """Finding 17 (docs/plans/api-limits-v2.md §2, measured 2026-12-17): the first request on a new
+    Lambda container took about 3.4 s more than a warm one (health p50 3,487 ms against 49 ms; the
+    init phase only about 110 ms). That time is the boto3 import, the DynamoDB resource and S3 client
+    (botocore loads the service models) and the first TLS connection, all inside the first request
+    and inside the route hold times. In a Lambda (AWS_LAMBDA_FUNCTION_NAME set) the init phase now
+    imports boto3 and makes the client (the service models load here). It makes no network call:
+    the init phase has a 10 s limit and the client has the default 60 s timeouts, so a hung read
+    would cost more than it saves. The first request opens the connection (about 0.1 s).
+    A fault here never stops the Lambda: the first request tries again. True when the client is ready."""
+    global _CLOUD
+    if not os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return False
+    try:
+        cloud()
+        return True
+    except Exception:  # noqa: BLE001 - see above
+        _CLOUD = None
+        return False
+
+
+warm_in_init()
