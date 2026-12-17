@@ -13,26 +13,33 @@ import { BLOCK_PAGE_CSP, PREFIX, securityHeaders } from './config';
 export const RATE_ACTION: 'count' | 'block' = 'count';
 
 /** WAF re-evaluates about every 10 s; a block ends at most about window + 10 s after the last request. */
-export const RATE_RETRY_AFTER_S = 70;
+export const RATE_RETRY_AFTER_S = 310;
 
 export interface RateRule {
   readonly name: string;
   readonly priority: number;
   /** Requests per window per IP address (WAF minimum 10). */
   readonly limit: number;
-  /** 60, 120, 300 or 600. */
-  readonly windowS: 60 | 120 | 300 | 600;
+  /**
+   * 300 only: the CloudFront Pro plan refuses other windows ("WAF features that are not included in
+   * the CloudFront Pricing Plan", the S1 deploy 2026-12-17); its feature table says "over a 5-minute
+   * period", and roman's Pro rate rules all use 300.
+   */
+  readonly windowS: 300;
   /** The URI path prefixes that count (OR). */
   readonly prefixes: readonly string[];
   /** Only this HTTP method counts, if set. */
   readonly method?: string;
 }
 
-/** Plan §3. Priorities after the geo rules (10-12). */
+/**
+ * Plan §3 (rev 2): the same average rates as rev 1, in a 300 s window: search 50 (0.167/s),
+ * page + overlay 750 (2.5/s), all /api/ 1,500 (5/s). Priorities after the geo rules (10-12).
+ */
 export const RATE_RULES: readonly RateRule[] = [
-  { name: `${PREFIX}-rate-search`, priority: 20, limit: 10, windowS: 60, prefixes: ['/api/search'], method: 'POST' },
-  { name: `${PREFIX}-rate-page`, priority: 21, limit: 150, windowS: 60, prefixes: ['/api/page/', '/api/overlay/'] },
-  { name: `${PREFIX}-rate-api`, priority: 22, limit: 300, windowS: 60, prefixes: ['/api/'] },
+  { name: `${PREFIX}-rate-search`, priority: 20, limit: 50, windowS: 300, prefixes: ['/api/search'], method: 'POST' },
+  { name: `${PREFIX}-rate-page`, priority: 21, limit: 750, windowS: 300, prefixes: ['/api/page/', '/api/overlay/'] },
+  { name: `${PREFIX}-rate-api`, priority: 22, limit: 1500, windowS: 300, prefixes: ['/api/'] },
 ];
 
 export const RATE_BODY_KEY = `${PREFIX}-rate-limited`;
