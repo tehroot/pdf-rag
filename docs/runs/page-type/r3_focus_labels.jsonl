@@ -1,0 +1,300 @@
+{"sid":"f000","label":"references","secondary":["front matter"],"unsure":true,"note":"short reference list above larger acronym list"}
+{"sid":"f001","label":"subject text","secondary":["equations"],"unsure":false,"note":"half-page prose with bullets and one equation"}
+{"sid":"f002","label":"front matter","secondary":[],"unsure":false,"note":"handbook series title and volume/chapter contents"}
+{"sid":"f003","label":"equations","secondary":["subject text"],"unsure":true,"note":"numbered wave equations with short connecting phrases"}
+{"sid":"f004","label":"subject text","secondary":[],"unsure":false,"note":"conclusions section, bulleted prose"}
+{"sid":"f005","label":"blank","secondary":["front matter"],"unsure":true,"note":"appendix divider page, title only"}
+{"sid":"f006","label":"equations","secondary":["subject text"],"unsure":true,"note":"large radar cross-section formulas, some prose"}
+{"sid":"f007","label":"subject text","secondary":[],"unsure":false,"note":"chapter introduction prose"}
+{"sid":"f008","label":"subject text","secondary":["equations"],"unsure":false,"note":"detectivity prose with three equations"}
+{"sid":"f009","label":"front matter","secondary":[],"unsure":false,"note":"rotated book title pages, Methods in Enzymology"}
+{"sid":"f010","label":"equations","secondary":["photos / figures"],"unsure":true,"note":"three boxed figures of formula summaries"}
+{"sid":"f011","label":"subject text","secondary":["equations"],"unsure":false,"note":"analytical solutions prose with equations"}
+{"sid":"f012","label":"subject text","secondary":[],"unsure":false,"note":"typed prose about data systems"}
+{"sid":"f013","label":"blank","secondary":["front matter"],"unsure":true,"note":"appendix J divider page, title only"}
+{"sid":"f014","label":"equations","secondary":["subject text"],"unsure":true,"note":"PDE derivation, formulas with short phrases"}
+{"sid":"f015","label":"subject text","secondary":["tables","equations"],"unsure":true,"note":"errata page: text excerpts, equation, table"}
+{"sid":"f016","label":"front matter","secondary":[],"unsure":true,"note":"dedication page, nearly empty"}
+{"sid":"f017","label":"references","secondary":[],"unsure":false,"note":"annotated bibliography entries"}
+{"sid":"f018","label":"tables","secondary":[],"unsure":false,"note":"full-page performance objectives table"}
+{"sid":"f019","label":"front matter","secondary":[],"unsure":false,"note":"nomenclature/symbol list, rest empty"}
+{"sid":"f020","label":"references","secondary":["subject text","front matter"],"unsure":false,"note":"reference list with acknowledgments above"}
+{"sid":"f021","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose with two small equations"}
+{"sid":"f022","label":"front matter","secondary":[],"unsure":true,"note":"back-of-book index, two columns"}
+{"sid":"f023","label":"subject text","secondary":[],"unsure":false,"note":"MRTD models prose with quotation"}
+{"sid":"f024","label":"blank","secondary":["subject text"],"unsure":true,"note":"two short lines only, near-empty"}
+{"sid":"f025","label":"blank","secondary":["subject text"],"unsure":true,"note":"two lines end of paragraph, near-empty"}
+{"sid":"f026","label":"subject text","secondary":["tables"],"unsure":true,"note":"data table plus typed prose paragraphs"}
+{"sid":"f027","label":"equations","secondary":["subject text"],"unsure":true,"note":"half page of set-theory formulas"}
+{"sid":"f028","label":"references","secondary":[],"unsure":false,"note":"short four-item reference list"}
+{"sid":"f029","label":"blank","secondary":["subject text"],"unsure":true,"note":"two lines end of text, near-empty"}
+{"sid":"f030","label":"photos / figures","secondary":["forms"],"unsure":true,"note":"microfiche frame image with header card"}
+{"sid":"f031","label":"subject text","secondary":["equations","references"],"unsure":true,"note":"derivation prose with equations, references below"}
+{"sid":"f032","label":"subject text","secondary":["circuits / diagrams"],"unsure":false,"note":"control inputs prose with functional diagram"}
+{"sid":"f033","label":"circuits / diagrams","secondary":[],"unsure":false,"note":"three simulation timing diagrams"}
+{"sid":"f034","label":"code","secondary":[],"unsure":true,"note":"faint rotated printout, likely program listing"}
+{"sid":"f035","label":"references","secondary":["front matter","subject text"],"unsure":false,"note":"references with acknowledgments and nomenclature"}
+{"sid":"f036","label":"equations","secondary":["code","subject text"],"unsure":true,"note":"UTM conversion formulas, algorithm-like steps"}
+{"sid":"f037","label":"mixed","secondary":["equations","circuits / diagrams","plots"],"unsure":true,"note":"equations, prose, sampled-data figures about equal"}
+{"sid":"f038","label":"subject text","secondary":["references"],"unsure":false,"note":"prose with footnote citations"}
+{"sid":"f039","label":"references","secondary":["tables"],"unsure":false,"note":"simulator table above reference list"}
+{"sid":"f040","label":"blank","secondary":["front matter"],"unsure":true,"note":"Part II divider page, title only"}
+{"sid":"f041","label":"subject text","secondary":["tables","circuits / diagrams"],"unsure":false,"note":"prose with jumper table and timing diagram"}
+{"sid":"f042","label":"references","secondary":[],"unsure":false,"note":"appendix reference list of reports"}
+{"sid":"f043","label":"subject text","secondary":["equations"],"unsure":false,"note":"statistics prose with equations"}
+{"sid":"f044","label":"subject text","secondary":["equations"],"unsure":true,"note":"servo example prose with matrix equations"}
+{"sid":"f045","label":"front matter","secondary":[],"unsure":false,"note":"German table of contents"}
+{"sid":"f046","label":"tables","secondary":[],"unsure":false,"note":"boxed simulation capabilities table"}
+{"sid":"f047","label":"subject text","secondary":[],"unsure":false,"note":"two-column prose with affiliation footnotes"}
+{"sid":"f048","label":"references","secondary":["forms"],"unsure":true,"note":"bibliographic accession records with abstracts"}
+{"sid":"f049","label":"subject text","secondary":["equations"],"unsure":false,"note":"estimation prose with numbered equations"}
+{"sid":"f050","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose on fluctuation loss with one inline equation"}
+{"sid":"f051","label":"tables","secondary":["equations"],"unsure":false,"note":"rotated table of modulation formats"}
+{"sid":"f052","label":"equations","secondary":["tables","subject text"],"unsure":true,"note":"defect reaction equations, small exponent table, short prose"}
+{"sid":"f053","label":"subject text","secondary":["equations"],"unsure":true,"note":"prose with several displayed equations"}
+{"sid":"f054","label":"subject text","secondary":[],"unsure":true,"note":"three lines of prose, rest of page empty"}
+{"sid":"f055","label":"blank","secondary":["photos / figures"],"unsure":true,"note":"only See Also line and small logo"}
+{"sid":"f056","label":"subject text","secondary":[],"unsure":true,"note":"page holds only a figure caption text"}
+{"sid":"f057","label":"references","secondary":[],"unsure":false,"note":"three numbered citation items"}
+{"sid":"f058","label":"equations","secondary":["tables"],"unsure":true,"note":"large binary matrices W7 blocks"}
+{"sid":"f059","label":"references","secondary":["subject text"],"unsure":true,"note":"abstract journal entries with citations and abstracts"}
+{"sid":"f060","label":"subject text","secondary":[],"unsure":true,"note":"list of personnel and reports submitted"}
+{"sid":"f061","label":"subject text","secondary":[],"unsure":false,"note":"recommendations prose with lettered list"}
+{"sid":"f062","label":"equations","secondary":["circuits / diagrams","subject text"],"unsure":true,"note":"matrix derivations plus block diagram"}
+{"sid":"f063","label":"subject text","secondary":[],"unsure":true,"note":"one sentence of prose, rest empty"}
+{"sid":"f064","label":"subject text","secondary":[],"unsure":false,"note":"prose on adaptive transform coding"}
+{"sid":"f065","label":"photos / figures","secondary":[],"unsure":true,"note":"microfiche resolution test chart"}
+{"sid":"f066","label":"blank","secondary":[],"unsure":true,"note":"appendix divider title only"}
+{"sid":"f067","label":"equations","secondary":["tables"],"unsure":true,"note":"table of noise term definitions with formulas"}
+{"sid":"f068","label":"front matter","secondary":[],"unsure":false,"note":"nomenclature symbol list"}
+{"sid":"f069","label":"forms","secondary":[],"unsure":true,"note":"Best Available Copy notice only"}
+{"sid":"f070","label":"subject text","secondary":["plots"],"unsure":false,"note":"prose with two small reflectance plots"}
+{"sid":"f071","label":"subject text","secondary":[],"unsure":true,"note":"single bullet sentence, rest empty"}
+{"sid":"f072","label":"references","secondary":["subject text","plots"],"unsure":true,"note":"reference column, conclusion prose, simulation plot"}
+{"sid":"f073","label":"mixed","secondary":["plots","tables","subject text"],"unsure":true,"note":"pressure plot and table about equal"}
+{"sid":"f074","label":"tables","secondary":[],"unsure":false,"note":"table of subroutine names and descriptions"}
+{"sid":"f075","label":"subject text","secondary":["references"],"unsure":true,"note":"awards and students list with paper citations"}
+{"sid":"f076","label":"blank","secondary":[],"unsure":true,"note":"section heading only, page otherwise empty"}
+{"sid":"f077","label":"code","secondary":["tables"],"unsure":true,"note":"rotated assembly symbol listing"}
+{"sid":"f078","label":"references","secondary":["tables"],"unsure":true,"note":"list of meeting speeches with authors and venues"}
+{"sid":"f079","label":"subject text","secondary":["references"],"unsure":true,"note":"conclusion prose and short reference list"}
+{"sid":"f080","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose with small inline calculations"}
+{"sid":"f081","label":"circuits / diagrams","secondary":[],"unsure":false,"note":"test flowchart"}
+{"sid":"f082","label":"references","secondary":[],"unsure":false,"note":"single reference entry"}
+{"sid":"f083","label":"photos / figures","secondary":[],"unsure":true,"note":"microfiche resolution test chart"}
+{"sid":"f084","label":"tables","secondary":[],"unsure":true,"note":"metric system units table boilerplate"}
+{"sid":"f085","label":"front matter","secondary":[],"unsure":true,"note":"subject index page"}
+{"sid":"f086","label":"subject text","secondary":["references"],"unsure":false,"note":"prose with short reference list at bottom"}
+{"sid":"f087","label":"subject text","secondary":[],"unsure":true,"note":"report summary prose, could be abstract page"}
+{"sid":"f088","label":"photos / figures","secondary":[],"unsure":true,"note":"microfiche resolution test chart"}
+{"sid":"f089","label":"tables","secondary":["subject text"],"unsure":true,"note":"magazine list of officer assignment orders"}
+{"sid":"f090","label":"subject text","secondary":["tables"],"unsure":false,"note":"prose with small usage cost table"}
+{"sid":"f091","label":"front matter","secondary":[],"unsure":false,"note":"foreword with invited speaker list"}
+{"sid":"f092","label":"forms","secondary":[],"unsure":true,"note":"list of company addresses and contacts"}
+{"sid":"f093","label":"front matter","secondary":[],"unsure":false,"note":"table of contents"}
+{"sid":"f094","label":"subject text","secondary":["references","equations"],"unsure":false,"note":"prose, one equation, conclusion, reference list"}
+{"sid":"f095","label":"subject text","secondary":[],"unsure":false,"note":"short prose paragraph, rest empty"}
+{"sid":"f096","label":"subject text","secondary":["equations"],"unsure":true,"note":"appendix start, prose with gain equations"}
+{"sid":"f097","label":"front matter","secondary":[],"unsure":false,"note":"end of list of figures"}
+{"sid":"f098","label":"references","secondary":[],"unsure":false,"note":"two reference entries"}
+{"sid":"f099","label":"subject text","secondary":[],"unsure":false,"note":"military standard requirement paragraphs"}
+{"sid":"f100","label":"subject text","secondary":[],"unsure":false,"note":"two short prose paragraphs, rest of page empty"}
+{"sid":"f101","label":"subject text","secondary":["plots","circuits / diagrams","references"],"unsure":true,"note":"journal page: diagram, plot top; prose, short reference list"}
+{"sid":"f102","label":"front matter","secondary":[],"unsure":true,"note":"briefing slide outline, acts as contents"}
+{"sid":"f103","label":"blank","secondary":["front matter"],"unsure":true,"note":"appendix heading only, page otherwise empty"}
+{"sid":"f104","label":"subject text","secondary":["tables"],"unsure":false,"note":"prose with small propellant property table"}
+{"sid":"f105","label":"front matter","secondary":[],"unsure":false,"note":"nomenclature list"}
+{"sid":"f106","label":"subject text","secondary":["equations"],"unsure":false,"note":"test procedure steps with two formulas"}
+{"sid":"f107","label":"photos / figures","secondary":[],"unsure":true,"note":"microcopy resolution test chart on empty page"}
+{"sid":"f108","label":"subject text","secondary":[],"unsure":false,"note":"one short prose paragraph"}
+{"sid":"f109","label":"subject text","secondary":[],"unsure":false,"note":"one prose paragraph, section 2-4"}
+{"sid":"f110","label":"front matter","secondary":["subject text"],"unsure":true,"note":"symbol list end, then description prose"}
+{"sid":"f111","label":"subject text","secondary":["equations"],"unsure":true,"note":"cost model prose with large equations C.10, C.11"}
+{"sid":"f112","label":"subject text","secondary":["tables"],"unsure":false,"note":"sample data file figure, file format description"}
+{"sid":"f113","label":"front matter","secondary":[],"unsure":false,"note":"symbols list"}
+{"sid":"f114","label":"subject text","secondary":["equations"],"unsure":false,"note":"handbook prose with rosette equations"}
+{"sid":"f115","label":"subject text","secondary":["equations"],"unsure":false,"note":"BIT maintenance prose with formulas"}
+{"sid":"f116","label":"subject text","secondary":["equations"],"unsure":false,"note":"limit cycle example prose with inline expressions"}
+{"sid":"f117","label":"subject text","secondary":["tables","front matter"],"unsure":false,"note":"paper first page: title, abstract, intro, small table"}
+{"sid":"f118","label":"equations","secondary":["subject text"],"unsure":true,"note":"flux calculation lines, one prose paragraph"}
+{"sid":"f119","label":"front matter","secondary":[],"unsure":false,"note":"table of contents"}
+{"sid":"f120","label":"subject text","secondary":["plots"],"unsure":true,"note":"prose and large four-panel spectra figure, about equal"}
+{"sid":"f121","label":"subject text","secondary":[],"unsure":false,"note":"numbered summary prose items"}
+{"sid":"f122","label":"references","secondary":[],"unsure":true,"note":"short list of symposium and laboratory sources"}
+{"sid":"f123","label":"references","secondary":["subject text"],"unsure":true,"note":"annotated bibliography entry with long abstract"}
+{"sid":"f124","label":"subject text","secondary":["circuits / diagrams","equations"],"unsure":false,"note":"block diagram top, prose with DCT equations"}
+{"sid":"f125","label":"subject text","secondary":["equations"],"unsure":false,"note":"derivation prose with numbered equations"}
+{"sid":"f126","label":"blank","secondary":["forms"],"unsure":true,"note":"empty form frame, security classification header only"}
+{"sid":"f127","label":"blank","secondary":["tables"],"unsure":true,"note":"printout page header and one line only"}
+{"sid":"f128","label":"blank","secondary":["front matter"],"unsure":true,"note":"appendix D heading only, page otherwise empty"}
+{"sid":"f129","label":"equations","secondary":[],"unsure":false,"note":"three large matrices"}
+{"sid":"f130","label":"subject text","secondary":["front matter"],"unsure":false,"note":"paper first page: title, abstract, introduction prose"}
+{"sid":"f131","label":"subject text","secondary":["references"],"unsure":true,"note":"conclusions column and three-item reference column"}
+{"sid":"f132","label":"subject text","secondary":["equations"],"unsure":false,"note":"algorithm steps prose with equations"}
+{"sid":"f133","label":"subject text","secondary":["tables"],"unsure":false,"note":"two-column journal prose with characteristics table"}
+{"sid":"f134","label":"photos / figures","secondary":[],"unsure":true,"note":"microcopy resolution test chart on empty page"}
+{"sid":"f135","label":"front matter","secondary":[],"unsure":true,"note":"contents-type list of section titles, no page numbers"}
+{"sid":"f136","label":"forms","secondary":[],"unsure":false,"note":"DD Form 1473 back, key words"}
+{"sid":"f137","label":"subject text","secondary":[],"unsure":false,"note":"section 3 background prose"}
+{"sid":"f138","label":"tables","secondary":["subject text"],"unsure":true,"note":"prose intro then link budget value listings"}
+{"sid":"f139","label":"subject text","secondary":["equations"],"unsure":false,"note":"translated prose with numbered equations"}
+{"sid":"f140","label":"equations","secondary":["circuits / diagrams"],"unsure":true,"note":"volume calculations and compensator sketch"}
+{"sid":"f141","label":"tables","secondary":[],"unsure":false,"note":"Table 10.1 element and issue lists"}
+{"sid":"f142","label":"photos / figures","secondary":[],"unsure":true,"note":"NBS microcopy resolution test chart"}
+{"sid":"f143","label":"subject text","secondary":["tables"],"unsure":false,"note":"software version table then prose"}
+{"sid":"f144","label":"equations","secondary":["circuits / diagrams"],"unsure":true,"note":"section property calculations and bulb angle drawing"}
+{"sid":"f145","label":"subject text","secondary":["equations"],"unsure":false,"note":"noise derivation prose with equations 59-62"}
+{"sid":"f146","label":"subject text","secondary":[],"unsure":false,"note":"Section 1 introduction prose"}
+{"sid":"f147","label":"blank","secondary":["front matter"],"unsure":true,"note":"appendix C heading only, page otherwise empty"}
+{"sid":"f148","label":"references","secondary":[],"unsure":false,"note":"geophysics bibliography list"}
+{"sid":"f149","label":"references","secondary":["subject text"],"unsure":true,"note":"annotated bibliography entry with long abstract"}
+{"sid":"f150","label":"subject text","secondary":["equations"],"unsure":true,"note":"top half equation list, bottom half prose sections"}
+{"sid":"f151","label":"subject text","secondary":[],"unsure":true,"note":"two lines of prose, rest of page empty"}
+{"sid":"f152","label":"subject text","secondary":[],"unsure":false,"note":"full page typed prose"}
+{"sid":"f153","label":"blank","secondary":[],"unsure":true,"note":"appendix title with see-other-appendix note only"}
+{"sid":"f154","label":"photos / figures","secondary":["references"],"unsure":false,"note":"SAR mosaic images dominate, reference list at top"}
+{"sid":"f155","label":"subject text","secondary":["references"],"unsure":false,"note":"prose summary of work citing papers"}
+{"sid":"f156","label":"subject text","secondary":[],"unsure":true,"note":"rotated presentation slide with bullet text"}
+{"sid":"f157","label":"code","secondary":[],"unsure":true,"note":"faint rotated listing, barely legible"}
+{"sid":"f158","label":"subject text","secondary":["equations"],"unsure":true,"note":"prose with large state matrix equation"}
+{"sid":"f159","label":"front matter","secondary":[],"unsure":true,"note":"section divider title page only"}
+{"sid":"f160","label":"tables","secondary":["subject text"],"unsure":false,"note":"three small tables with short connecting text"}
+{"sid":"f161","label":"equations","secondary":["subject text"],"unsure":true,"note":"mostly formulas with short connecting text"}
+{"sid":"f162","label":"plots","secondary":["equations","subject text"],"unsure":true,"note":"x-y plot half page, equations and paragraph above"}
+{"sid":"f163","label":"subject text","secondary":[],"unsure":true,"note":"one short paragraph, rest of page empty"}
+{"sid":"f164","label":"subject text","secondary":["tables"],"unsure":true,"note":"list of documentation and power supply models"}
+{"sid":"f165","label":"plots","secondary":[],"unsure":true,"note":"pie chart with legend and caption"}
+{"sid":"f166","label":"tables","secondary":["subject text","front matter"],"unsure":true,"note":"chapter intro plus symbols nomenclature table"}
+{"sid":"f167","label":"front matter","secondary":[],"unsure":false,"note":"list of illustrations continued"}
+{"sid":"f168","label":"front matter","secondary":[],"unsure":false,"note":"acronym list"}
+{"sid":"f169","label":"front matter","secondary":[],"unsure":false,"note":"list of abbreviations"}
+{"sid":"f170","label":"front matter","secondary":[],"unsure":true,"note":"section divider title page, Raw Data"}
+{"sid":"f171","label":"subject text","secondary":[],"unsure":false,"note":"full page prose"}
+{"sid":"f172","label":"subject text","secondary":["tables"],"unsure":true,"note":"prose with two small tables"}
+{"sid":"f173","label":"tables","secondary":["forms"],"unsure":true,"note":"empty rotated data sheet table"}
+{"sid":"f174","label":"forms","secondary":[],"unsure":true,"note":"report form fields, publications and presentations, mostly empty"}
+{"sid":"f175","label":"mixed","secondary":["tables","subject text","plots"],"unsure":true,"note":"table, prose paragraph and histogram in similar areas"}
+{"sid":"f176","label":"code","secondary":[],"unsure":false,"note":"Fortran listing"}
+{"sid":"f177","label":"references","secondary":[],"unsure":false,"note":"reference list, government and non-government documents"}
+{"sid":"f178","label":"subject text","secondary":["equations"],"unsure":true,"note":"theorem and proof, prose top, integrals bottom"}
+{"sid":"f179","label":"subject text","secondary":[],"unsure":true,"note":"one short paragraph, rest of page empty"}
+{"sid":"f180","label":"tables","secondary":["subject text"],"unsure":true,"note":"system commands table with descriptions"}
+{"sid":"f181","label":"forms","secondary":["photos / figures"],"unsure":true,"note":"DTIC END FILMED microfilm sheet"}
+{"sid":"f182","label":"subject text","secondary":[],"unsure":true,"note":"appendix heading and one paragraph, rest empty"}
+{"sid":"f183","label":"front matter","secondary":[],"unsure":false,"note":"list of tables, three entries"}
+{"sid":"f184","label":"front matter","secondary":[],"unsure":false,"note":"list of tables continued"}
+{"sid":"f185","label":"subject text","secondary":[],"unsure":false,"note":"two prose paragraphs"}
+{"sid":"f186","label":"plots","secondary":["subject text"],"unsure":false,"note":"absorption spectra plots with short prose"}
+{"sid":"f187","label":"subject text","secondary":[],"unsure":true,"note":"three lines of prose, rest empty"}
+{"sid":"f188","label":"subject text","secondary":["equations"],"unsure":false,"note":"appendix prose with vector equations inside"}
+{"sid":"f189","label":"blank","secondary":[],"unsure":true,"note":"table title with placeholder note only"}
+{"sid":"f190","label":"subject text","secondary":[],"unsure":false,"note":"journal article prose with acknowledgments heading"}
+{"sid":"f191","label":"equations","secondary":["subject text"],"unsure":true,"note":"one paragraph then matrix and equations"}
+{"sid":"f192","label":"subject text","secondary":["equations"],"unsure":true,"note":"algorithm steps in prose with equations"}
+{"sid":"f193","label":"forms","secondary":["front matter"],"unsure":true,"note":"Rome Laboratory mission notice page"}
+{"sid":"f194","label":"subject text","secondary":["tables"],"unsure":false,"note":"prose with small device table"}
+{"sid":"f195","label":"mixed","secondary":["front matter","references"],"unsure":true,"note":"acknowledgment name list and reference list"}
+{"sid":"f196","label":"front matter","secondary":[],"unsure":true,"note":"appendix divider title page only"}
+{"sid":"f197","label":"subject text","secondary":[],"unsure":false,"note":"enumerated prose description of display items"}
+{"sid":"f198","label":"references","secondary":["subject text","front matter"],"unsure":true,"note":"summary, acknowledgments, reference list about half"}
+{"sid":"f199","label":"references","secondary":[],"unsure":true,"note":"one reference continuation line, rest empty"}
+{"sid":"f200","label":"subject text","secondary":["equations"],"unsure":false,"note":"Appendix prose on Doppler shift with one equation, symbol list"}
+{"sid":"f201","label":"tables","secondary":["circuits / diagrams","subject text"],"unsure":true,"note":"IC pinout table plus PGA pin grid figure, short intro"}
+{"sid":"f202","label":"subject text","secondary":[],"unsure":true,"note":"Conclusions heading and one sentence; page mostly empty"}
+{"sid":"f203","label":"subject text","secondary":["equations"],"unsure":true,"note":"Two lines of prose and one equation; mostly empty"}
+{"sid":"f204","label":"subject text","secondary":["tables"],"unsure":false,"note":"Prose describing image nomenclature with small aligned lists"}
+{"sid":"f205","label":"front matter","secondary":[],"unsure":false,"note":"List of tables"}
+{"sid":"f206","label":"front matter","secondary":[],"unsure":false,"note":"Abstract plus title, authors, report number block"}
+{"sid":"f207","label":"subject text","secondary":["plots","equations"],"unsure":true,"note":"Faint gain plot top half; prose and equations below"}
+{"sid":"f208","label":"front matter","secondary":["equations"],"unsure":true,"note":"Nomenclature list of symbols, continuation page"}
+{"sid":"f209","label":"mixed","secondary":["equations","tables","circuits / diagrams"],"unsure":true,"note":"Small tables, characteristic equation, signal flow graph"}
+{"sid":"f210","label":"subject text","secondary":[],"unsure":true,"note":"Briefing-style bullet outline on color management"}
+{"sid":"f211","label":"front matter","secondary":[],"unsure":false,"note":"List of acronyms"}
+{"sid":"f212","label":"code","secondary":[],"unsure":false,"note":"VHDL component and signal declarations listing"}
+{"sid":"f213","label":"photos / figures","secondary":[],"unsure":true,"note":"Dark scanned image block, no text; possibly degraded cover"}
+{"sid":"f214","label":"subject text","secondary":["circuits / diagrams","equations"],"unsure":false,"note":"Scattering geometry drawing, prose with numbered equations"}
+{"sid":"f215","label":"equations","secondary":["subject text"],"unsure":true,"note":"Set definitions and mapping formulas; prose section at bottom"}
+{"sid":"f216","label":"forms","secondary":[],"unsure":false,"note":"DD 1473 back page, key words block"}
+{"sid":"f217","label":"subject text","secondary":["equations"],"unsure":true,"note":"Prose derivation with several displayed equations"}
+{"sid":"f218","label":"code","secondary":["blank"],"unsure":true,"note":"Tail of Fortran listing: GO TO, END; mostly empty"}
+{"sid":"f219","label":"blank","secondary":["front matter"],"unsure":true,"note":"Only appendix heading and page number"}
+{"sid":"f220","label":"subject text","secondary":[],"unsure":false,"note":"Report prose with bullet list and section headings"}
+{"sid":"f221","label":"front matter","secondary":[],"unsure":false,"note":"List of symbols, continued"}
+{"sid":"f222","label":"subject text","secondary":["equations"],"unsure":true,"note":"Appendix prose on combiner with five displayed equations"}
+{"sid":"f223","label":"subject text","secondary":[],"unsure":false,"note":"Dissertation prose on future research directions"}
+{"sid":"f224","label":"forms","secondary":["front matter"],"unsure":false,"note":"ARO report form: title, abstract, papers list fields"}
+{"sid":"f225","label":"subject text","secondary":["front matter"],"unsure":false,"note":"Paper first page: title, abstract, introduction, two columns"}
+{"sid":"f226","label":"circuits / diagrams","secondary":[],"unsure":false,"note":"Bracket classification tree of vibrations with caption"}
+{"sid":"f227","label":"references","secondary":[],"unsure":true,"note":"Bibliographic citation records with abstracts and descriptors"}
+{"sid":"f228","label":"equations","secondary":["subject text"],"unsure":true,"note":"Displayed integrals with short connecting phrases"}
+{"sid":"f229","label":"tables","secondary":[],"unsure":true,"note":"Data sheet with one-row parameter table; mostly empty"}
+{"sid":"f230","label":"blank","secondary":["front matter"],"unsure":true,"note":"Appendix C title only, rest empty"}
+{"sid":"f231","label":"front matter","secondary":[],"unsure":false,"note":"List of figures, degraded scan"}
+{"sid":"f232","label":"front matter","secondary":[],"unsure":false,"note":"Abstract-only page"}
+{"sid":"f233","label":"tables","secondary":["subject text"],"unsure":false,"note":"Machine gun cost table with two-column prose below"}
+{"sid":"f234","label":"subject text","secondary":[],"unsure":false,"note":"Appendix description of graph record format, lists"}
+{"sid":"f235","label":"circuits / diagrams","secondary":["tables"],"unsure":false,"note":"Memory map figure and routine timing diagram"}
+{"sid":"f236","label":"photos / figures","secondary":["forms"],"unsure":true,"note":"Photo of DTIC microfiche card with AD header"}
+{"sid":"f237","label":"subject text","secondary":[],"unsure":true,"note":"Outline list of light sources, little prose"}
+{"sid":"f238","label":"subject text","secondary":[],"unsure":false,"note":"Section prose on remote sensing applications"}
+{"sid":"f239","label":"blank","secondary":["front matter"],"unsure":true,"note":"Appendix B divider title only"}
+{"sid":"f240","label":"photos / figures","secondary":["subject text"],"unsure":false,"note":"Software dialog screenshot with caption, one step text"}
+{"sid":"f241","label":"subject text","secondary":[],"unsure":true,"note":"One short paragraph; rest of page empty"}
+{"sid":"f242","label":"references","secondary":["subject text","equations"],"unsure":false,"note":"Reference list with closing prose and acknowledgments above"}
+{"sid":"f243","label":"subject text","secondary":[],"unsure":true,"note":"Three lines of prose; rest empty"}
+{"sid":"f244","label":"front matter","secondary":[],"unsure":true,"note":"Tail of acronym list, two entries"}
+{"sid":"f245","label":"forms","secondary":["tables"],"unsure":true,"note":"Blank AF Form 1096 status record, rotated"}
+{"sid":"f246","label":"subject text","secondary":[],"unsure":false,"note":"Program plan lettered list and rationale prose"}
+{"sid":"f247","label":"mixed","secondary":["references","subject text","photos / figures"],"unsure":true,"note":"Reference list plus author bios with photos"}
+{"sid":"f248","label":"subject text","secondary":[],"unsure":false,"note":"Test procedure prose with lettered lists"}
+{"sid":"f249","label":"subject text","secondary":["code"],"unsure":true,"note":"Appendix intro prose with short sample data file"}
+{"sid":"f250","label":"front matter","secondary":[],"unsure":true,"note":"Appendix D divider title page, mostly empty"}
+{"sid":"f251","label":"subject text","secondary":["tables"],"unsure":true,"note":"Rotated slide-style bulleted list labeled Table VI-I"}
+{"sid":"f252","label":"tables","secondary":[],"unsure":false,"note":"Rotated table of VHSIC contracts with contractor numbers"}
+{"sid":"f253","label":"front matter","secondary":[],"unsure":true,"note":"Chapter 5 title divider page"}
+{"sid":"f254","label":"blank","secondary":["photos / figures"],"unsure":true,"note":"Only caption Figure 6 Release Arm, figure missing"}
+{"sid":"f255","label":"subject text","secondary":[],"unsure":false,"note":"Section 4 prose on color image processing"}
+{"sid":"f256","label":"front matter","secondary":[],"unsure":true,"note":"Appendix I divider title, otherwise empty"}
+{"sid":"f257","label":"front matter","secondary":["tables"],"unsure":false,"note":"Rotated glossary of terms and abbreviations"}
+{"sid":"f258","label":"subject text","secondary":[],"unsure":false,"note":"Report organization prose"}
+{"sid":"f259","label":"references","secondary":[],"unsure":true,"note":"Appendix A list of manufacturers, one address"}
+{"sid":"f260","label":"references","secondary":[],"unsure":false,"note":"Tail of a reference entry, rest empty"}
+{"sid":"f261","label":"front matter","secondary":[],"unsure":true,"note":"Abstract continuation, page ii"}
+{"sid":"f262","label":"subject text","secondary":[],"unsure":true,"note":"Short prose tail, rest of page empty"}
+{"sid":"f263","label":"subject text","secondary":[],"unsure":false,"note":"Section 4 start with introduction prose"}
+{"sid":"f264","label":"code","secondary":[],"unsure":false,"note":"BASIC program listing with line numbers"}
+{"sid":"f265","label":"tables","secondary":["subject text"],"unsure":false,"note":"Rotated text table of display technologies"}
+{"sid":"f266","label":"forms","secondary":["photos / figures"],"unsure":true,"note":"DTIC FILMED end-of-reel marker frame"}
+{"sid":"f267","label":"subject text","secondary":["forms"],"unsure":false,"note":"Appendix A prose with accession form box"}
+{"sid":"f268","label":"subject text","secondary":[],"unsure":false,"note":"Chapter summary prose, lower half empty"}
+{"sid":"f269","label":"front matter","secondary":["blank"],"unsure":true,"note":"Part II divider, preceding page blank note"}
+{"sid":"f270","label":"subject text","secondary":[],"unsure":true,"note":"Three lines of prose tail, rest empty"}
+{"sid":"f271","label":"subject text","secondary":["equations"],"unsure":false,"note":"Prose on quaternion update with matrix equations"}
+{"sid":"f272","label":"subject text","secondary":[],"unsure":false,"note":"Prose on direction perception models"}
+{"sid":"f273","label":"mixed","secondary":["photos / figures","subject text"],"unsure":true,"note":"Slide: helicopter photo plus bullet list, equal halves"}
+{"sid":"f274","label":"blank","secondary":[],"unsure":false,"note":"This page is intentionally blank"}
+{"sid":"f275","label":"references","secondary":[],"unsure":false,"note":"Annotated bibliography entries with abstracts"}
+{"sid":"f276","label":"equations","secondary":["subject text"],"unsure":true,"note":"Lagrangian equations with short connecting prose"}
+{"sid":"f277","label":"subject text","secondary":["blank"],"unsure":true,"note":"Heading and one sentence, rest empty"}
+{"sid":"f278","label":"front matter","secondary":[],"unsure":true,"note":"Appendix B divider title page"}
+{"sid":"f279","label":"front matter","secondary":[],"unsure":true,"note":"Section divider: Cooler/Dewar AEG title only"}
+{"sid":"f280","label":"unreadable","secondary":["photos / figures"],"unsure":true,"note":"Almost fully black page, few white specks"}
+{"sid":"f281","label":"equations","secondary":["subject text","circuits / diagrams"],"unsure":true,"note":"Paper page: equations dominate, prose and resonator diagram"}
+{"sid":"f282","label":"circuits / diagrams","secondary":["equations"],"unsure":true,"note":"Image-plane geometry diagram with equations above"}
+{"sid":"f283","label":"subject text","secondary":["equations"],"unsure":false,"note":"Derivation prose with numbered equations"}
+{"sid":"f284","label":"subject text","secondary":["forms"],"unsure":true,"note":"Data sheet form containing bulleted attribute text"}
+{"sid":"f285","label":"references","secondary":[],"unsure":false,"note":"Works Cited list"}
+{"sid":"f286","label":"plots","secondary":["tables"],"unsure":true,"note":"Lifetime test table top, power plot bottom"}
+{"sid":"f287","label":"subject text","secondary":["tables"],"unsure":false,"note":"Measurement method prose with small conditions table"}
+{"sid":"f288","label":"subject text","secondary":["references"],"unsure":false,"note":"Prose on perceptual thresholds with footnote references"}
+{"sid":"f289","label":"subject text","secondary":[],"unsure":true,"note":"Short prose tail, rest empty"}
+{"sid":"f290","label":"subject text","secondary":[],"unsure":false,"note":"Task list prose for year 2 and 3 research"}
+{"sid":"f291","label":"front matter","secondary":[],"unsure":false,"note":"Evaluation page signed by project engineer"}
+{"sid":"f292","label":"equations","secondary":["circuits / diagrams"],"unsure":false,"note":"Shear calculations with small section sketches"}
+{"sid":"f293","label":"front matter","secondary":[],"unsure":true,"note":"Appendix B divider title page"}
+{"sid":"f294","label":"subject text","secondary":[],"unsure":false,"note":"Recommendations list prose with classification markings"}
+{"sid":"f295","label":"front matter","secondary":[],"unsure":true,"note":"Appendix C divider: computer program listing"}
+{"sid":"f296","label":"subject text","secondary":["tables"],"unsure":true,"note":"Prose with two classification result tables"}
+{"sid":"f297","label":"subject text","secondary":["equations"],"unsure":false,"note":"Prose on Fourier projection theorems with equations"}
+{"sid":"f298","label":"front matter","secondary":[],"unsure":false,"note":"Acknowledgments page"}
+{"sid":"f299","label":"tables","secondary":[],"unsure":false,"note":"Subroutine classification listing in columns"}
