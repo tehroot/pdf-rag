@@ -55,7 +55,7 @@ cd ../web && npm run dev                 # terminal 2; then open http://127.0.0.
 The dev server proxies `/owner-data/*` to `ownerlog serve` (`OWNERLOG_URL` changes the target).
 The map needs the public map files in `web/public-data/map` (web/README.md). The page shows
 the window (24 h, 7 d, 30 d, all), the color mode (lift or absolute share), a minimum of sessions
-per topic, the query list (a click shows the footprint of the query's latest search on the map),
+per topic, a country filter (and a Countries tab), the query list (a click shows the footprint of the query's latest search on the map),
 the topics (a click moves the map to the topic) and the regions. The production build has no
 owner route: `import.meta.env.DEV` removes it at build time, and an e2e test checks that `/owner`
 is "Page not found" there.
@@ -68,6 +68,11 @@ is "Page not found" there.
   (1/r) / H_n, so each query counts 1. Weight on a page that is not on the map counts as "not
   on the map".
 - Lift = the topic's share of the heat / its share of the pages.
+- Country (`country` in the log record since 2026-12-17 18:55 UTC, ISO 3166-1 alpha-2):
+  `<window>/countries.json` gives per country the searches and sessions under the same rules
+  (once per session and query, the owner's searches left out) and all searches. Null, absent
+  (older records) or a bad value is `unknown`. `<window>/country/<CC>/` holds the summary,
+  topics, regions and queries of one country: the country filter of the `/owner` view.
 
 ## Not in V0
 

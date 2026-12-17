@@ -11,6 +11,13 @@ import re
 from pathlib import Path
 
 _WS = re.compile(r"\s+")
+_CC = re.compile(r"^[A-Z]{2}$")
+UNKNOWN = "unknown"     # country null, absent (records before the field), or not 2 upper-case letters
+
+
+def country_of(rec: dict) -> str | None:
+    c = rec.get("country")
+    return c if isinstance(c, str) and _CC.match(c) else None
 
 
 def query_norm(q: str | None) -> str:
@@ -44,6 +51,10 @@ def normalize(rec: dict, tier_dir: str) -> dict:
         "terms_source": rec.get("terms_source"),
         "total_ms": tim.get("total_ms"),
         "confidence": rec.get("confidence"),          # log change L1; absent in older records
+        # the viewer country (ISO 3166-1 alpha-2) or None; records before 2026-12-17 18:55 UTC have
+        # no field ("country_recorded" False)
+        "country": country_of(rec),
+        "country_recorded": "country" in rec,
         "hits": [(h.get("doc_id"), h.get("page"), h.get("score")) for h in hits],
     }
 

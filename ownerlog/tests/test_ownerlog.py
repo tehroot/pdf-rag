@@ -178,6 +178,9 @@ def test_cli_run_end_to_end(tmp_path, monkeypatch, capsys):
     html = (data / "reports" / "g9.html").read_text()
     assert secret in html and "other" not in html.split("Queries")[1]   # owner search left out
     assert (data / "exports" / "g9" / "footprints" / f"{recs[0]['request_id']}.json").exists()
+    assert json.loads((data / "exports" / "g9" / "7d" / "countries.json").read_text())[0]["country"] == "unknown"
+    assert (data / "exports" / "g9" / "7d" / "country" / "unknown" / "topics.json").exists()
+    assert "Searches by country" in html
     q = json.loads((data / "exports" / "g9" / "7d" / "queries.json").read_text())
     assert [x["text"] for x in q] == [secret]
     assert ((data / "reports" / "g9.html").stat().st_mode & 0o777) == 0o600
@@ -229,3 +232,37 @@ def test_serve_http_loopback(tmp_path):
         assert e.value.code == 405
     finally:
         httpd.shutdown()
+
+
+# --- country (viewer country, ISO 3166-1 alpha-2) --------------------------------------------------
+def test_normalize_country():
+    assert records.normalize(record("q", [], T0, country="DE"), "anonymous")["country"] == "DE"
+    for bad in (None, "de", "DEU", "", 7):
+        assert records.normalize(record("q", [], T0, country=bad), "anonymous")["country"] is None
+    old = records.normalize(record("q", [], T0), "anonymous")           # before the field
+    assert old["country"] is None and old["country_recorded"] is False
+    assert records.normalize(record("q", [], T0, country=None), "anonymous")["country_recorded"] is True
+
+
+def test_countries_follow_the_heat_rules_and_filter(map_root):
+    m = MapData(map_root)
+    asof = T0 + DAY
+    rows = rows_of(
+        record("a", [(DOC_B, 1, 0.9)], asof - 100, client="k1", country="DE"),
+        record("a", [(DOC_B, 1, 0.9)], asof - 90, client="k1", country="DE"),     # same session + query
+        record("b", [(DOC_A, 1, 0.9)], asof - 80, client="k2", country="FR"),
+        record("c", [(DOC_A, 2, 0.9)], asof - 70, client="k3", country=None),
+        record("d", [(DOC_A, 3, 0.9)], asof - 60, client="k4"),                   # before the field
+        record("e", [(DOC_A, 1, 0.9)], asof - 50, client="u1", tier="owner", country="DE"),
+    )
+    w = aggregate.build_window(rows, m, "24h", asof, False, 10)
+    assert [c["country"] for c in w["countries"]] == ["unknown", "DE", "FR"]   # searches desc, then code
+    by = {c["country"]: c for c in w["countries"]}
+    assert by["DE"] == {"country": "DE", "searches": 1, "sessions": 1, "records": 2}
+    assert by["unknown"]["searches"] == 2 and "u1" not in json.dumps(w["countries"])
+    assert w["summary"]["country_not_recorded"] == 1
+    de = aggregate.build_window(rows, m, "24h", asof, False, 10, country="DE")
+    assert de["summary"]["records"] == 2 and de["summary"]["owner_left_out"] == 1
+    assert {t["id"]: t["heat"] for t in de["topics"]}[1] == 1.0
+    unk = aggregate.build_window(rows, m, "24h", asof, False, 10, country="unknown")
+    assert unk["summary"]["counted"] == 2 and unk["summary"]["country"] == "unknown"

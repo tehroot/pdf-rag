@@ -88,6 +88,14 @@ def query_table(queries, topics) -> str:
             f'<th>Top-1 score</th><th>Main topics</th></tr></thead><tbody>{body}</tbody></table>')
 
 
+def country_table(countries) -> str:
+    body = "".join(
+        f'<tr><td>{e(c["country"])}</td><td class="n">{c["searches"]}</td><td class="n">{c["sessions"]}</td>'
+        f'<td class="n">{c["records"]}</td></tr>' for c in countries[:ROWS])
+    return ('<table><thead><tr><th>Country</th><th>Searches (counted)</th><th>Sessions</th><th>All searches</th>'
+            f'</tr></thead><tbody>{body}</tbody></table>')
+
+
 def summary_line(s) -> str:
     p50, p95 = s["total_ms_p50"], s["total_ms_p95"]
     owner = f', {s["owner_left_out"]} owner searches left out' if s["owner_left_out"] else ""
@@ -129,6 +137,10 @@ def render(windows: dict, generated_at: float) -> str:
                      f'<div><h3>Regions</h3>{region_table(w["regions"])}</div></div>')
         parts.append(f'<h3>Topics (top {ROWS} by heat)</h3>{topic_table(w["topics"])}')
         parts.append(f'<h3>Queries (top {ROWS} by count)</h3>{query_table(w["queries"], w["topics"])}')
+        if w.get("countries"):
+            nr = s.get("country_not_recorded") or 0
+            note = f'<p>{nr} searches are from before the country field (unknown).</p>' if nr else ""
+            parts.append(f'<h3>Searches by country</h3>{note}{country_table(w["countries"])}')
         parts.append("</details>")
     parts.append("</body></html>")
     return "".join(parts)

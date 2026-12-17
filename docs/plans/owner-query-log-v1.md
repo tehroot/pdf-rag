@@ -244,6 +244,8 @@ This is a worker deploy on the C240, so it waits for the end of the freeze.
 | `clusters.json` (V2) | clusters: members (text), count, topics | **yes** |
 | `gaps.json` (V2) | low-confidence queries: text, position, nearest topic | **yes** |
 | `summary.json` | window, as-of time, record counts, latency | no |
+| `countries.json` | searches and sessions per viewer country (heat rules), all searches; `unknown` for null or older records (added 2026-12-17, after the field went live) | no text; the countries of a small window can point to one session |
+| `country/<CC>/` | summary, topics, regions, queries of one country (the country filter) | **yes** (queries) |
 
 All files are owner data, including the ones without text: the heat of a small window can
 point to one session (corpus-map §3.5). Only the separate public export (V4) is public.
