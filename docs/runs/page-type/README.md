@@ -393,3 +393,52 @@ confirm it. Reading:
   lower. A filter on one of them shows about 1 wrong page in 3–4.
 - With 12 pages per type, the intervals are wide. For example, references was 10/12 on the
   round-2 sample and is 8/12 here.
+
+## Round 5: one focused label round (the user's choice)
+
+- **Selection** (`r3_select.py`, seed 31): 300 pages, 60 for each weak v1 type (forms/front,
+  references, equations, tables, blank). The type is first or second in the r2 group
+  probabilities, with a top-two margin < 0.4.
+- **Labels:** six blind batches ([`r3_focus_labels.jsonl`](r3_focus_labels.jsonl)); 158 of
+  300 unsure, 123 subject text.
+- **r3** (`r3_train.py`) trains on 1,665 labels: R1 + round 1 + g1b (with the user's and the
+  re-checked labels) + the 300 focused pages. Its uniform CV is 0.856.
+- **Fresh check g1d** (`g1d_sample.py`, seed 2024, no page labeled before): 96 pages, 12 per
+  r3 type, two blind batches ([`g1d_labels.jsonl`](g1d_labels.jsonl), 21 unsure).
+
+| r3 predicted type | Correct of 12 | Precision | Labels given |
+|---|---:|---:|---|
+| subject text | 12 | 1.00 | subject 12 |
+| forms / front matter | 9 | 0.75 | front 6, subject 3, forms 3 |
+| references | 10 | 0.83 | references 10, subject 2 |
+| code | 11 | 0.92 | code 11, subject 1 |
+| equations | 6 | 0.50 | equations 6, subject 6 |
+| tables | 9 | 0.75 | tables 9, subject 1, front 1, code 1 |
+| figure | 10 | 0.83 | plots 5, photos 3, circuits 2, subject 1 |
+| blank | 11 | 0.92 | blank 11, front 1 |
+| **all strata** | **78/96** | **0.812** [0.72, 0.88] | |
+
+r2 and r3 on the same unseen pages:
+
+| Model | g1d, 96 pages | g1c uniform, 104 pages |
+|---|---:|---:|
+| r2 | **0.833** | **0.913** |
+| r3 | 0.812 | 0.885 |
+| r2, equations → subject text (flag only) | 0.875 | 0.933 |
+| r3, equations → subject text (flag only) | – | 0.904 |
+
+Stratified precision without the equations type:
+
+| Model | Sample | Result |
+|---|---|---|
+| r3 | g1d | 72/84 = 0.857 |
+| r2 | g1c | 68/84 = 0.810 |
+
+**Reading:**
+
+- The focused round did not improve the model. r3 is a little worse than r2 on the same
+  unseen pages; the hard labels are half unsure.
+- The result has a plateau. The stratified precision is 0.79–0.86, and it changes between
+  samples of 84–96 pages. The uniform accuracy is 0.89–0.93.
+- The largest single error source is the boundary between equations and subject text
+  (r3 equations 6/12). The user drew that boundary in round 3.

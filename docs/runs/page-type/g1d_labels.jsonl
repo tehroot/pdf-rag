@@ -1,0 +1,96 @@
+{"sid":"d000","label":"equations","secondary":["subject text"],"unsure":true,"note":"large equation block top, prose paragraphs bottom half"}
+{"sid":"d001","label":"code","secondary":[],"unsure":false,"note":"VHDL listing"}
+{"sid":"d002","label":"references","secondary":[],"unsure":false,"note":"numbered reference list"}
+{"sid":"d003","label":"subject text","secondary":["equations"],"unsure":false,"note":"rotated prose page with one equation"}
+{"sid":"d004","label":"subject text","secondary":[],"unsure":true,"note":"briefing chart summary bullets, rotated"}
+{"sid":"d005","label":"references","secondary":["tables"],"unsure":true,"note":"list of journal articles with authors, tabular layout"}
+{"sid":"d006","label":"references","secondary":[],"unsure":false,"note":"bibliography entries"}
+{"sid":"d007","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d008","label":"front matter","secondary":[],"unsure":false,"note":"symbols list"}
+{"sid":"d009","label":"references","secondary":["tables"],"unsure":true,"note":"publication list in columns"}
+{"sid":"d010","label":"subject text","secondary":["equations"],"unsure":true,"note":"prose and numbered equations about equal"}
+{"sid":"d011","label":"plots","secondary":[],"unsure":false,"note":"rotated x-y plots CL vs Cm"}
+{"sid":"d012","label":"code","secondary":["subject text"],"unsure":true,"note":"Ada procedure listing with prose above"}
+{"sid":"d013","label":"references","secondary":[],"unsure":false,"note":"numbered reference list"}
+{"sid":"d014","label":"plots","secondary":[],"unsure":false,"note":"SQUID I-V curves with caption"}
+{"sid":"d015","label":"equations","secondary":["subject text"],"unsure":true,"note":"numbered equations with short connecting prose"}
+{"sid":"d016","label":"code","secondary":[],"unsure":false,"note":"Fortran listing"}
+{"sid":"d017","label":"subject text","secondary":["equations","tables"],"unsure":false,"note":"prose with matrix equation and small table"}
+{"sid":"d018","label":"subject text","secondary":[],"unsure":false,"note":"translated prose about valves"}
+{"sid":"d019","label":"blank","secondary":["forms"],"unsure":true,"note":"empty form back page, security classification border"}
+{"sid":"d020","label":"subject text","secondary":[],"unsure":false,"note":"one short prose paragraph"}
+{"sid":"d021","label":"front matter","secondary":[],"unsure":false,"note":"list of figures"}
+{"sid":"d022","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose with matrix equations"}
+{"sid":"d023","label":"equations","secondary":["subject text"],"unsure":true,"note":"transfer function derivations, some prose"}
+{"sid":"d024","label":"subject text","secondary":[],"unsure":false,"note":"prose on layered video coding"}
+{"sid":"d025","label":"references","secondary":[],"unsure":false,"note":"numbered reference list"}
+{"sid":"d026","label":"code","secondary":[],"unsure":false,"note":"Fortran common block listing"}
+{"sid":"d027","label":"blank","secondary":[],"unsure":false,"note":"empty page with page number"}
+{"sid":"d028","label":"front matter","secondary":[],"unsure":false,"note":"nomenclature Greek symbols"}
+{"sid":"d029","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d030","label":"front matter","secondary":[],"unsure":false,"note":"abstract page"}
+{"sid":"d031","label":"tables","secondary":[],"unsure":false,"note":"rotated comparison table"}
+{"sid":"d032","label":"references","secondary":["subject text"],"unsure":true,"note":"legal endnotes with citations"}
+{"sid":"d033","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d034","label":"subject text","secondary":[],"unsure":false,"note":"paper first page, prose and numbered list"}
+{"sid":"d035","label":"equations","secondary":[],"unsure":false,"note":"matrix shown as figure with caption"}
+{"sid":"d036","label":"tables","secondary":[],"unsure":false,"note":"rotated numeric data printout"}
+{"sid":"d037","label":"code","secondary":[],"unsure":false,"note":"short Fortran listing with line numbers"}
+{"sid":"d038","label":"subject text","secondary":[],"unsure":false,"note":"introduction prose with footnote"}
+{"sid":"d039","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose with derivative equations and matrices"}
+{"sid":"d040","label":"subject text","secondary":["circuits / diagrams","equations"],"unsure":false,"note":"prose with small block diagram and matrix"}
+{"sid":"d041","label":"code","secondary":["subject text"],"unsure":true,"note":"pseudo-code algorithm box with prose around it"}
+{"sid":"d042","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d043","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d044","label":"plots","secondary":[],"unsure":false,"note":"hand-drawn time constant curves"}
+{"sid":"d045","label":"front matter","secondary":[],"unsure":false,"note":"title page with approval and abstract"}
+{"sid":"d046","label":"code","secondary":[],"unsure":false,"note":"FPGA constraint file listing"}
+{"sid":"d047","label":"code","secondary":[],"unsure":false,"note":"MATLAB listing"}
+{"sid":"d048","label":"code","secondary":[],"unsure":false,"note":"C++ class listing, gpib methods"}
+{"sid":"d049","label":"subject text","secondary":["plots"],"unsure":true,"note":"prose above and below a large time-response plot"}
+{"sid":"d050","label":"equations","secondary":["subject text"],"unsure":true,"note":"lemma, proof, theorem with math statements"}
+{"sid":"d051","label":"code","secondary":[],"unsure":false,"note":"control card deck listing, titled as table"}
+{"sid":"d052","label":"circuits / diagrams","secondary":[],"unsure":false,"note":"controller schematic, rotated"}
+{"sid":"d053","label":"forms","secondary":[],"unsure":false,"note":"distribution list with copy counts"}
+{"sid":"d054","label":"subject text","secondary":[],"unsure":false,"note":"prose about simulation runtime"}
+{"sid":"d055","label":"references","secondary":["subject text"],"unsure":false,"note":"numbered references, short prose paragraph"}
+{"sid":"d056","label":"front matter","secondary":[],"unsure":true,"note":"appendix title divider page, near-empty"}
+{"sid":"d057","label":"subject text","secondary":["circuits / diagrams"],"unsure":false,"note":"prose with block diagrams and gyro drawing"}
+{"sid":"d058","label":"code","secondary":[],"unsure":false,"note":"rotated Fortran listing"}
+{"sid":"d059","label":"forms","secondary":["front matter"],"unsure":true,"note":"release notice with approval signatures"}
+{"sid":"d060","label":"front matter","secondary":[],"unsure":false,"note":"table of contents"}
+{"sid":"d061","label":"subject text","secondary":["equations"],"unsure":true,"note":"prose with three displayed matrix equations"}
+{"sid":"d062","label":"photos / figures","secondary":["plots"],"unsure":false,"note":"two hand radiographs plus lookup-table plot"}
+{"sid":"d063","label":"circuits / diagrams","secondary":[],"unsure":false,"note":"two Simulink block diagram screenshots"}
+{"sid":"d064","label":"subject text","secondary":["tables"],"unsure":true,"note":"two-column prose with large text table"}
+{"sid":"d065","label":"tables","secondary":[],"unsure":false,"note":"numeric data listing of detector file"}
+{"sid":"d066","label":"subject text","secondary":["references"],"unsure":true,"note":"annotated bibliography entry with abstract prose"}
+{"sid":"d067","label":"tables","secondary":["subject text"],"unsure":false,"note":"three cost tables with remarks"}
+{"sid":"d068","label":"subject text","secondary":["references"],"unsure":true,"note":"abstracts digest entries with citations"}
+{"sid":"d069","label":"plots","secondary":[],"unsure":false,"note":"two linearity x-y plots"}
+{"sid":"d070","label":"subject text","secondary":[],"unsure":false,"note":"prose about projection slice algorithm"}
+{"sid":"d071","label":"subject text","secondary":["equations"],"unsure":false,"note":"prose with two short formulas"}
+{"sid":"d072","label":"photos / figures","secondary":[],"unsure":false,"note":"five aerial image panels of road"}
+{"sid":"d073","label":"front matter","secondary":[],"unsure":false,"note":"report title page"}
+{"sid":"d074","label":"subject text","secondary":[],"unsure":false,"note":"prose about oscilloscope data scaling"}
+{"sid":"d075","label":"subject text","secondary":["circuits / diagrams","references"],"unsure":false,"note":"prose, route diagram, one reference"}
+{"sid":"d076","label":"forms","secondary":[],"unsure":true,"note":"handwritten END DTIC target sheet"}
+{"sid":"d077","label":"tables","secondary":[],"unsure":false,"note":"cylinder velocity data table"}
+{"sid":"d078","label":"references","secondary":[],"unsure":false,"note":"reference list"}
+{"sid":"d079","label":"tables","secondary":[],"unsure":false,"note":"two numeric match-result tables"}
+{"sid":"d080","label":"photos / figures","secondary":[],"unsure":false,"note":"two house photographs"}
+{"sid":"d081","label":"subject text","secondary":["code"],"unsure":false,"note":"prose with C declaration snippets"}
+{"sid":"d082","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d083","label":"code","secondary":[],"unsure":false,"note":"C function listing"}
+{"sid":"d084","label":"tables","secondary":[],"unsure":false,"note":"text comparison table of transistor types"}
+{"sid":"d085","label":"mixed","secondary":["plots","equations","subject text"],"unsure":true,"note":"plot top, equations with prose below"}
+{"sid":"d086","label":"subject text","secondary":[],"unsure":false,"note":"two-column newsletter prose"}
+{"sid":"d087","label":"references","secondary":[],"unsure":false,"note":"structured reference records"}
+{"sid":"d088","label":"equations","secondary":["subject text"],"unsure":false,"note":"degraded transform equations and matrix"}
+{"sid":"d089","label":"tables","secondary":["subject text"],"unsure":false,"note":"DTA event table with prose paragraph"}
+{"sid":"d090","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d091","label":"blank","secondary":[],"unsure":false,"note":"intentionally left blank"}
+{"sid":"d092","label":"plots","secondary":[],"unsure":false,"note":"six filter transmittance plots"}
+{"sid":"d093","label":"subject text","secondary":[],"unsure":false,"note":"prose about air quality standards"}
+{"sid":"d094","label":"tables","secondary":[],"unsure":false,"note":"dense numeric data listing"}
+{"sid":"d095","label":"blank","secondary":[],"unsure":false,"note":"empty page with page number"}
