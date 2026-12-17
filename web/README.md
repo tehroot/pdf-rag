@@ -329,6 +329,32 @@ flowchart LR
   list" e2e (save in 4 places, open a saved page with no `/api/search` and no `/api/overlay`,
   export and import, a refused write).
 
+## Return to the results
+
+A return from a page view shows the same results at the same place, with no new search
+(`src/search/returnTo.ts`).
+
+```mermaid
+flowchart LR
+  R["Result row · grid card ·<br/>map card Open"] -->|"router state: back = full search URL"| PV["Page view"]
+  R -->|"click: scrollY"| SS[("sessionStorage<br/>pdf-rag.return")]
+  PV -->|"Back to results: back<br/>(a pasted link: /?q= only)"| S["Search page"]
+  PV -->|browser Back| S
+  S -->|"same query key"| C[("react-query cache<br/>9 min")]
+  SS -->|"initialOffset, once"| L["Results virtualizer"]
+```
+
+- `back` keeps the depth, mode, view, selection and map view. The page view uses it only if it
+  is a local search path (`/?…`).
+- The scroll position goes to the virtualizer as its `initialOffset`: the virtualizer scrolls
+  the window to that offset when it mounts, so a `scrollTo` before it is undone. The slot is
+  for one search URL (without `mx`/`my`/`mz`) and is used once. Without storage there is no
+  restore. The rows mount with estimated heights, so the position can move by up to one row.
+- A return to cached results sends no `/api/health`: the status line refetches only after a
+  search that ends on the open page, and its answer is fresh for 60 s.
+- Tests: `tests/returnTo.test.ts`; the "return to the results" e2e (both ways back, list and
+  grid: 0 `/api/search`, 0 `/api/health`, the clicked result in view; a pasted link).
+
 ## Content-Security-Policy
 
 `csp.txt` (one line) is the CSP the built app needs; it is the source for the production

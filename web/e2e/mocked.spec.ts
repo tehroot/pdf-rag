@@ -1682,3 +1682,80 @@ test.describe('saved list', () => {
     await expect(page.getByTestId('saved-row')).toHaveCount(1)
   })
 })
+
+test.describe('return to the results', () => {
+  /** /api/ requests by route, from the moment of the call to take(). */
+  function apiCounter(page: Page) {
+    let c: Record<string, number> = {}
+    page.on('request', (r) => {
+      const m = /^\/api\/([a-z]+)/.exec(new URL(r.url()).pathname)
+      if (m) c[m[1]!] = (c[m[1]!] ?? 0) + 1
+    })
+    return () => {
+      const r = c
+      c = {}
+      return r
+    }
+  }
+
+  /** The rank of the first result whose top is in the window. */
+  const topRank = (page: Page) =>
+    page.evaluate(() =>
+      Math.min(
+        ...Array.from(document.querySelectorAll<HTMLElement>('[data-rank]'))
+          .filter((e) => e.getBoundingClientRect().top >= 0)
+          .map((e) => Number(e.dataset.rank)),
+      ),
+    )
+
+  const ways = ['the Back to results link', 'the browser Back'] as const
+  for (const [how, view] of ways.flatMap((h) => [[h, 'list'] as const, [h, 'grid'] as const])) {
+    test(`by ${how} (${view}): the same depth, mode, view and place in the list; no new search, no health call`, async ({
+      page,
+    }) => {
+      const bodies = await mockApi(page, { search: [200, 'search-100.json'], health: 'health-online.json' })
+      const take = apiCounter(page)
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.goto(`/?q=infrared&k=100&mode=text_only${view === 'grid' ? '&view=grid' : ''}`)
+      const items = page.locator('[data-rank]')
+      await expect(items.first()).toHaveAttribute('aria-setsize', '100')
+      await expect(async () => {
+        await page.mouse.wheel(0, 600)
+        expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1400)
+      }).toPass({ timeout: 10_000 })
+      const rank = await topRank(page)
+      const link = page.locator(`[data-rank="${rank}"]`).getByRole('link').first()
+      await link.scrollIntoViewIfNeeded()
+      const y = await page.evaluate(() => scrollY)
+      await link.click()
+      await expect(page.getByRole('img', { name: /^Page / })).toBeVisible()
+      take()
+
+      if (how === 'the Back to results link')
+        await page.getByRole('link', { name: 'Back to results' }).click()
+      else await page.goBack()
+
+      await expect(page).toHaveURL(/[?&]k=100(&|$)/)
+      await expect(page).toHaveURL(/[?&]mode=text_only(&|$)/)
+      await expect(page.getByRole('radio', { name: view === 'grid' ? 'Grid' : 'List' })).toBeChecked()
+      await expect(items.first()).toHaveAttribute('aria-setsize', '100')
+      // The clicked result is in view again. The list starts from estimated row heights and then
+      // measures the rows, so the position can move by up to one row (a grid row: about 300 px).
+      await expect(page.locator(`[data-rank="${rank}"]`)).toBeInViewport()
+      const back = await page.evaluate(() => scrollY)
+      expect(Math.abs(back - y), `scrollY ${back}, before ${y}`).toBeLessThan(view === 'grid' ? 400 : 200)
+      // the map view timer (400 ms) and the status line had time to send
+      await page.waitForTimeout(1500)
+      const sent = take()
+      expect(sent.search ?? 0, 'search').toBe(0)
+      expect(sent.health ?? 0, 'health').toBe(0)
+      expect(bodies).toEqual([{ query: 'infrared', mode: 'text_only', top_k: 100, terms: 'terms-v1' }])
+    })
+  }
+
+  test('a pasted page link goes back with the query only', async ({ page }) => {
+    await mockApi(page)
+    await page.goto(`/page/${DOC}/4?rid=${search.request_id}&q=infrared`)
+    await expect(page.getByRole('link', { name: 'Back to results' })).toHaveAttribute('href', '/?q=infrared')
+  })
+})
