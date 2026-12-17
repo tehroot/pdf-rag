@@ -34,7 +34,8 @@ from .aws import LEASE_S, MAX_ATTEMPTS
 log = logging.getLogger("pdf-rag-search-worker")
 
 POLL_S = 1.0                  # wait between polls (with +-20 % jitter)
-POLL_LIMIT = 10               # candidates per poll; tried in random order
+POLL_LIMIT = 50               # candidates per poll; tried in random order (limits v3 §4; was 10)
+REPOLL_S = 0.05              # the wait after a full poll while a slot is free (limits v3 §4)
 SLOTS = 2                     # jobs at once (Qdrant cold reads, public-search-v2 §3)
 RENEW_S = 20                  # lease renewal (the lease lasts LEASE_S = 60 s)
 HEARTBEAT_S = 30
@@ -124,6 +125,8 @@ class Worker:
     def __init__(self, cloud, server: SearchServer, name: str | None = None, slots: int = SLOTS):
         self.cloud, self.server = cloud, server
         self.name = name or socket.gethostname()
+        self.slot_count = slots
+        self.last_poll_full = False
         self.slots = threading.BoundedSemaphore(slots)
         self.pool = ThreadPoolExecutor(slots, thread_name_prefix="job")
         self.stop = threading.Event()
@@ -144,7 +147,7 @@ class Worker:
                     continue
                 self.poll_once()
                 backoff = 0.0
-                self.stop.wait(POLL_S * random.uniform(0.8, 1.2))
+                self.stop.wait(self.next_wait())
             except Exception:  # noqa: BLE001 - network outage: back off, never stop
                 backoff = min(BACKOFF_MAX_S, max(BACKOFF_MIN_S, backoff * 2))
                 log.exception("poll failed; next try in about %.0f s", backoff)
@@ -173,10 +176,21 @@ class Worker:
         except Exception:  # noqa: BLE001
             log.warning("queue counter reconcile failed", exc_info=True)
 
+    def next_wait(self) -> float:
+        """The wait before the next poll: short when the last poll was full (more jobs may wait) and
+        a slot is free; else POLL_S with +-20 % jitter."""
+        if self.last_poll_full and self.free_slots() > 0:
+            return REPOLL_S
+        return POLL_S * random.uniform(0.8, 1.2)
+
+    def free_slots(self) -> int:
+        return self.slot_count - len(self.running)
+
     def poll_once(self) -> int:
         """Claim jobs while a slot is free; returns the number started."""
         started = 0
         ids = self.cloud.poll(time.time(), POLL_LIMIT)
+        self.last_poll_full = len(ids) >= POLL_LIMIT
         random.shuffle(ids)
         for jid in ids:
             if not self.slots.acquire(blocking=False):
