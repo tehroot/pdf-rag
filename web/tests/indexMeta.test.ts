@@ -62,4 +62,12 @@ describe('index.html link preview', () => {
     expect(icon).toBeDefined()
     expect(fs.existsSync(path.join(web, 'public', icon ?? ''))).toBe(true)
   })
+
+  it('has a robots.txt that allows the site and keeps crawlers off /api/', () => {
+    const robots = fs.readFileSync(path.join(web, 'public', 'robots.txt'), 'utf8')
+    expect(robots).toMatch(/^User-agent: \*$/m)
+    expect(robots).toMatch(/^Allow: \/$/m)
+    expect(robots).toMatch(/^Disallow: \/api\/$/m)
+    expect(robots).not.toMatch(/^Disallow: \/$/m)
+  })
 })
