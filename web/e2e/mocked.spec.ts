@@ -644,9 +644,21 @@ test('page-type add-on: region names zoomed out, topic names zoomed in; no CMPT 
 }) => {
   await mockApi(page)
   const requests = await mockMap(page)
+  // when the names first show, the tiles of the first view have loaded (G2: names never delay tiles)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __tilesAtNames?: number }
+    new MutationObserver(() => {
+      if (w.__tilesAtNames != null || !document.querySelector('[data-testid="map"][data-names="regions"]'))
+        return
+      w.__tilesAtNames = performance
+        .getEntriesByType('resource')
+        .filter((e) => /\/tiles\/.+\.bin$/.test(e.name)).length
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-names'] })
+  })
   await page.goto('/?mx=0.5&my=0.5&mz=0')
   const map = page.getByTestId('map')
   await expect(map).toHaveAttribute('data-names', 'regions')
+  expect(await page.evaluate(() => (window as { __tilesAtNames?: number }).__tilesAtNames)).toBeGreaterThan(0)
   expect(Number(await map.getAttribute('data-name-count'))).toBeGreaterThan(0)
   await expect
     .poll(() => requests.filter((r) => r.startsWith('t0/tiles/') && r.endsWith('.bin')).length)

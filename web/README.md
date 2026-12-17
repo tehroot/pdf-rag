@@ -129,6 +129,9 @@ per page index) and `names` (`names.json`, cmnames v1). Without them the map wor
   - All CMPT shards load only when `pt=` is set or the **Page type** section of the Topics
     panel is open.
   - A selected page loads one CMPT shard and one CMPS shard for its card.
+  - The names layer is added only after the first view's tiles have loaded (deck.gl
+    `onViewportLoad`). Its first draw builds the font atlas and the text shaders on the main
+    thread; before the tiles, that work delayed them by about 0.5 s on g1 (software WebGL).
 - **Names.** Region names at the region centers of `names.json` when zoomed out (zoom < 2);
   topic names at the topic centers of `meta.json` when zoomed in. A name that overlaps a
   larger one is left out. The hover label and the card's "Topic:" line use the topic name.
