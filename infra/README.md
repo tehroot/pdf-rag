@@ -118,7 +118,7 @@ Known limits (2026-12-15):
 | 6 | `pdf-rag-site` (`Site`) | `cdk deploy Site --exclusively --parameters OriginSecret=…` (the same value as Api) | bucket `pdf-rag-site-<account>-us-east-1`, OAC, distribution (`/map/*`, `/pages/*`, `/api/*`), headers policy, SPA function, API cache and origin-request policies |
 | 7 | `pdf-rag-dashboard` (`Dashboard`) | `cdk deploy` | dashboard `pdf-rag-api` (traffic view) |
 | 8 | `pdf-rag-github` (`GithubDeploy`) | `cdk deploy` | roles `pdf-rag-github-deploy`, `pdf-rag-site-deploy` |
-| 9 | `pdf-rag-budget` (`Budget`) | `cdk deploy -c budgetUsd=N -c budgetEmail=ADDRESS` | budget `pdf-rag-monthly` |
+| 9 | `pdf-rag-budget` (`Budget`) | `cdk deploy Budget --exclusively -c budgetUsd=N -c budgetEmail=ADDRESS` (reads the distribution id from `pdf-rag-site`) | budget `pdf-rag-monthly`; SNS topic `pdf-rag-alarms` (e-mail, confirm once); alarms `pdf-rag-api-invocations`, `pdf-rag-cdn-requests`, `pdf-rag-api-concurrency` (L0, `docs/plans/api-limits-v2.md`) |
 
 Dependencies: `Api` → `OwnerAuth` (pool ids); `Site` → `Api` (the `/api/*` origin), `Cert`;
 `Dashboard` → `Api`, `Site`. `Api` names the site bucket by its formula
@@ -349,7 +349,7 @@ new template. Then show the diff to the user before `cdk bootstrap`.
 two managed policies (one managed policy holds at most 6,144 characters):
 `pdf-rag-cfn-exec` (CloudFormation reads, SSM, S3, Cognito, budgets, IAM roles),
 `pdf-rag-cfn-exec-edge` (ACM, CloudFront) and `pdf-rag-cfn-exec-api` (DynamoDB, Lambda,
-API Gateway, logs, dashboard, the worker IAM user). roman's HTTP API has no `project` tag:
+API Gateway, logs, dashboard, alarms and SNS topics named `pdf-rag-*`, the worker IAM user). roman's HTTP API has no `project` tag:
 it is protected by ARN (stack 0 parameter `ProtectedApiArns`: the API and `<api>/*`), like
 roman's distribution (`ProtectedDistributionArns`). When a new resource type joins a pdf-rag
 stack (P5: EC2, SSM, CloudWatch Logs), add its actions with a name or tag scope, run

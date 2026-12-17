@@ -98,7 +98,16 @@ if (budgetUsd !== undefined && budgetEmail !== undefined) {
   if (!Number.isFinite(monthlyUsd) || monthlyUsd <= 0) {
     throw new Error(`budgetUsd must be a positive number, got '${budgetUsd}'`);
   }
-  new BudgetStack(app, 'Budget', { stackName: `${PREFIX}-budget`, env, monthlyUsd, email: budgetEmail });
+  // The alarms (L0) read the site distribution id from pdf-rag-site (an existing export). Deploy this
+  // stack alone: `cdk deploy Budget --exclusively ...`, or CDK deploys its dependencies too.
+  new BudgetStack(app, 'Budget', {
+    stackName: `${PREFIX}-budget`,
+    env,
+    monthlyUsd,
+    email: budgetEmail,
+    distributionId: site.distribution.distributionId,
+    // functionName: the default `${PREFIX}-api` (the fixed name in ApiStack); no import from pdf-rag-api.
+  });
 }
 
 // Every role that a pdf-rag stack creates gets the permissions boundary.

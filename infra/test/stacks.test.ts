@@ -2,7 +2,7 @@ import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { ApiStack, MAX_HELD_LAMBDAS, ROUTE_LIMITS } from '../lib/api-stack';
-import { BudgetStack } from '../lib/budget-stack';
+import { ALARMS, BudgetStack } from '../lib/budget-stack';
 import { CertStack } from '../lib/cert-stack';
 import { DashboardStack } from '../lib/dashboard-stack';
 import { BOUNDARY_POLICY_NAME, siteCsp } from '../lib/config';
@@ -503,10 +503,13 @@ describe('OwnerAuthStack', () => {
 });
 
 describe('BudgetStack', () => {
-  test('filtered by the project tag, two e-mail alerts', () => {
-    const t = Template.fromStack(
-      new BudgetStack(new App(), 'B', { env, monthlyUsd: 10, email: 'alerts@example.com' }),
+  const budget = () =>
+    Template.fromStack(
+      new BudgetStack(new App(), 'B', { env, monthlyUsd: 10, email: 'alerts@example.com', distributionId: 'E2TESTDIST' }),
     );
+
+  test('filtered by the project tag, two e-mail alerts', () => {
+    const t = budget();
     t.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: {
         BudgetName: 'pdf-rag-monthly',
@@ -521,5 +524,64 @@ describe('BudgetStack', () => {
       ]),
       ResourceTags: [{ Key: 'project', Value: 'pdf-rag' }],
     });
+  });
+
+  test('L0 alarms (api-limits-v2 §7): one pdf-rag topic, one e-mail subscription, A1-A3', () => {
+    const t = budget();
+    t.resourceCountIs('AWS::SNS::Topic', 1);
+    t.hasResourceProperties('AWS::SNS::Topic', { TopicName: 'pdf-rag-alarms' });
+    t.resourceCountIs('AWS::SNS::Subscription', 1);
+    t.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'alerts@example.com' });
+    t.resourceCountIs('AWS::CloudWatch::Alarm', 3);
+    const topic = { Ref: Match.stringLikeRegexp('^Alarms') };
+    const common = {
+      ComparisonOperator: 'GreaterThanThreshold',
+      EvaluationPeriods: 1,
+      TreatMissingData: 'notBreaching',
+      AlarmActions: [topic],
+      OKActions: [topic],
+    };
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      ...common,
+      AlarmName: 'pdf-rag-api-invocations',
+      Namespace: 'AWS/Lambda',
+      MetricName: 'Invocations',
+      Dimensions: [{ Name: 'FunctionName', Value: 'pdf-rag-api' }],
+      Statistic: 'Sum',
+      Period: 3600,
+      Threshold: 5000,
+    });
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      ...common,
+      AlarmName: 'pdf-rag-cdn-requests',
+      Namespace: 'AWS/CloudFront',
+      MetricName: 'Requests',
+      Dimensions: Match.arrayWith([
+        { Name: 'DistributionId', Value: 'E2TESTDIST' },
+        { Name: 'Region', Value: 'Global' },
+      ]),
+      Statistic: 'Sum',
+      Period: 3600,
+      Threshold: 20000,
+    });
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      ...common,
+      AlarmName: 'pdf-rag-api-concurrency',
+      Namespace: 'AWS/Lambda',
+      MetricName: 'ConcurrentExecutions',
+      Dimensions: [{ Name: 'FunctionName', Value: 'pdf-rag-api' }],
+      Statistic: 'Maximum',
+      Period: 300,
+      Threshold: 45,
+    });
+  });
+
+  test('A3 sits above the route design rule (sum of held Lambdas), so it shows an overrun only', () => {
+    expect(ALARMS.apiConcurrency.threshold).toBeGreaterThan(MAX_HELD_LAMBDAS);
+  });
+
+  test('the default function name of the alarms is the fixed ApiStack function name', () => {
+    const api = new ApiStack(new App(), 'A', { env, userPoolId: 'us-east-1_TEST', userPoolClientId: 'client' });
+    Template.fromStack(api).hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'pdf-rag-api' });
   });
 });
