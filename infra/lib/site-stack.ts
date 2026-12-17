@@ -34,12 +34,15 @@ export interface SiteStackProps extends StackProps {
  *   no GitHub role can write it.
  *
  * - pages/<doc>/<page>/<w>.png  page images, made on demand by the home worker (immutable).
- * - log/account/, log/anonymous/  the query log (never served; anonymous records expire
- *   after 90 days, decision Q5).
+ * - log/account/, log/anonymous/  the query log (never served; no expiry, and old versions
+ *   are kept: the user, 2026-12-17, "unlimited retention"; was 90 days for anonymous, Q5).
  *
  * Behaviors: default -> site/ (SPA fallback), /map/* and /pages/* -> the bucket (no
  * fallback), /api/* -> the HTTP API of pdf-rag-api (public-search-v2 §3).
  */
+/** The served prefixes of the site bucket: the only ones whose old versions expire. */
+export const SERVED_PREFIXES = ['site/', 'map/', 'pages/'] as const;
+
 export class SiteStack extends Stack {
   public readonly bucket: s3.Bucket;
   public readonly distribution: cloudfront.Distribution;
@@ -55,12 +58,17 @@ export class SiteStack extends Stack {
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       minimumTLSVersion: 1.2,
-      // Versions allow a rollback of a bad deploy; old versions go after 30 days.
+      // Versions allow a rollback of a bad deploy; old versions of site/, map/ and pages/ go after
+      // 30 days. log/ (the query log) has no expiry and keeps its old versions (the user,
+      // 2026-12-17: unlimited retention).
       versioned: true,
       lifecycleRules: [
-        { id: 'noncurrent-30d', noncurrentVersionExpiration: Duration.days(30) },
+        ...SERVED_PREFIXES.map((p) => ({
+          id: `noncurrent-30d-${p.replace('/', '')}`,
+          prefix: p,
+          noncurrentVersionExpiration: Duration.days(30),
+        })),
         { id: 'abort-incomplete-multipart', abortIncompleteMultipartUploadAfter: Duration.days(7) },
-        { id: 'anonymous-query-log-90d', prefix: 'log/anonymous/', expiration: Duration.days(90) },
       ],
       removalPolicy: RemovalPolicy.RETAIN,
     });
