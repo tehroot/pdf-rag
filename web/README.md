@@ -298,6 +298,37 @@ flowchart LR
   "90 days" in any web text); the "search terms gate" e2e (no search before Accept, keyboard,
   `/terms`, an older version, 403). The other e2e tests start with the terms accepted.
 
+## Saved list (plan saved-list-v1)
+
+People save pages so that they can find them again with no new search (`src/saved/`).
+
+```mermaid
+flowchart LR
+  R["Result row · grid card ·<br/>page view · map card"] -->|Save / Saved| ST[("localStorage<br/>pdf-rag.saved")]
+  PV["Page view"] -->|each view| ST
+  ST --> SP["/saved"]
+  SP -->|"Open: /page/doc/page<br/>(no search, no overlay)"| PV
+  SP -->|Blob download| X["CSV · JSON · Markdown · RIS · BibTeX"]
+  I["Import (JSON)"] --> ST
+```
+
+- `store.ts`: one localStorage value with the saved pages (at most 1,000) and the recently
+  viewed pages (the last 50). Each edit sets `changed_at`; a removed page stays 30 days as a
+  tombstone (`deleted: true`), so an import takes the newest change per page and a removed page
+  does not come back. If localStorage refuses the write, the list holds for the tab only and
+  `/saved` says so.
+- `SaveToggle.tsx`: "Save" / "Save page", then "Saved" (`aria-pressed`). The map card uses the
+  same state through its actions.
+- `format.ts`: the exports, built in the browser. Links are `<origin>/page/<doc_id>/<page>`.
+  A document is named by its title and its accession (from the PDF file name); there are no
+  outside links. CSV cells that start with `= + - @` get a leading `'`.
+- `importFile.ts`: the JSON export only (≤ 2 MB); each item is checked, a bad item is skipped.
+- `/saved` fills a missing accession from the map's `docs.bin` (static, cached), only when one is
+  missing. Thumbnails mount near the viewport (`LazyMount`) and use the normal page-image path.
+- Tests: `tests/saved.test.ts` (store, merge, import checks, each export format); the "saved
+  list" e2e (save in 4 places, open a saved page with no `/api/search` and no `/api/overlay`,
+  export and import, a refused write).
+
 ## Content-Security-Policy
 
 `csp.txt` (one line) is the CSP the built app needs; it is the source for the production

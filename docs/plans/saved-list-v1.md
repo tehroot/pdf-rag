@@ -1,8 +1,9 @@
 # Saved list and export (v1, PLAN)
 
-Status: PLAN for the user's review (2026-12-17). Nothing is built. The site is public and the
-FREEZE holds: no deploy, no web tag, no load test. §5 (server sync) is worker C's section,
-added unchanged except for a sources note in §5.7.
+Status: decided 2026-12-17 (the user: "I agree with the plan as presented", D1–D5 as
+recommended; D4 changed, §12). Phase 1 is built (web/src/saved/); the release needs the user's
+go. The site is public and the FREEZE holds: no deploy, no web tag, no load test. §5 (server
+sync) is worker C's section, added unchanged except for a sources note in §5.7.
 
 The user's request: "Something like a 'saved list' so that people can record the pages (and the
 document) that they viewed so they don't need to research for them, cut down on number of search
@@ -136,10 +137,10 @@ stateDiagram-v2
 |---|---|
 | Choice | localStorage, key `pdf-rag.saved`, one JSON value `{ "v": 1, "saved": [...], "recent": [...] }`; `saved` holds the live items and the tombstones |
 | Why not IndexedDB | the list is small; localStorage is synchronous, already used (`pdf-rag.terms`) and simple to test. IndexedDB is the choice only if v3 stores images (it does not: §7) |
-| Size | worst case about 1.6 KB per item (all text fields full) × 1,000 = 1.6 MB; a typical item is 0.3–0.6 KB. Browsers give about 5 MB per site to localStorage (common knowledge, not checked for this plan: check the browser documentation before the build) |
+| Size | worst case about 1.6 KB per item (all text fields full) × 1,000 = 1.6 MB; a typical item is 0.3–0.6 KB. MDN gives "up to 5 MiB of local storage … per origin" (and in the same page "10 MiB of data maximum"); a full list fits either; over the limit the write throws `QuotaExceededError` (§12) |
 | Cap | 1,000 saved, 50 recent. At the cap, "Save" is disabled with the text "The list is full (1,000 pages). Remove some or export the list." |
 | Private window | Chrome, Firefox and Safari allow the writes and delete them when the private window closes. The site cannot detect this reliably, so the warning line is not shown; the export is the safe copy |
-| Safari | Safari deletes script-written storage of a site after 7 days of Safari use with no visit to that site (Intelligent Tracking Prevention). `navigator.storage.persist()` does not prevent it. This is the main loss risk: the export and phase 2 sync address it. Source: the WebKit blog, "Full Third-Party Cookie Blocking and More" (2020-03-24); not read again for this plan, check before the build |
+| Safari | Safari deletes script-written storage of a site after 7 days of Safari use with no visit to that site (Intelligent Tracking Prevention). `navigator.storage.persist()` does not prevent it. This is the main loss risk: the export and phase 2 sync address it. Source: the WebKit blog, "Full Third-Party Cookie Blocking and More" (2020-03-24), read again 2026-12-17: it covers localStorage, IndexedDB, sessionStorage and service-worker storage; a web app on the home screen has its own day count (§12) |
 | Write refused | a memory copy for this tab, the same pattern as `src/terms/terms.ts`, plus the warning line |
 | Tabs | the `storage` event keeps open tabs in step (as `subscribeTerms`) |
 
@@ -170,9 +171,8 @@ and that expires).
 "Copy links" on `/saved` puts the Markdown text on the clipboard.
 
 The exports contain only what the index knows. There is no author, date or institution in the
-search index, so the citation entries have none; the accession finds them at DTIC. Decision
-**D4**: add a DTIC link per accession (a link only, no request from the site). The URL form must
-be checked before it goes in.
+search index, so the citation entries have none. **D4 (decided, §12):** no outside link. The
+accession, cut from the PDF file name (`DTIC_ADA459530.pdf` → `ADA459530`), names the PDF.
 
 ### 4.1 Import
 
@@ -403,8 +403,8 @@ $$
 
 So the egress is not the cost. The costs are the home uplink and the home worker time for pages
 that are not cached, and the request allowance. A link to the source PDF (D4) gives a better
-copy with no cost to the site. Recommendation: do not build the image export until D4 is
-answered. If it is built: at most 200 images per export and at most 6 loads in flight (C, §5.7);
+copy with no cost to the site, but DTIC links do not work now (§12). Recommendation: decide the
+image export after phase 1 is in use. If it is built: at most 200 images per export and at most 6 loads in flight (C, §5.7);
 cached copies first, and the misses paced as the page view paces them.
 
 ## 8. UI checklist (llm-ui-smells)
@@ -439,7 +439,7 @@ cached copies first, and the misses paced as the page view paces them.
 | D1 | Saved list, viewed history, or both (§2.2) | both: the saved list, and the last 50 views in this browser |
 | D2 | A document item with no page (§2.3) | not in v1; the list groups pages by document |
 | D3 | Signed-in sync in v1 (§3.2, §5) | no (B and C agree): export and import in v1; sync in phase 2 with a terms update. Today self sign-up is off, so sync would serve only the owner and the members |
-| D4 | A link to the DTIC record or PDF per accession (§4, §7) | yes, after the URL form is checked; before any image export |
+| D4 | A link to the DTIC record or PDF per accession (§4, §7) | **decided: no link** (the user, 2026-12-17: DTIC is shut down); the export names the PDF by its accession |
 | D5 | Image export (§7) | later, only if D4 does not cover the need; 1024 px |
 
 ## 11. Phases
@@ -447,6 +447,19 @@ cached copies first, and the misses paced as the page view paces them.
 | Phase | Content | Server change |
 |---|---|---|
 | 1 | store, Save toggles (4 places), recently viewed, `/saved`, 5 exports, JSON import | none |
-| 1b | D2 document items, D4 DTIC links (if chosen) | none |
+| 1b | D2 document items (if chosen) | none |
 | 2 | signed-in sync (§5) | C: route, DynamoDB, terms update |
 | 3 | image ZIP export (§7), if still needed | none |
+
+## 12. Decisions and checks before the build (2026-12-17)
+
+| Item | Result |
+|---|---|
+| D1–D3, D5 | as recommended (the user, via the coordinator, then the build go in worker B's window) |
+| D4 | The user: "DTIC has been shut down effectively so those links will not work, what we can provide is just the actual PDF name itself". The export writes the accession. The exact file name is not in the search contract; a `filename` field would be a contract change, not in v1 |
+| DTIC link forms | `apps.dtic.mil/sti/citations/…`, `/sti/pdfs/….pdf` and `/sti/html/tr/…` answered HTTP 403 to a fetch on 2026-12-17; discover.dtic.mil says "Public Search is offline" |
+| localStorage | MDN "Storage quotas and eviction criteria" (last modified 2026-01-05), read 2026-12-17: 5 MiB per origin (the page also says 10 MiB); `QuotaExceededError` when full; private browsing data "is usually deleted when the private browsing mode ends" |
+| Safari 7-day cap | WebKit blog 2020-03-24 and MDN, read 2026-12-17: script-writable storage is deleted after 7 days of browser use with no user interaction on the site |
+| The Save toggle | text "Save" (or "Save page"), then "Saved" with `aria-pressed="true"`; the saved style is accent text on a sunk background, not the filled look of a main action. The text names the state, so it does not contradict `aria-pressed` |
+| Map URL timer | the e2e of phase 1 found a regression of PR #85 (a result click could bounce back to the search page); fixed in its own PR before this build |
+

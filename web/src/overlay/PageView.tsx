@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiFailure, pageUrl } from '../api/client'
 import { useOverlay } from '../api/queries'
 import { RetryImage } from '../app/RetryImage'
+import { SaveToggle } from '../saved/SaveToggle'
+import { recordView, type PageInfo } from '../saved/store'
+import { readPageState } from '../search/links'
 import { failureText } from '../search/messages'
 import { decodeValues } from './decode'
 import { OverlayCanvas } from './OverlayCanvas'
@@ -23,22 +26,39 @@ export function PageView() {
   const query = params.get('q')
   const [opacity, setOpacity] = useState(0.85)
   const overlay = useOverlay(rid, docId, page)
+  const location = useLocation()
+  const known = readPageState(location.state)
+  const valid = Number.isInteger(page) && page >= 1
+  const info: PageInfo = { doc_id: docId, page, accession: known.accession, title: known.title, query }
+
+  // the recently viewed list (saved-list-v1 §2.2): one entry per page, newest first
+  useEffect(() => {
+    if (valid && docId)
+      recordView({ doc_id: docId, page, accession: known.accession, title: known.title, query })
+  }, [valid, docId, page, known.accession, known.title, query])
 
   const values = useMemo(
     () => (overlay.data ? decodeValues(overlay.data.values, overlay.data.h, overlay.data.w) : null),
     [overlay.data],
   )
 
-  if (!Number.isInteger(page) || page < 1) return <p>Page not found.</p>
+  if (!valid) return <p>Page not found.</p>
   const back = query ? `/?${new URLSearchParams({ q: query })}` : null
 
   return (
     <article className={styles.view}>
       <nav className={styles.nav} aria-label="Page">
         {back && <Link to={back}>Back to results</Link>}
-        {page > 1 && <Link to={`/page/${docId}/${page - 1}`}>Previous page</Link>}
-        <Link to={`/page/${docId}/${page + 1}`}>Next page</Link>
+        {page > 1 && (
+          <Link to={`/page/${docId}/${page - 1}`} state={location.state}>
+            Previous page
+          </Link>
+        )}
+        <Link to={`/page/${docId}/${page + 1}`} state={location.state}>
+          Next page
+        </Link>
         <span className={styles.where}>Page {page}</span>
+        <SaveToggle info={info} label="Save page" small />
       </nav>
 
       {rid && (

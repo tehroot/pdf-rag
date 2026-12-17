@@ -12,6 +12,10 @@
   text-decoration: none;
 }
 
+.nav {
+  color: var(--text);
+}
+
 .main {
   /* the full window width: the search page splits it between the results and the map;
      the page view limits its own width for reading */
