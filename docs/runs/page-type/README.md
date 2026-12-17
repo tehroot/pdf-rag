@@ -171,3 +171,89 @@ Recommendation: R1, with R2 as the fall-back if R1 stays below the marks.
 
 The scripts on the Mac read their inputs from a scratch folder (copies of the g1 export,
 the step-1 files, `~/pt1/` from the host) and `mapbuild/src` from this repository.
+
+---
+
+## Round 2 (R1, the user's choice, 2026-12-16): real labels
+
+### What changed
+
+| Item | Round 1 | R1 |
+|---|---|---|
+| labels for training | none (weak labels from the rules) | 1,000 new pages + the 200 G1 pages, blind subagent labels ([`r1_labels.jsonl`](r1_labels.jsonl)) |
+| training sample | – | 560 stratified by the round-1 type (40 per type 0–13) + 440 uniform, seed 4321 (`r1_sample.py`) |
+| model | rules, then PT9 for unknown pages | logistic regression (C 0.5, balanced classes) on the 320-dim summary + 20 text and payload features (`r1_train.py`); unsure labels with weight 0.5 |
+| types | 13 primary types | 11 primary types (1–11). "OCR noise" is the flag "bad text layer" (bit 15), from the text score. "mixed" is not a class (21 labels; CV precision 0.26); pages with several types carry flags |
+| field | `classify()` | `combine()` in `pagetype.py`: primary = most probable type (unknown if p < 0.3); flags = other types with p ≥ 0.25 |
+| label guide | `label_guide.md` | [`label_guide_r1.md`](label_guide_r1.md): "OCR noise" replaced by "unreadable" (not used by any labeler) |
+
+Host: one more read-only `sudo tar` of 1,200 page images (1,000 training, 200 test), to
+stdout. No other host action.
+
+### Cross-validation (5-fold, 1,179 labels)
+
+| Model | All | Uniform pages |
+|---|---:|---:|
+| logistic regression (chosen) | 0.873 | 0.832 |
+| gradient boosting (PCA 32 + features) | 0.850 | 0.836 |
+
+The predicted type shares on all pages match the label shares of the 477 uniform labeled
+pages within 3 points (plots: 14.9 % labels, 12.1 % predicted).
+
+| Type | Pages | % |
+|---|---:|---:|
+| unknown | 847 | 0.09 |
+| subject text | 392,641 | 42.00 |
+| forms | 37,254 | 3.99 |
+| front matter | 66,212 | 7.08 |
+| references | 39,703 | 4.25 |
+| code | 45,589 | 4.88 |
+| equations | 45,653 | 4.88 |
+| tables | 68,306 | 7.31 |
+| plots | 112,933 | 12.08 |
+| circuits / diagrams | 64,256 | 6.87 |
+| photos / figures | 48,567 | 5.20 |
+| blank | 12,873 | 1.38 |
+| flag "bad text layer" | 88,159 | 9.43 |
+
+### G1 on a new sample
+
+New sample (`g1b_sample.py`, seed 777, no page from the training labels):
+- 132 pages stratified (12 per predicted type 1–11);
+- 68 pages uniform.
+
+Labels: four blind subagent batches ([`g1b_labels.jsonl`](g1b_labels.jsonl), 41 of 200
+unsure).
+
+| Predicted type | n | Correct | Precision | Wilson 95 % | Labels given |
+|---|---:|---:|---:|---|---|
+| subject text | 12 | 11 | 0.92 | [0.65, 0.99] | subject text 11, front matter 1 |
+| forms | 12 | 10 | 0.83 | [0.55, 0.95] | forms 10, front matter 2 |
+| front matter | 12 | 12 | 1.00 | [0.76, 1.00] | front matter 12 |
+| references | 12 | 10 | 0.83 | [0.55, 0.95] | references 10, subject text 1, mixed 1 |
+| code | 12 | 10 | 0.83 | [0.55, 0.95] | code 10, tables 1, subject text 1 |
+| equations | 12 | 8 | 0.67 | [0.39, 0.86] | equations 8, subject text 4 |
+| tables | 12 | 7 | 0.58 | [0.32, 0.81] | tables 7, subject text 2, front matter 1, photos 1 |
+| plots | 12 | 11 | 0.92 | [0.65, 0.99] | plots 11, mixed 1 |
+| circuits / diagrams | 12 | 10 | 0.83 | [0.55, 0.95] | circuits 10, photos 1, plots 1 |
+| photos / figures | 12 | 10 | 0.83 | [0.55, 0.95] | photos 10, subject text 1, plots 1 |
+| blank | 12 | 11 | 0.92 | [0.65, 0.99] | blank 11, front matter 1 |
+
+| G1 item | Mark | Round 1 | R1 | Pass |
+|---|---|---|---|---|
+| precision over the strata | ≥ 0.85 | 0.55 | 110/132 = **0.833** [0.76, 0.89] | no (by 0.017) |
+| forms, front matter, references, code, blank | ≥ 11/12 each | 6, 8, 7, 8, 8 | 10, 12, 10, 10, 11 | no: forms, references, code |
+| primary-type accuracy, uniform pages | ≥ 0.80 | 0.45 (44) | 57/68 = **0.838** [0.73, 0.91] | yes |
+| unknown, all pages | ≤ 5 % | 3.3 % | 0.09 % | yes |
+| κ (labels vs the user, 50 pages) | ≥ 0.7 | – | pending: contact sheet | – |
+
+Of the 11 uniform errors, 3 are pages labeled "mixed", which the model cannot predict. The
+largest confusions are equations → subject text (4 of 12) and tables → subject text (2 of 12).
+
+### The user's check
+
+`g1b_contact_sheet.py` builds a local HTML page (scratchpad, not published) with 50 of the
+200 test pages: 26 that the labeler marked unsure and 24 at random. For each page it shows
+the image, the labeler's type, and a field for the user's type. The page saves the result
+as `g1b_user_labels.json`. With the user's labels, κ is computed, and the user's type
+replaces the labeler's type where they differ.

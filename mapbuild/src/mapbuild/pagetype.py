@@ -217,3 +217,28 @@ def classify(X, payload, cluster_type=None, visual=None, params=None):
         flags |= np.where((s[k] >= p["phi"]) & (prim != k), 1 << (k + 3), 0).astype(np.uint16)
     scores_u8 = np.rint(S * 255).astype(np.uint8)
     return prim, flags, scores_u8
+
+
+# ---------------------------------------------------------------- R1: classifier output -> field
+
+def combine(prob, X, payload, min_prob=0.3, flag_prob=0.25, noise_flag=0.5):
+    """Field from the classifier (R1, run doc docs/runs/page-type/README.md).
+
+    prob: (n, 14) class probabilities (types 1..11; OCR noise and mixed are not classes).
+    Primary = the most probable type, or UNKNOWN when its probability < min_prob.
+    Flags: each other type k in 2..11 with prob >= flag_prob; flag 12 ("bad text layer",
+    the OCR-noise bit) when the text noise score >= noise_flag.
+    Scores (12 bytes, SCORE_ORDER): the probabilities, and for OCR noise the text score.
+    """
+    import numpy as np
+    prob = np.asarray(prob, np.float64)
+    n = len(prob)
+    best = prob.argmax(axis=1)
+    prim = np.where(prob.max(axis=1) >= min_prob, best, UNKNOWN).astype(np.uint8)
+    flags = np.zeros(n, np.uint16)
+    for k in range(FORMS, BLANK + 1):
+        flags |= np.where((prob[:, k] >= flag_prob) & (prim != k), 1 << (k + 3), 0).astype(np.uint16)
+    noise = text_scores(X)[NOISE]
+    flags |= np.where(noise >= noise_flag, 1 << (NOISE + 3), 0).astype(np.uint16)
+    S = np.stack([noise if k == NOISE else prob[:, k] for k in SCORE_ORDER], axis=1)
+    return prim, flags, np.rint(np.clip(S, 0, 1) * 255).astype(np.uint8)
