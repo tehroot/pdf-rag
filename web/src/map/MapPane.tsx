@@ -1,7 +1,7 @@
 import type { OrthographicViewState } from '@deck.gl/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { SearchResponse } from '../api/types'
 import {
   namedTopic,
@@ -54,6 +54,7 @@ export function MapPane(props: {
 }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
+  const here = useLocation().pathname
   const current = useCurrentGeneration()
   const generation = pickGeneration(current.data ?? null, props.response?.map_generation)
   const gen = useGeneration(generation)
@@ -325,6 +326,9 @@ export function MapPane(props: {
       // Start from the URL as it is now, not from `params`: BrowserRouter changes the history at
       // once but renders the new location in a transition. Until that render, `params` can be
       // older than the URL, and a write from it puts back a value that was just removed (view=).
+      // After a navigation to another page (a result link), this pane can still be mounted for
+      // that render: then it writes nothing, or it would navigate back to the search page.
+      if (window.location.pathname !== here) return
       const now = new URLSearchParams(window.location.search)
       const next = new URLSearchParams(now)
       next.set('mx', (x / WORLD).toFixed(5))
@@ -333,7 +337,7 @@ export function MapPane(props: {
       if (next.toString() !== now.toString()) setParams(next, { replace: true })
     }, 400)
     return () => clearTimeout(t)
-  }, [viewState, params, setParams])
+  }, [viewState, params, setParams, here])
 
   if (generation == null || gen.isError || (current.isError && !props.response?.map_generation)) return null
 
