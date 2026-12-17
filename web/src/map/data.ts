@@ -55,13 +55,14 @@ export function pickGeneration(
   return responseGeneration ?? current
 }
 
-export function useCurrentGeneration() {
+export function useCurrentGeneration(enabled = true) {
   return useQuery({
     queryKey: ['map', 'current'],
     queryFn: async () =>
       (await getJson<{ generation: string }>(`${MAP}/current.json`, { cache: 'no-cache' })).generation,
     staleTime: 5 * 60 * 1000,
     retry: false,
+    enabled,
   })
 }
 

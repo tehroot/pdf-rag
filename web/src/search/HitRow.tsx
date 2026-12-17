@@ -3,8 +3,9 @@ import { Link } from 'react-router'
 import { pageUrl } from '../api/client'
 import { RetryImage } from '../app/RetryImage'
 import type { Hit } from '../api/types'
+import { SaveToggle } from '../saved/SaveToggle'
 import { hitName } from './labels'
-import { hitLink } from './links'
+import { hitInfo, hitLink, hitState } from './links'
 import styles from './SearchPage.module.css'
 
 function pages(hit: Hit): string {
@@ -52,7 +53,7 @@ export function HitRow(props: {
             alt=""
             width={96}
             wrap={(img) => (
-              <Link to={to} tabIndex={-1} aria-hidden>
+              <Link to={to} state={hitState(hit)} tabIndex={-1} aria-hidden>
                 {img}
               </Link>
             )}
@@ -60,13 +61,14 @@ export function HitRow(props: {
         )}
       </div>
       <div className={styles.body}>
-        <Link to={to} className={styles.name}>
+        <Link to={to} state={hitState(hit)} className={styles.name}>
           {name}
         </Link>
         <div className={styles.meta}>
           {hit.title && hit.accession ? `${hit.accession} · ` : ''}
           {pages(hit)}
-          {hit.confidence === 'low' ? ' · weak match' : ''}
+          {hit.confidence === 'low' ? ' · weak match' : ''}{' '}
+          <SaveToggle info={hitInfo(hit, props.query)} small />
         </div>
         <p className={styles.text}>{hit.text ?? 'No text for this page.'}</p>
       </div>

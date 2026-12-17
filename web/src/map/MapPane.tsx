@@ -32,6 +32,9 @@ import { parseRelFilter, withRelFilter, type RelKind } from './relFilter'
 import { RelationsPanel } from './RelationsPanel'
 import { computeRelations } from './relationsView'
 import { hitName, matchLabel } from '../search/labels'
+import { hitInfo, hitState } from '../search/links'
+import { findSaved, isFull, removePage, savePage, type PageInfo } from '../saved/store'
+import { useSavedState } from '../saved/useSaved'
 import { marksOf } from './marks'
 import { MapView } from './MapView'
 import { fitView, WORLD } from './view'
@@ -279,10 +282,27 @@ export function MapPane(props: {
 
   const select = (s: Selection | null) => setParams(withSelection(params, s), { replace: true })
 
+  // Save page / Saved (saved-list-v1 §2.4), as SaveToggle; left out when the list is full
+  const savedState = useSavedState()
+  const saveAction = (info: PageInfo | null) => {
+    if (!info) return []
+    const saved = findSaved(info.doc_id, info.page, savedState) != null
+    if (!saved && isFull(savedState)) return []
+    return [
+      {
+        label: saved ? 'Saved' : 'Save page',
+        pressed: saved,
+        onClick: () => (saved ? removePage(info.doc_id, info.page) : savePage(info)),
+      },
+    ]
+  }
+  const query = params.get('q')
+
   async function openSelection(s: Selection | null = selection) {
     if (s?.kind === 'hit') {
       const to = props.hitLink(s.rank)
-      if (to) navigate(to)
+      const hit = props.response?.hits.find((h) => h.rank === s.rank)
+      if (to) navigate(to, { state: hit ? hitState(hit) : undefined })
     } else if (s?.kind === 'page' && generation) {
       const e =
         entry.data && selPage?.pageIndex === s.pageIndex
@@ -459,6 +479,15 @@ export function MapPane(props: {
               ) : null
             }
             actions={[
+              ...saveAction(
+                entry.data
+                  ? {
+                      doc_id: entry.data.docId,
+                      page: entry.data.page,
+                      accession: docs.data?.accession(entry.data.docId) ?? null,
+                    }
+                  : null,
+              ),
               ...docActions(entry.data?.docId ?? null),
               ...(names && selField.data != null && selScores.data
                 ? [
@@ -485,7 +514,7 @@ export function MapPane(props: {
             ]}
             openLabel="Open"
             onOpen={() => void openSelection()}
-            actions={docActions(selHit.doc_id)}
+            actions={[...saveAction(hitInfo(selHit, query ?? '')), ...docActions(selHit.doc_id)]}
             onClear={() => select(null)}
           />
         )}
