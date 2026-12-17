@@ -24,12 +24,25 @@ export interface BudgetStackProps extends StackProps {
  * is manual: an e-mail through the topic, then the user decides (rollback or emergency stop).
  */
 export const ALARMS = {
-  /** A1: API Lambda invocations in 1 h (expected about 170; v2 worst case about 39,000). */
-  apiInvocations: { name: `${PREFIX}-api-invocations`, threshold: 5000, period: Duration.hours(1) },
-  /** A2: CloudFront requests in 1 h; also sees 429 floods and /pages/ floods. Revise after 1 week of traffic. */
-  cdnRequests: { name: `${PREFIX}-cdn-requests`, threshold: 20000, period: Duration.hours(1) },
-  /** A3: API Lambda executions at once (L2 holds about 38.6); a best-effort throttle overrun. */
-  apiConcurrency: { name: `${PREFIX}-api-concurrency`, threshold: 45, period: Duration.minutes(5) },
+  /** A1: API Lambda invocations in 1 h: about 14/s for an hour (v3 plan §9; public traffic < 1,000/h). */
+  apiInvocations: { name: `${PREFIX}-api-invocations`, threshold: 50000, period: Duration.hours(1) },
+  /** A2: CloudFront requests in 1 h; the Pro plan allowance is about 13,900/h on average. */
+  cdnRequests: { name: `${PREFIX}-cdn-requests`, threshold: 30000, period: Duration.hours(1) },
+  /** A3: API Lambda executions at once, above the v3 route sum (about 649): a throttle overrun. */
+  apiConcurrency: { name: `${PREFIX}-api-concurrency`, threshold: 680, period: Duration.minutes(5) },
+  /**
+   * A4: the sustained load, Lambda Duration in 1 h above 8 Lambdas busy on average (28,800 s). The
+   * EC2 trigger of plan v3 §10: a burst of a few minutes stays below it.
+   */
+  apiSustained: { name: `${PREFIX}-api-sustained`, threshold: 28_800_000, period: Duration.hours(1) },
+  /** A5: an unhandled Lambda error (the API answers its own errors as JSON; an Error is a fault). */
+  apiErrors: { name: `${PREFIX}-api-errors`, threshold: 0, period: Duration.minutes(5) },
+  /**
+   * A6: the home worker is silent: the heartbeat age that the API reads on each request (EMF metric
+   * pdf-rag-api/HeartbeatAgeS) is above 90 s (the API then answers 503 home_offline). No data (no
+   * traffic) is not an alarm.
+   */
+  workerSilent: { name: `${PREFIX}-worker-silent`, threshold: 90, period: Duration.minutes(5) },
 } as const;
 
 /**
@@ -63,6 +76,16 @@ export class BudgetStack extends Stack {
             notificationType: 'ACTUAL',
             comparisonOperator: 'GREATER_THAN',
             threshold: 80,
+            thresholdType: 'PERCENTAGE',
+          },
+          subscribers,
+        },
+        {
+          // v3 plan §9: an earlier actual alert (the billing data comes up to 24 h late).
+          notification: {
+            notificationType: 'ACTUAL',
+            comparisonOperator: 'GREATER_THAN',
+            threshold: 50,
             thresholdType: 'PERCENTAGE',
           },
           subscribers,
@@ -127,6 +150,43 @@ export class BudgetStack extends Stack {
         }),
         `A3: more than ${ALARMS.apiConcurrency.threshold} ${fn} executions at once: the route throttles ` +
           'overrun. The account pool (1,000) is shared with roman. Action: emergency stop, §8 step 3.',
+      ],
+      [
+        'ApiSustained',
+        ALARMS.apiSustained,
+        new cw.Metric({
+          namespace: 'AWS/Lambda',
+          metricName: 'Duration',
+          dimensionsMap: { FunctionName: fn },
+          statistic: cw.Stats.SUM,
+          period: ALARMS.apiSustained.period,
+        }),
+        `A4: ${fn} ran more than ${ALARMS.apiSustained.threshold / 3_600_000} Lambdas busy on average for 1 h ` +
+          '(a sustained load, not a burst). The EC2 trigger: docs/plans/api-limits-v3.md §10.',
+      ],
+      [
+        'ApiErrors',
+        ALARMS.apiErrors,
+        new cw.Metric({
+          namespace: 'AWS/Lambda',
+          metricName: 'Errors',
+          dimensionsMap: { FunctionName: fn },
+          statistic: cw.Stats.SUM,
+          period: ALARMS.apiErrors.period,
+        }),
+        `A5: ${fn} had an unhandled error (Lambda Errors > 0 in 5 min). Read the log group of ${fn}.`,
+      ],
+      [
+        'WorkerSilent',
+        ALARMS.workerSilent,
+        new cw.Metric({
+          namespace: `${PREFIX}-api`,
+          metricName: 'HeartbeatAgeS',
+          statistic: cw.Stats.MAXIMUM,
+          period: ALARMS.workerSilent.period,
+        }),
+        'A6: the home search worker sent no heartbeat for more than 90 s (searches get 503 home_offline). ' +
+          'Check the unit pdf-rag-search-worker on the C240.',
       ],
     ];
     for (const [id, a, metric, description] of defs) {
