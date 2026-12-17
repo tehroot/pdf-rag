@@ -68,32 +68,55 @@ Rollback: a Site deploy from the commit before #2 (the ACL stays: the Pro plan r
 
 ## S2: the sidecar E1 on the C240
 
-Facts (read 2026-12-17): container `pdf-rag-colpali`, compose project `pdf-rag`, service
-`colpali-server`, working dir `/srv/pdf-rag` at commit `c069a9f`, `COMPOSE_FILE=docker-compose.yml:
-docker-compose.auth.yml:docker-compose.public.yml`, `COLPALI_DEVICE=cpu`, `COLPALI_DTYPE=bfloat16`.
-`/srv/pdf-rag` is worker D's tree: a `git pull` there changes the compose files of all services.
-**Coordinate with worker D first.** Two ways:
+Facts (read 2026-12-17; worker D's read-only check and worker C's):
 
-- (a) worker D brings `/srv/pdf-rag` to main (then the compose file passes the 2 new variables), or
-- (b) only the sidecar: a small overlay `docker-compose.e1.yml` with the 2 variables for
-  `colpali-server`, added to `COMPOSE_FILE`, and the image built from `sidecar/` of main.
+| Fact | Effect |
+|---|---|
+| `/srv/pdf-rag` is the **production clone**: main at `c069a9f`, no local changes; untracked `.env.bak-*` and `scripts/first` do not block a fast-forward. The host has no GitHub access: updates come by `git bundle`. | update with a bundle + `git merge --ff-only` |
+| `git diff c069a9f origin/main` changes nothing in `docker-compose*.yml`, `.env.example` or `sidecar/` except PR #73 (2 variables for the sidecar, old-behaviour defaults) | the fast-forward is safe for the other services |
+| compose project `pdf-rag`; `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml:docker-compose.public.yml`, `COMPOSE_PROFILES=pooled`. The containers were created with **different file sets** (colpali + llama: `docker-compose.yml` only; qdrant + qdrant-pooled: + auth; server-search + http: + auth + public). | a plain `docker compose up` would see drift and recreate them: use **service-scoped** commands only |
+| compose service `colpali-server`, container `pdf-rag-colpali` | the service name in the commands |
+| the running image `pdf-rag-colpali-server` (id `sha256:51921636…`, built 2026-09-18 from `Dockerfile.cuda`, as `.env` says): torch `2.8.0+cu128`, run on CPU, **48 torch threads** | keep the total at 48 threads |
+| the package is installed editable (`pip install -e`), the source in `/app/src` (Dockerfile: `COPY src/ ./src/` after the ML layers) | a thin image that copies only the new `src/` needs no network and no ML rebuild |
 
-Start values (not measured; the freeze forbids a test instance, and a second 4B instance needs
-about 8 GB of memory that the C240 does not have free): `COLPALI_QUERY_CONCURRENCY=2`,
-`COLPALI_TORCH_THREADS=32` (2 × 32 = 64 of the 96 CPUs; Qdrant and server-search keep 32). M1 (S3)
-decides the final values.
+Start values (not measured: the freeze forbids a test instance; a second 4B instance needs about
+8 GB more memory): `COLPALI_QUERY_CONCURRENCY=2`, `COLPALI_TORCH_THREADS=24` (2 × 24 = 48, the CPU
+share of today). M1 (S3) decides the final values.
+
+Steps (the user's word; worker D informed):
 
 ```
-sudo docker tag pdf-rag-colpali-server:latest pdf-rag-colpali-server:pre-e1     # the rollback image
-# (a) or (b) above, then in /srv/pdf-rag:
-sudo docker compose build colpali-server        # only the src/ layer changes (the ML layer is cached)
-sudo docker compose up -d --no-deps colpali-server
+# 0. record the rollback image
+sudo docker image inspect pdf-rag-colpali-server --format '{{.Id}}'          # expect sha256:51921636…
+sudo docker tag pdf-rag-colpali-server:latest pdf-rag-colpali-server:pre-e1
+sudo docker compose -f docker-compose.yml config colpali-server > /tmp/colpali-before.yml
+
+# 1. the repo to main (bundle from the Mac: git bundle create pdf-rag.bundle origin/main)
+git -C /srv/pdf-rag fetch ~/pdf-rag.bundle main:refs/remotes/bundle/main
+git -C /srv/pdf-rag merge --ff-only bundle/main
+
+# 2. a thin image: the current image + the new sidecar source (no network, no ML rebuild)
+printf 'FROM pdf-rag-colpali-server:pre-e1\nCOPY src/ ./src/\n' > /tmp/Dockerfile.e1
+sudo docker build -f /tmp/Dockerfile.e1 -t pdf-rag-colpali-server:latest /srv/pdf-rag/sidecar
+
+# 3. the 2 variables in /srv/pdf-rag/.env, then recreate ONLY the sidecar, with the same file set
+#    as its container (docker-compose.yml only)
+#    COLPALI_QUERY_CONCURRENCY=2
+#    COLPALI_TORCH_THREADS=24
+sudo docker compose -f docker-compose.yml config colpali-server > /tmp/colpali-after.yml
+diff /tmp/colpali-before.yml /tmp/colpali-after.yml     # expect: only the 2 new variables
+sudo docker compose -f docker-compose.yml up -d --no-deps --no-build colpali-server
 ```
 
-Checks: the log shows "query concurrency 2, torch threads 32" and "model loaded; ready" (about
-32 s); `/healthz` ready; one search through the site (200, not a text-only warning after the load).
-Rollback: `COLPALI_QUERY_CONCURRENCY=1` and `up -d` (the new code with 1 = one query at a time, off
-the event loop), or the image `pre-e1`.
+Search during the restart: about 35–60 s (the model load took about 32 s); server-search falls back
+to **text-only** results with a warning, it does not fail.
+
+Checks: the log shows "query concurrency 2, torch threads 24" and "model loaded; ready";
+`/healthz` ready; `docker compose ps` shows only `colpali-server` recreated; one search through the
+site (200, no text-only warning after the load).
+Rollback: `sudo docker tag pdf-rag-colpali-server:pre-e1 pdf-rag-colpali-server:latest`, remove the
+2 variables, `up -d --no-deps --no-build colpali-server`. (Or keep the new image with
+`COLPALI_QUERY_CONCURRENCY=1`: one query at a time, as before, but off the event loop.)
 
 ## S3: M1, the search throughput
 
