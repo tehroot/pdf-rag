@@ -248,6 +248,35 @@ Chat apps and social sites show a preview card for the site URL. They read the `
   the search API, and its calls would count against the anonymous limits). Without the file,
   `/robots.txt` gave 403.
 
+## Search terms (plan search-terms-v1)
+
+No search is sent until the person accepts the search terms (`src/terms/`).
+
+```mermaid
+flowchart LR
+  G["Gate panel<br/>(in place of the search form)"] -->|Accept| LS[("localStorage<br/>pdf-rag.terms = terms-v1")]
+  H["GET /api/health<br/>terms_accepted"] -->|signed-in account accepted| F
+  LS --> F[Search form]
+  F -->|"POST /api/search<br/>{..., terms: terms-v1}"| API[Broker]
+  API -.->|403 terms_required| G
+```
+
+- `terms.ts`: `TERMS_VERSION` and the store. If `localStorage` refuses, the acceptance holds
+  for the tab only. `useTermsGate`: `accepted` when this browser stored the current version,
+  or the signed-in account accepted it (`terms_accepted` in the health answer); `pending` while
+  the health answer of a signed-in caller loads (no gate flash); else `gate`.
+- `TermsText.tsx`: the reviewed text (short form on the gate, full form at `/terms`). A change
+  of meaning needs a new version here and in the API's `TERMS_VERSIONS`.
+- The search body carries `terms` when this browser accepted. A signed-in account that accepted
+  in another browser sends none; the broker reads the account's record.
+- A `?q=` link shows the gate first and runs after Accept. The map works before Accept.
+- 403 `terms_required`: the web clears the stored version and shows the gate again.
+- The notice under the search box: "All searches are logged and kept with no fixed deletion
+  date." with a link to `/terms`.
+- Tests: `tests/terms.test.tsx` (store, gate rules, signed-in cases, no counts in the text, no
+  "90 days" in any web text); the "search terms gate" e2e (no search before Accept, keyboard,
+  `/terms`, an older version, 403). The other e2e tests start with the terms accepted.
+
 ## Content-Security-Policy
 
 `csp.txt` (one line) is the CSP the built app needs; it is the source for the production
@@ -276,7 +305,7 @@ The Cognito dev callback is `http://localhost:5175/`; the dev server listens on
 - `tests/mapFormats.test.ts`: the map readers against fixtures that WORKER A's encoders
   (`mapbuild/formats.py`) wrote, so the byte layout is proven on both sides of P1/P3.
 - 5d in `e2e/mocked.spec.ts`: 202 polling, a new query stops the old polls, a failed job,
-  quota / offline messages, the status line and the logging notice, an overlay job, the
+  quota / offline messages, the status line and the logging notice (with the link to `/terms`), an overlay job, the
   depth control, the image placeholder with Retry, and the sign-in against a mocked Cognito
   (discovery, authorize with PKCE, token, the Bearer header, a 401, revoke and logout).
   The e2e build has test `VITE_AUTH_*` values (`playwright.config.ts`).
@@ -293,6 +322,7 @@ src/api/    schema.gen.ts (generated), types, client (fetch + errors), jobs (202
 src/auth/   config (VITE_AUTH_*), token holder, AuthProvider, AccountMenu, oidc.ts (lazy)
 src/search/ SearchPage, SearchBox, HitRow, StatusLine, depth, messages,
             URL state (?q, ?mode, ?k)
+src/terms/  terms (version, store), useTermsGate, TermsGate, TermsPage (/terms), TermsText
 src/overlay PageView (/page/:docId/:page?rid=&q=), OverlayCanvas, decode
 src/map/    formats.ts (CMTL / CMPG / CMDC readers), m7formats.ts (CMEG / CMDU / CMDG / CMDP,
             topic graph, CMPT / CMPS), data.ts (fetches, generation rule, relations.json,
@@ -306,5 +336,5 @@ tests/      Vitest (jsdom for components)
 e2e/        Playwright specs + fixtures
 ```
 
-Routes: `/` (search list + map pane side by side; view in the URL as `?mx&my&mz`), `/page/:docId/:page`, and a
+Routes: `/` (search list + map pane side by side; view in the URL as `?mx&my&mz`), `/page/:docId/:page`, `/terms`, and a
 plain "Page not found." for anything else. No owner routes (P5).

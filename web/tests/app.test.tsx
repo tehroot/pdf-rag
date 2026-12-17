@@ -3,13 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import busy from '../e2e/fixtures/error-busy.json'
 import expired from '../e2e/fixtures/error-query-expired.json'
 import overlay from '../e2e/fixtures/overlay.json'
 import search from '../e2e/fixtures/search.json'
 import searchEmpty from '../e2e/fixtures/search-empty.json'
 import { AppRoutes } from '../src/app/App'
+import { clearTerms, storeTerms } from '../src/terms/terms'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -36,9 +37,13 @@ function renderAt(path: string, fetchImpl: (url: string, init?: RequestInit) => 
   return fetchMock
 }
 
+// The search terms are accepted here; tests/terms.test.tsx tests the gate.
+beforeEach(() => storeTerms())
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  clearTerms()
 })
 
 describe('search view', () => {
@@ -56,7 +61,12 @@ describe('search view', () => {
 
     const [url, init] = fetchMock.mock.calls.find(([u]) => String(u) === '/api/search') ?? []
     expect(url).toBe('/api/search')
-    expect(JSON.parse(String(init?.body))).toEqual({ query: 'infrared', mode: 'auto', top_k: 5 })
+    expect(JSON.parse(String(init?.body))).toEqual({
+      query: 'infrared',
+      mode: 'auto',
+      top_k: 5,
+      terms: 'terms-v1',
+    })
   })
 
   it('sends text_only from the checkbox and shows a fallback note and no results', async () => {
@@ -71,6 +81,7 @@ describe('search view', () => {
       query: 'radar',
       mode: 'text_only',
       top_k: 5,
+      terms: 'terms-v1',
     })
   })
 

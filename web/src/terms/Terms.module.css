@@ -1,0 +1,36 @@
+.gate {
+  max-width: 760px;
+}
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+.gate p {
+  margin: 0 0 var(--space-3);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+.accept {
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  color: var(--accent-text);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.page {
+  max-width: 760px;
+  line-height: 1.5;
+}
+.page h1 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.25rem;
+}
+.page li {
+  margin-bottom: var(--space-2);
+}
