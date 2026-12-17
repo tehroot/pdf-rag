@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import {
   DocTable,
+  FormatError,
   PageShard,
   parseTile,
   parseTileIndex,
@@ -152,10 +154,14 @@ export function usePageEntry(generation: string | null, pageIndex: number | null
 }
 
 /**
- * A topic's label: its first terms. A topic without terms (pages without a text layer, for
- * example topic 207 of g1) reads "no text", never an empty label.
+ * A topic's label: its name from names.json (page-type add-on, plan page-type-v1 §6.2) when
+ * the generation has one; else its first terms. A topic without terms (pages without a text
+ * layer, for example topic 207 of g1) reads "no text", never an empty label.
  */
-export function topicLabel(meta: MapMeta | undefined, topic: number): string {
+export function topicLabel(meta: MapMeta | undefined, topic: number, names?: PageTypeNames | null): string {
+  const named =
+    names?.topics[topic]?.id === topic ? names.topics[topic] : names?.topics.find((t) => t.id === topic)
+  if (named?.name) return named.name
   const terms =
     meta?.topics[topic]?.id === topic
       ? meta.topics[topic]?.terms
@@ -174,13 +180,27 @@ export interface RelationFile {
   format: string
   version: number
   path: string
+  /** sharded kinds: pages per shard and the shard count, from the manifest */
+  pagesPerShard?: number
+  shards?: number
+  /** page-type kinds: the type-list version (plan page-type-v1 §4) */
+  typeVersion?: number
 }
 
 export interface Relations {
   files: Partial<Record<RelationKind, RelationFile>>
 }
 
-export type RelationKind = 'edges' | 'dup_groups' | 'topic_graph' | 'doc_graph' | 'docpaths' | 'positions'
+export type RelationKind =
+  | 'edges'
+  | 'dup_groups'
+  | 'topic_graph'
+  | 'doc_graph'
+  | 'docpaths'
+  | 'positions'
+  | 'pagetypes'
+  | 'pagescores'
+  | 'names'
 
 const KNOWN: Record<RelationKind, string> = {
   edges: 'CMEG',
@@ -189,16 +209,35 @@ const KNOWN: Record<RelationKind, string> = {
   doc_graph: 'CMDG',
   docpaths: 'CMDP',
   positions: 'CMPO',
+  pagetypes: 'CMPT',
+  pagescores: 'CMPS',
+  names: 'cmnames',
 }
 
+/** Kinds that are read by page index: they need pages_per_shard and shards in the manifest. */
+const SHARDED: ReadonlySet<RelationKind> = new Set(['pagetypes', 'pagescores'])
+
+const count = (v: unknown): number | undefined =>
+  Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined
+
 export function parseRelations(json: unknown): Relations | null {
-  const j = json as { format?: string; version?: number; files?: Record<string, Partial<RelationFile>> }
+  type Entry = Partial<RelationFile> & { pages_per_shard?: unknown; shards?: unknown; type_version?: unknown }
+  const j = json as { format?: string; version?: number; files?: Record<string, Entry> }
   if (j?.format !== 'cmrelations' || j.version !== 1 || !j.files) return null
   const files: Relations['files'] = {}
   for (const [kind, format] of Object.entries(KNOWN) as [RelationKind, string][]) {
     const f = j.files[kind]
-    if (f?.format === format && f.version === 1 && typeof f.path === 'string') {
-      files[kind] = { format: f.format, version: f.version, path: f.path }
+    if (f?.format !== format || f.version !== 1 || typeof f.path !== 'string') continue
+    const pagesPerShard = count(f.pages_per_shard)
+    const shards = count(f.shards)
+    if (SHARDED.has(kind) && (pagesPerShard == null || shards == null)) continue
+    files[kind] = {
+      format: f.format,
+      version: f.version,
+      path: f.path,
+      ...(pagesPerShard != null ? { pagesPerShard } : {}),
+      ...(shards != null ? { shards } : {}),
+      ...(typeof f.type_version === 'number' ? { typeVersion: f.type_version } : {}),
     }
   }
   return { files }
@@ -234,4 +273,102 @@ export function useDocPath(generation: string | null, docId: string | null, enab
   })
   const path: PathPage[] | null = q.data && docId ? q.data.pathOf(docId) : null
   return { path, isPending: q.isPending && q.fetchStatus !== 'idle' }
+}
+
+// ---- page-type add-on (plan page-type-v1 §5.1, §6) ------------------------------------------
+
+/** names.json (cmnames v1): region and topic names, the type list, the order of the scores. */
+export interface PageTypeNames {
+  generation: string
+  page_type_version: number
+  types: { code: number; name: string; color: string; pages: number }[]
+  field_layout: { flags: { bit: number; name: string }[] }
+  score_order: string[]
+  regions: { id: number; name: string; center: [number, number] | null; pages: number }[]
+  topics: { id: number; region: number; name: string }[]
+}
+
+/** The type-list version this app reads (plan page-type-v1 §4). */
+export const PAGE_TYPE_VERSION = 1
+
+export function parseNames(json: unknown): PageTypeNames {
+  const j = json as Partial<PageTypeNames> & { format?: string; version?: number }
+  if (j?.format !== 'cmnames' || j.version !== 1) throw new FormatError('names.json: not cmnames v1')
+  if (
+    typeof j.generation !== 'string' ||
+    typeof j.page_type_version !== 'number' ||
+    !Array.isArray(j.types) ||
+    !Array.isArray(j.score_order) ||
+    !Array.isArray(j.regions) ||
+    !Array.isArray(j.topics) ||
+    !Array.isArray(j.field_layout?.flags)
+  )
+    throw new FormatError('names.json: missing fields')
+  return j as PageTypeNames
+}
+
+/** The page-type files of a generation whose type-list version this app reads. */
+export interface PageTypeAddon {
+  names: PageTypeNames
+  /** CMPT (all shards for the filter, one shard for a selection card), or null */
+  types: RelationFile | null
+  /** CMPS (one shard for a selection card), or null */
+  scores: RelationFile | null
+}
+
+const versionLogged = new Set<string>()
+
+/**
+ * The type-list versions of the manifest entries (and of names.json, when loaded) must all be
+ * PAGE_TYPE_VERSION. Else the page-type UI is off: no names, filter or scores (logged once).
+ */
+export function pageTypeVersionOk(
+  generation: string,
+  files: Relations['files'],
+  names?: PageTypeNames | null,
+): boolean {
+  const versions = [
+    files.names?.typeVersion,
+    files.pagetypes?.typeVersion,
+    files.pagescores?.typeVersion,
+    names?.page_type_version,
+  ].filter((v) => v !== undefined)
+  const bad = versions.find((v) => v !== PAGE_TYPE_VERSION)
+  if (bad === undefined) return true
+  if (!versionLogged.has(generation)) {
+    versionLogged.add(generation)
+    console.warn(
+      `map ${generation}: page-type version ${bad}, this app reads ${PAGE_TYPE_VERSION}: page types off`,
+    )
+  }
+  return false
+}
+
+/**
+ * names.json of a generation, loaded with relations.json (small: about 240 KB for g1). The
+ * CMPT and CMPS shards are NOT loaded here: see loadAllPageTypes / loadPageTypeShard /
+ * loadPageScoreShard (lazy; plan page-type-v1 §6.3, gate G2). null = the add-on is off.
+ */
+export function usePageTypeAddon(generation: string | null, relations: Relations | null | undefined) {
+  const files = relations?.files ?? {}
+  const namesFile = files.names
+  const ok = generation != null && namesFile != null && pageTypeVersionOk(generation, files)
+  const q = useQuery({
+    queryKey: ['map', 'names', generation, namesFile?.path],
+    queryFn: async () => {
+      const names = parseNames(await getJson<unknown>(`${MAP}/${generation}/${namesFile?.path}`))
+      if (names.generation !== generation) throw new Error(`names.json names generation ${names.generation}`)
+      return names
+    },
+    enabled: ok,
+    staleTime: Infinity,
+    retry: 1,
+  })
+  const names = q.data
+  const { pagetypes, pagescores } = files
+  return useMemo((): PageTypeAddon | null => {
+    if (!ok || !names || !pageTypeVersionOk(generation, { names: namesFile, pagetypes, pagescores }, names))
+      return null
+    return { names, types: pagetypes ?? null, scores: pagescores ?? null }
+  }, [ok, names, generation, namesFile, pagetypes, pagescores])
 }

@@ -33,25 +33,58 @@ export const ALPHA_NORMAL = 220
 export const ALPHA_HIT = 255
 export const ALPHA_OTHER = 35
 
-/** RGBA per dot. */
-export function dotColors(topics: Uint16Array, hitTopics: ReadonlySet<number>): Uint8Array {
-  const out = new Uint8Array(topics.length * 4)
+/**
+ * The page-type filter (plan page-type-v1 §6.3): true = the page of this page index passes.
+ * A page that fails is drawn faint (the alpha of the topic filter), never removed.
+ */
+export type PageFilter = (pageIndex: number) => boolean
+
+/**
+ * A dot stands out when it passes every active filter: the hit and chosen topics, and the
+ * page-type filter (both must pass). No active filter: all dots normal.
+ */
+function emphasis(
+  topics: Uint16Array,
+  hitTopics: ReadonlySet<number>,
+  pageIndex: Uint32Array | undefined,
+  pageFilter: PageFilter | null | undefined,
+): (i: number) => boolean | null {
   const anyHits = hitTopics.size > 0
+  const pf = pageFilter && pageIndex ? pageFilter : null
+  if (!anyHits && !pf) return () => null
+  return (i) => (!anyHits || hitTopics.has(topics[i] ?? 0)) && (!pf || pf(pageIndex?.[i] ?? -1))
+}
+
+/** RGBA per dot. */
+export function dotColors(
+  topics: Uint16Array,
+  hitTopics: ReadonlySet<number>,
+  pageIndex?: Uint32Array,
+  pageFilter?: PageFilter | null,
+): Uint8Array {
+  const out = new Uint8Array(topics.length * 4)
+  const em = emphasis(topics, hitTopics, pageIndex, pageFilter)
   for (let i = 0; i < topics.length; i++) {
-    const t = topics[i] ?? 0
-    const [r, g, b] = topicRgb(t)
+    const [r, g, b] = topicRgb(topics[i] ?? 0)
+    const e = em(i)
     out[i * 4] = r
     out[i * 4 + 1] = g
     out[i * 4 + 2] = b
-    out[i * 4 + 3] = !anyHits ? ALPHA_NORMAL : hitTopics.has(t) ? ALPHA_HIT : ALPHA_OTHER
+    out[i * 4 + 3] = e == null ? ALPHA_NORMAL : e ? ALPHA_HIT : ALPHA_OTHER
   }
   return out
 }
 
-/** Dot radius in pixels: the dots of hit topics are larger, so the hit areas stand out (L4). */
-export function dotRadii(topics: Uint16Array, hitTopics: ReadonlySet<number>): Float32Array {
+/** Dot radius in pixels: the dots that stand out (hit topics, the filters) are larger (L4). */
+export function dotRadii(
+  topics: Uint16Array,
+  hitTopics: ReadonlySet<number>,
+  pageIndex?: Uint32Array,
+  pageFilter?: PageFilter | null,
+): Float32Array {
   const out = new Float32Array(topics.length)
-  for (let i = 0; i < topics.length; i++) out[i] = hitTopics.has(topics[i] ?? 0) ? 3.5 : 2.5
+  const em = emphasis(topics, hitTopics, pageIndex, pageFilter)
+  for (let i = 0; i < topics.length; i++) out[i] = em(i) ? 3.5 : 2.5
   return out
 }
 

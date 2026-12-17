@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import type { ScoreRow } from './selection'
 import styles from './MapView.module.css'
 
 /** The card of the map selection: what is selected, and Open / Clear. */
@@ -9,6 +11,8 @@ export function SelectionCard(props: {
   onClear: () => void
   /** more buttons (M7: identical pages, document focus) */
   actions?: { label: string; onClick: () => void; pressed?: boolean }[]
+  /** more content under the lines (the page-type scores) */
+  extra?: ReactNode
 }) {
   return (
     <section className={styles.card} aria-label="Selection" data-testid="selection-card">
@@ -18,6 +22,7 @@ export function SelectionCard(props: {
           {l}
         </p>
       ))}
+      {props.extra}
       <div className={styles.cardActions}>
         <button
           type="button"
@@ -47,5 +52,29 @@ export function SelectionCard(props: {
         </div>
       )}
     </section>
+  )
+}
+
+/** The page-type scores of a page (plan page-type-v1 §6.3a): a bar and the value per score. */
+export function ScoreTable(props: { rows: ScoreRow[] }) {
+  if (props.rows.length === 0) return null
+  return (
+    <table className={styles.scores} data-testid="page-type-scores">
+      <caption className={styles.cardLine}>Page-type scores</caption>
+      <tbody>
+        {props.rows.map((r) => (
+          <tr key={r.name} className={r.mark === 'primary type' ? styles.scorePrimary : undefined}>
+            <th scope="row">{r.name}</th>
+            <td className={styles.scoreBar} aria-hidden="true">
+              <span
+                style={{ width: `${Math.round(r.value * 100)}%`, background: r.color ?? 'var(--text-muted)' }}
+              />
+            </td>
+            <td>{r.value.toFixed(2)}</td>
+            <td>{r.mark ?? ''}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

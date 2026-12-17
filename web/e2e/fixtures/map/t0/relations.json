@@ -51,6 +51,34 @@
       "shard_key": "first byte of doc_id, 2 lower-case hex digits",
       "bytes": 11120,
       "sha256": "7b4bc6104356fc416569793d86c383f7b1bf356a35d9bf6bb3f3dc8a5edeb77d"
+    },
+    "pagetypes": {
+      "format": "CMPT",
+      "version": 1,
+      "type_version": 1,
+      "path": "pagetypes/{shard}.bin",
+      "shards": 3,
+      "pages_per_shard": 256,
+      "bytes": 1248,
+      "sha256": "f472377520e5a315cef60f29ade08082054e9da07476d5ea9b1ec1ce235fcf4a"
+    },
+    "pagescores": {
+      "format": "CMPS",
+      "version": 1,
+      "type_version": 1,
+      "path": "pagescores/{shard}.bin",
+      "shards": 5,
+      "pages_per_shard": 128,
+      "bytes": 7280,
+      "sha256": "870957ebecc09ce6ae3fcb99f2c2a289d4ae323a7bcc7c7be84071cdcb98d535"
+    },
+    "names": {
+      "format": "cmnames",
+      "version": 1,
+      "type_version": 1,
+      "path": "names.json",
+      "bytes": 4563,
+      "sha256": "298ab2e6473d879366ab2f9451a0c6a56730b7f8c0513b1ce62794a3764af7bb"
     }
   },
   "params": {
