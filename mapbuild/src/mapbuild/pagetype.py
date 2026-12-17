@@ -267,3 +267,58 @@ def combine(prob, X, payload, min_prob=0.3, flag_prob=0.25, noise_flag=0.5):
     flags |= np.where(noise >= noise_flag, 1 << BAD_TEXT_BIT, 0).astype(np.uint16)
     S = np.stack([noise if k == NOISE else prob[:, k] for k in SCORE_ORDER], axis=1)
     return prim, flags, np.rint(np.clip(S, 0, 1) * 255).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- subject labels (PT2b, §6.2)
+
+# Label terms that name a page type, not a subject: the word lists of the step-1 run doc
+# (docs/runs/corpus-map-labels/classify.py) plus filler words. Removed from the subject
+# labels; the OCR-noise pattern is removed too.
+PAGE_TYPE_TERMS = frozenset("""begin end int return print printf write read call subroutine subroutines routine
+    routines fortran goto continue format dimension integer real double float char void include def endif
+    elseif then while procedure var const struct static unsigned bool true false null nil stop common
+    implicit div mod loop setq setf defrule define assert pragma compiler linker directive entity downto
+    inout generic port component declaration declarations identifier expr clause syntax file files sqrt
+    zeros rcs calling calls mapset synopsis
+    vol pp proc proceedings journal journals conference symp symposium trans transactions ieee acm phys appl
+    lett rev society press wiley mcgraw-hill springer elsevier academic publishers publishing york editor eds
+    isbn bibliography bibuography references reference cited http www accessed retrieved html pdf com org
+    online january february march april may june july august september october november december monterey
+    unclassified classified confidential secret distribution unlimited approved release public attn security
+    classification abstract report documentation ntis dtic omb form sponsoring monitoring contract grant
+    statement supplementary notes controlling downgrading declassify declassified office agency authority
+    authorized requests limitation gov government reviewing gathering collection compilation burden mailing
+    notify addressee destroy obligations contractual notices patented invention rights permission conveying
+    manufacture sell thereto prepared investigator corp corporation company box avenue street road suite
+    copies number numb date subgroup identify entered keywords availability codes dist special accession
+    agencies dtd ltr materiel
+    thesis theses advisor degree fulfillment faculty submitted graduate school dissertation chapter chapters
+    introduction overview summary conclusions conclusion recommendations appendix appendices contents list
+    illustrations acronyms abbreviations nomenclature symbols glossary acknowledgments thank thanks gratitude
+    appreciation encouragement patience wife vita preface foreword intentionally blank page copy microcopy
+    vii viii xii xiii xiv vi- index captain usaf afit postgraduate presents discusses professor department
+    listing
+    figure figures fig figs gure plot plots shown shows showing versus histogram histograms photograph photo
+    illus left right curve curves
+    table tables total values value sec deg yes item items cumulative mean sigma std min max units
+    equation equations eq eqs sin cos exp integral integrals integrand substituting substitute rewrite
+    yields gives given expression term terms form solution let proof theorem lemma
+    data used using use results result time number new based high low test tests research technical
+    information system systems program development study work""".split())
+
+
+def is_noise_term(t):
+    """OCR-noise label term (step 1): <= 2 distinct letters and length >= 3, 1-2 letter parts
+    split by hyphens, or a trailing hyphen."""
+    if t in ("add", "odd", "egg"):
+        return False
+    letters = t.replace("-", "")
+    if len(letters) >= 3 and len(set(letters)) <= 2:
+        return True
+    if re.fullmatch(r"[a-z]{1,2}(-+[a-z]{1,2})+-?", t):
+        return True
+    return t.endswith("-")
+
+
+def is_page_type_term(t):
+    return t in PAGE_TYPE_TERMS or is_noise_term(t)
