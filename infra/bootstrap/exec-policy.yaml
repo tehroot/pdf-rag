@@ -672,6 +672,23 @@ Resources:
             Effect: Allow
             Action: cloudwatch:DescribeAlarms
             Resource: "*"
+          # The heartbeat schedule of alarm A6 (2026-12-17): EventBridge rules named pdf-rag-* only.
+          # The invoke permission for the Lambda is covered by LambdaPdfRagFunctions (lambda:*).
+          - Sid: EventsPdfRagRules
+            Effect: Allow
+            Action:
+              - events:PutRule
+              - events:DescribeRule
+              - events:DeleteRule
+              - events:EnableRule
+              - events:DisableRule
+              - events:PutTargets
+              - events:RemoveTargets
+              - events:ListTargetsByRule
+              - events:TagResource
+              - events:UntagResource
+              - events:ListTagsForResource
+            Resource: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/pdf-rag-*
           # The home worker's IAM user: pdf-rag-* only, always with the boundary, inline policy only.
           - Sid: IamUserWriteWithBoundary
             Effect: Allow

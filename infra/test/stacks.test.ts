@@ -693,7 +693,23 @@ describe('BudgetStack', () => {
       Statistic: 'Maximum',
       Period: 300,
       Threshold: 90,
+      // the heartbeat schedule emits every 5 min: 2 of 2 periods, missing data = breaching
+      EvaluationPeriods: 2,
+      DatapointsToAlarm: 2,
+      TreatMissingData: 'breaching',
     });
+  });
+
+  test('heartbeat schedule (A6): every 5 min, exactly {"pdfrag_heartbeat": true} to the API Lambda', () => {
+    const api = new ApiStack(new App(), 'H', { env, userPoolId: 'us-east-1_TEST', userPoolClientId: 'client' });
+    const t = Template.fromStack(api);
+    const rules = Object.values(t.findResources('AWS::Events::Rule')).map((r: any) => r.Properties);
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toMatchObject({ Name: 'pdf-rag-heartbeat', ScheduleExpression: 'rate(5 minutes)', State: 'ENABLED' });
+    expect(rules[0].Targets).toHaveLength(1);
+    expect(JSON.parse(rules[0].Targets[0].Input)).toEqual({ pdfrag_heartbeat: true });
+    expect(rules[0].Targets[0].RetryPolicy).toMatchObject({ MaximumRetryAttempts: 0 });
+    t.hasResourceProperties('AWS::Lambda::Permission', { Action: 'lambda:InvokeFunction', Principal: 'events.amazonaws.com' });
   });
 
   test('A3 sits above the sum of held Lambdas of the route limits (an overrun only), below the 750 ceiling', () => {

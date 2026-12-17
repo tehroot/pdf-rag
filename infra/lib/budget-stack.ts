@@ -38,11 +38,19 @@ export const ALARMS = {
   /** A5: an unhandled Lambda error (the API answers its own errors as JSON; an Error is a fault). */
   apiErrors: { name: `${PREFIX}-api-errors`, threshold: 0, period: Duration.minutes(5) },
   /**
-   * A6: the home worker is silent: the heartbeat age that the API reads on each request (EMF metric
-   * pdf-rag-api/HeartbeatAgeS) is above 90 s (the API then answers 503 home_offline). No data (no
-   * traffic) is not an alarm.
+   * A6: the home worker is silent: the heartbeat age (EMF metric pdf-rag-api/HeartbeatAgeS) is above
+   * 90 s (the API then answers 503 home_offline). The heartbeat schedule emits it every 5 min.
    */
-  workerSilent: { name: `${PREFIX}-worker-silent`, threshold: 90, period: Duration.minutes(5) },
+  workerSilent: {
+    name: `${PREFIX}-worker-silent`,
+    threshold: 90,
+    period: Duration.minutes(5),
+    // The ApiStack rule pdf-rag-heartbeat emits the metric every 5 min, also without traffic. 2 of 2
+    // periods: the alarm fires within about 10 min. Missing data = breaching: it also fires when the
+    // schedule or the Lambda stops.
+    evaluationPeriods: 2,
+    missing: 'breaching',
+  },
 } as const;
 
 /**
@@ -189,8 +197,10 @@ export class BudgetStack extends Stack {
         metric,
         threshold: a.threshold,
         comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
-        evaluationPeriods: 1,
-        treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+        evaluationPeriods: 'evaluationPeriods' in a ? a.evaluationPeriods : 1,
+        datapointsToAlarm: 'evaluationPeriods' in a ? a.evaluationPeriods : 1,
+        treatMissingData:
+          'missing' in a && a.missing === 'breaching' ? cw.TreatMissingData.BREACHING : cw.TreatMissingData.NOT_BREACHING,
       });
       alarm.addAlarmAction(action);
       alarm.addOkAction(action);

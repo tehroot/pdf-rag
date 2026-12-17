@@ -402,3 +402,23 @@ def test_warm_in_init_fault_does_not_stop_the_lambda(monkeypatch):
 
     monkeypatch.setattr(api, "cloud", broken)
     assert api.warm_in_init() is False and api._CLOUD is None           # the first request tries again
+
+
+# --- alarm A6: the heartbeat-only path of the EventBridge schedule --------------------------------
+def test_heartbeat_event_emits_the_metric_and_writes_nothing(lam, capsys):
+    before = lam.table.scan()["Items"]
+    assert api.handler({"pdfrag_heartbeat": True}) == {"online": True}
+    out = capsys.readouterr().out
+    assert '"HeartbeatAgeS"' in out and '{"req":"heartbeat","online":true' in out
+    assert '"req":"api"' not in out                                      # no route log line
+    assert lam.table.scan()["Items"] == before                             # no quota, job or counter
+
+
+def test_heartbeat_path_is_not_reachable_from_http(lam):
+    """An HTTP API event always has requestContext and routeKey; extra keys never match."""
+    assert not api.is_heartbeat_event({"pdfrag_heartbeat": True, "routeKey": "GET /api/health"})
+    assert not api.is_heartbeat_event({"pdfrag_heartbeat": True, "requestContext": {}})
+    assert not api.is_heartbeat_event({"pdfrag_heartbeat": "true"})
+    assert not api.is_heartbeat_event(ev("GET", "/api/health"))
+    code, body, _ = call(ev("GET", "/api/health"))                         # a normal request still works
+    assert code == 200 and body["status"] == "online"
