@@ -26,22 +26,28 @@ export interface ApiStackProps extends StackProps {
  * - AnonKeySecret: the HMAC key of the daily anonymous caller key.
  */
 /**
- * Route throttles (finding 16, docs/runs/p5-api). The account runs at most 10 Lambdas at once, and
- * roman's Lambdas share them. A request holds a Lambda for its hold time, so the most Lambdas that
- * the routes can hold is the sum of (burst + rate x holdS). Rule until the account limit is raised:
- * that sum stays at or below 7 (3 free for roman); infra/test checks it. The rates are for the whole
- * site, not per caller. Gateway 429 bodies are {"message":"Too Many Requests"} (no error.code).
- * holdS: search WAIT_S 5 s + 1 s; page and overlay answer at once, up to 1 s with the conflict
- * retries; jobs and health only read (short runs: p90 0.16 s).
+ * Route throttles, v2 (docs/plans/api-limits-v2.md §4, after the account Lambda limit went from 10
+ * to 1,000, shared with roman, no reservation). A request holds a Lambda for its hold time, so the
+ * most Lambdas that the routes can hold is the sum of (burst + rate x holdS). Design rule: that sum
+ * stays at or below MAX_HELD_LAMBDAS (40); infra/test checks it. The throttles are the cost guard
+ * (best effort: AWS calls HTTP API throttles targets, not ceilings); alarm A3 (> 45 at once) shows
+ * an overrun. The rates are for the whole site, not per caller, and come from the C240 worker
+ * capacity (top_k 100 search 2.5 s, 2 slots: 0.4 searches/s + 4 page copies/s). Gateway 429 bodies
+ * are {"message":"Too Many Requests"} (no error.code).
+ * holdS: search WAIT_S 8 s + 1 s; page and overlay PAGE_WAIT_S / OVERLAY_WAIT_S 2 s + the conflict
+ * retries 0.6 s + margin; jobs and health only read (short runs: p90 0.16 s).
+ * v1 (finding 16, limit 10): search 1/0.1/6, page 1/1/1, overlay 1/0.1/1, jobs 1/1/0.25,
+ * health 1/0.2/0.25, sum 7.0 (rollback: the Api stack from 7223e57).
  */
 export const ROUTE_LIMITS: Record<string, { burst: number; rate: number; holdS: number }> = {
-  'POST /api/search': { burst: 1, rate: 0.1, holdS: 6 }, // 1.6
-  'GET /api/page/{doc_id}/{page}': { burst: 1, rate: 1, holdS: 1 }, // 2.0
-  'GET /api/overlay/{request_id}/{doc_id}/{page}': { burst: 1, rate: 0.1, holdS: 1 }, // 1.1
-  'GET /api/jobs/{id}': { burst: 1, rate: 1, holdS: 0.25 }, // 1.25
-  'GET /api/health': { burst: 1, rate: 0.2, holdS: 0.25 }, // 1.05
-}; // sum 7.0
-export const MAX_HELD_LAMBDAS = 7;
+  'POST /api/search': { burst: 3, rate: 0.4, holdS: 9 }, // 6.6
+  'GET /api/page/{doc_id}/{page}': { burst: 8, rate: 4, holdS: 3 }, // 20.0
+  'GET /api/overlay/{request_id}/{doc_id}/{page}': { burst: 2, rate: 0.5, holdS: 3 }, // 3.5
+  'GET /api/jobs/{id}': { burst: 5, rate: 5, holdS: 0.25 }, // 6.25
+  'GET /api/health': { burst: 2, rate: 1, holdS: 0.25 }, // 2.25
+}; // sum 38.6
+/** A design constant (plan §3), not an AWS limit: the account pool is 1,000, shared with roman. */
+export const MAX_HELD_LAMBDAS = 40;
 
 export class ApiStack extends Stack {
   public readonly table: dynamodb.Table;
@@ -133,7 +139,9 @@ export class ApiStack extends Stack {
         exclude: ['**/__pycache__', '**/*.pyc', '*.egg-info', 'pdfrag_cloud/worker.py'],
       }),
       memorySize: 256,
-      timeout: Duration.seconds(10), // search wait 5 s + margin; the HTTP API limit is 30 s
+      timeout: Duration.seconds(12), // search wait 8 s + the 1.5 s guard of wait() + margin; the HTTP API limit is 30 s
+      // No reservedConcurrentExecutions (plan §3, the user 2026-12-16): the 1,000 are shared with
+      // roman on demand. The emergency stop (put-function-concurrency 0) is outside CDK.
       role,
       logGroup,
       environment: {
@@ -144,10 +152,11 @@ export class ApiStack extends Stack {
         ORIGIN_SECRET: originSecret.valueAsString,
         ANON_KEY_SECRET: anonKeySecret.valueAsString,
         ORIGIN_CHECK: 'enforce',
-        // Only search waits for its job; page and overlay answer at once (finding 16).
-        WAIT_S: '5',
-        PAGE_WAIT_S: '0',
-        OVERLAY_WAIT_S: '0',
+        // Broker waits v2 (plan §5): a cold top_k 100 search still answers 200 in one request;
+        // most new pages answer 302 and the overlay 200 in one request.
+        WAIT_S: '8',
+        PAGE_WAIT_S: '2',
+        OVERLAY_WAIT_S: '2',
       },
     });
 
