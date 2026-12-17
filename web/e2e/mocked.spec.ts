@@ -9,7 +9,10 @@ const DOC = '6f1c0c3e-1111-5222-8333-444455556666'
  * The production CSP (csp.txt) comes from the preview server. Every test collects CSP violations
  * from the first script on, and fails if there is one.
  */
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // The search terms are accepted (plan search-terms-v1), except in the tests of the gate.
+  if (!testInfo.titlePath.some((t) => t.startsWith('search terms')))
+    await page.addInitScript(() => localStorage.setItem('pdf-rag.terms', 'terms-v1'))
   await page.addInitScript(() => {
     const w = window as unknown as { __csp: string[] }
     w.__csp = []
@@ -100,7 +103,7 @@ test('search → result list → page with the overlay', async ({ page }) => {
   const results = page.getByRole('listitem')
   await expect(results).toHaveCount(3)
   // the browser sends only PublicSearchRequest fields; request_id is the broker's
-  expect(bodies).toEqual([{ query: 'infrared histogram', mode: 'auto', top_k: 5 }])
+  expect(bodies).toEqual([{ query: 'infrared histogram', mode: 'auto', top_k: 5, terms: 'terms-v1' }])
   const thumb = results.first().locator('img')
   await expect(thumb).toHaveJSProperty('complete', true)
   expect(await thumb.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(120)
@@ -908,11 +911,8 @@ test('the status line: tier, searches used, the reset time; offline', async ({ p
   await expect(page.getByTestId('status-line')).toHaveText(
     /^Not signed in · 3 of 250 searches today · resets at .+$/,
   )
-  await expect(
-    page.getByText(
-      'Searches are logged. Anonymous searches are kept for 90 days; signed-in searches are kept with the account.',
-    ),
-  ).toBeVisible()
+  await expect(page.getByText('All searches are logged and kept with no fixed deletion date.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms')
 
   await page.unroute('**/api/health')
   await page.route('**/api/health', (r) =>
@@ -940,7 +940,9 @@ test('depth (P5 5b): 5 to 100; k=100 sends top_k 100; k=30 falls back to 25', as
   await depth.selectOption('100')
   await page.getByRole('button', { name: 'Search' }).click()
   await expect(page).toHaveURL(/[?&]k=100/)
-  await expect.poll(() => bodies.at(-1)).toEqual({ query: 'radar', mode: 'auto', top_k: 100 })
+  await expect
+    .poll(() => bodies.at(-1))
+    .toEqual({ query: 'radar', mode: 'auto', top_k: 100, terms: 'terms-v1' })
   await page.goto('/?q=radar&k=30')
   await expect(depth).toHaveValue('25')
   // search.json: 3 hits, visual depth 6: no note
@@ -1239,4 +1241,94 @@ test('site-wide route limits (search 0.1/s, page 1/s, health 0.2/s): retried, no
   // the status line keeps its last value
   await expect.poll(() => healthRefused, { timeout: 10_000 }).toBeGreaterThan(0)
   await expect(page.getByTestId('status-line')).toBeVisible()
+})
+
+test.describe('search terms gate (plan search-terms-v1 §4)', () => {
+  test('a ?q= link waits for Accept: no search before it, the map works; Accept sends the version', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page)
+    await page.goto('/?q=infrared')
+    const gate = page.getByRole('region', { name: 'Search terms' })
+    await expect(gate).toBeVisible()
+    await expect(page.getByRole('searchbox', { name: 'Search the archive' })).toHaveCount(0)
+    await expect(page.getByTestId('map')).toBeVisible() // the map is not a search
+    await page.waitForTimeout(500)
+    expect(bodies).toEqual([])
+
+    await gate.getByRole('button', { name: 'Accept' }).click()
+    await expect(page.getByRole('listitem')).toHaveCount(3)
+    expect(bodies).toEqual([{ query: 'infrared', mode: 'auto', top_k: 5, terms: 'terms-v1' }])
+    await expect(page.getByRole('searchbox', { name: 'Search the archive' })).toBeFocused()
+    await expect(gate).toHaveCount(0)
+
+    // kept in this browser: a reload shows no gate
+    await page.reload()
+    await expect(page.getByRole('searchbox', { name: 'Search the archive' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Search terms' })).toHaveCount(0)
+  })
+
+  test('keyboard: Tab reaches Accept and the link; Enter accepts', async ({ page }) => {
+    await mockApi(page)
+    await page.goto('/')
+    const accept = page.getByRole('button', { name: 'Accept' })
+    await expect(accept).toBeVisible()
+    for (let i = 0; i < 20 && !(await accept.evaluate((b) => b === document.activeElement)); i++)
+      await page.keyboard.press('Tab')
+    await expect(accept).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: 'Read the full terms' })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('searchbox', { name: 'Search the archive' })).toBeFocused()
+  })
+
+  test('the full terms at /terms, and back', async ({ page }) => {
+    await mockApi(page)
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Read the full terms' }).click()
+    await expect(page).toHaveURL(/\/terms$/)
+    await expect(page.getByRole('heading', { name: 'Terms of use: search logging' })).toBeVisible()
+    await expect(page.getByText('Version terms-v1')).toBeVisible()
+    await expect(page.getByText(/with no fixed deletion\s+date/)).toBeVisible()
+    await page.getByRole('link', { name: 'Back to search' }).click()
+    await expect(page.getByRole('region', { name: 'Search terms' })).toBeVisible()
+  })
+
+  test('an older stored version shows the gate', async ({ page }) => {
+    await mockApi(page)
+    await page.addInitScript(() => localStorage.setItem('pdf-rag.terms', 'terms-v0'))
+    await page.goto('/')
+    await expect(page.getByRole('region', { name: 'Search terms' })).toBeVisible()
+  })
+
+  test('403 terms_required: the gate again; Accept sends the search again', async ({ page }) => {
+    const bodies = await mockApi(page)
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem('pdf-rag.terms', 'terms-v1')
+        sessionStorage.setItem('seeded', '1')
+      }
+    })
+    let n = 0
+    await page.route('**/api/search', async (route) => {
+      bodies.push(route.request().postDataJSON())
+      if (n++ === 0)
+        return route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: { code: 'terms_required', message: 'Accept the search terms first.' },
+          }),
+        })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: fixture('search.json') })
+    })
+    await page.goto('/?q=infrared')
+    const gate = page.getByRole('region', { name: 'Search terms' })
+    await expect(gate).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('pdf-rag.terms'))).toBeNull()
+    await gate.getByRole('button', { name: 'Accept' }).click()
+    await expect(page.getByRole('listitem')).toHaveCount(3)
+    expect(bodies).toHaveLength(2)
+  })
 })

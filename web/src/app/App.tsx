@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from '../auth/AuthProvider'
 import { PageView } from '../overlay/PageView'
 import { SearchPage } from '../search/SearchPage'
+import { TermsPage } from '../terms/TermsPage'
 import { Layout } from './Layout'
 
 export function AppRoutes() {
@@ -11,6 +12,7 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<SearchPage />} />
         <Route path="/page/:docId/:page" element={<PageView />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="*" element={<p>Page not found.</p>} />
       </Routes>
     </Layout>
