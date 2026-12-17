@@ -12,6 +12,7 @@ import boto3
 import pytest
 
 from conftest import BUCKET, REGION
+from pdfrag_cloud import aws as aws_mod
 from pdfrag_cloud import jobs, worker
 
 DOC = "0f0e0d0c-0b0a-4909-8807-060504030201"
@@ -264,3 +265,60 @@ def test_non_ascii_text_is_stored_as_utf8_not_escaped(aws, w):
     text = jobs.result_text(aws.get_job(it["id"]))
     assert "über σ ΑΒΓ 雷达" in text and "\\u" not in text
     assert json.loads(text.encode("utf-8").decode("utf-8"))["hits"][0]["text"] == "Querschnitt über σ ΑΒΓ 雷达"
+
+
+# --- limits v2 tests 2026-12-17: a conflict on the hot queue counter in finish() ----------------
+def _tx_conflict():
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "Transaction cancelled"},
+                        "CancellationReasons": [{"Code": "None"}, {"Code": "TransactionConflict"}]},
+                       "TransactWriteItems")
+
+
+def _flaky_tx(monkeypatch, cloud, fails: int):
+    real, n = cloud.ddb.transact_write_items, {"calls": 0}
+
+    def f(*a, **kw):
+        n["calls"] += 1
+        if n["calls"] <= fails:
+            raise _tx_conflict()
+        return real(*a, **kw)
+
+    monkeypatch.setattr(cloud.ddb, "transact_write_items", f)
+    monkeypatch.setattr(aws_mod, "CONFLICT_JITTER_S", (0.0, 0.0))
+    return n
+
+
+
+def test_finish_retries_a_queue_counter_conflict(aws, w, monkeypatch):
+    """The 4 x 500 of the limits v2 tests: the result is kept and the slot is released once."""
+    it = enqueue(aws, "search", {"query": "x"})
+    n = _flaky_tx(monkeypatch, aws, 2)
+    assert w.run(claim(aws, w, it["id"])) == "done"
+    assert n["calls"] == 3                                        # 2 conflicts, the 3rd try writes
+    assert aws.get_job(it["id"])["status"] == "done"
+    assert aws.counter(jobs.QUEUE_SHARED[0]) == 0                 # released once, not three times
+
+
+def test_finish_conflict_after_all_tries_writes_nothing(aws, monkeypatch):
+    it = enqueue(aws, "search", {"query": "x"})
+    run = aws.claim(it["id"], "test", time.time())
+    n = _flaky_tx(monkeypatch, aws, 99)
+    with pytest.raises(Exception) as e:
+        aws.finish(run, "test", run["attempts"], "done", time.time(), result='{"hits": []}')
+    assert "TransactionCanceled" in type(e.value).__name__ or "TransactionCanceled" in str(e.value)
+    assert n["calls"] == aws_mod.FINISH_CONFLICT_TRIES
+    assert aws.get_job(it["id"])["status"] == "running"           # nothing was written
+    assert aws.counter(jobs.QUEUE_SHARED[0]) == 1                 # the slot is still held
+
+
+def test_finish_after_a_lost_answer_is_true_and_releases_once(aws):
+    """An earlier try wrote but its answer was lost: the retry fails the fence and sees its own end."""
+    it = enqueue(aws, "search", {"query": "x"})
+    run = aws.claim(it["id"], "test", time.time())
+    assert aws.finish(run, "test", run["attempts"], "done", time.time(), result='{"hits": []}') is True
+    assert aws.finish(run, "test", run["attempts"], "done", time.time(), result='{"hits": []}') is True
+    assert aws.counter(jobs.QUEUE_SHARED[0]) == 0
+    # another run's end is still "lost" (the fencing test covers the full path)
+    assert aws.finish(run, "other", run["attempts"], "done", time.time(), result="{}") is False

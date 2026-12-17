@@ -42,6 +42,10 @@ PAGE_POINTER_S = 60
 # Retry with a short jitter; after the last try the API answers 503 busy (finding 16).
 CONFLICT_TRIES = 3
 CONFLICT_JITTER_S = (0.05, 0.2)
+# The worker's finish() changes the same hot counter (a#queue) as every submit. It holds no Lambda
+# and its result is already paid for, so it tries longer (limits v2 test T2/T4, 2026-12-17: 4 jobs
+# lost to one conflict each).
+FINISH_CONFLICT_TRIES = 8
 
 
 Conflict = jobs.Conflict  # raised after CONFLICT_TRIES tries; nothing was written
@@ -285,14 +289,28 @@ class Cloud:
                           "ExpressionAttributeNames": names, "ExpressionAttributeValues": vals}},
               {"Update": {"TableName": self.table_name, "Key": {"id": item.get("queue") or jobs.QUEUE_SHARED[0]},
                           "UpdateExpression": "ADD n :m", "ExpressionAttributeValues": {":m": -1}}}]
-        try:
-            self.ddb.transact_write_items(TransactItems=tx)
-            return True
-        except ClientError as e:
-            codes = _tx_codes(e)
-            if codes and codes[0] == "ConditionalCheckFailed":
-                return False
-            raise
+        # A conflict cancels the whole transaction (nothing written), so a retry cannot release the
+        # queue slot twice. A try whose answer was lost (botocore retries a timeout or a 5xx) can
+        # have written: the retry then fails the fence, and _finished_by() tells the two cases apart.
+        for i in range(FINISH_CONFLICT_TRIES):
+            try:
+                self.ddb.transact_write_items(TransactItems=tx)
+                return True
+            except ClientError as e:
+                codes = _tx_codes(e)
+                if codes and codes[0] == "ConditionalCheckFailed":
+                    return self._finished_by(item["id"], worker, attempt, status)
+                if "TransactionConflict" not in codes or i + 1 >= FINISH_CONFLICT_TRIES:
+                    raise
+                time.sleep(random.uniform(*CONFLICT_JITTER_S))
+        raise Conflict()  # not reached
+
+    def _finished_by(self, jid: str, worker: str, attempt: int, status: str) -> bool:
+        """After a failed fence: True when this run itself already wrote the end (an earlier try
+        whose answer was lost), False when the job is another run's (the lease was lost)."""
+        cur = self.get_job(jid) or {}
+        return (cur.get("status") == status and cur.get("worker") == worker
+                and int(cur.get("attempts", -1)) == attempt and "dispatch" not in cur)
 
     def heartbeat(self, name: str, info: dict, now: float) -> None:
         self.table.update_item(Key={"id": "workers"}, UpdateExpression="SET w = if_not_exists(w, :empty)",
