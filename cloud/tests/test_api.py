@@ -422,3 +422,36 @@ def test_heartbeat_path_is_not_reachable_from_http(lam):
     assert not api.is_heartbeat_event(ev("GET", "/api/health"))
     code, body, _ = call(ev("GET", "/api/health"))                         # a normal request still works
     assert code == 200 and body["status"] == "online"
+
+
+# --- viewer country (plan viewer-country: country only, ISO 3166-1 alpha-2) ------------------------
+
+def test_viewer_country_values():
+    from pdfrag_cloud import jobs as j
+
+    assert j.viewer_country("US") == "US" and j.viewer_country(" DE ") == "DE"
+    for bad in (None, "", "us", "USA", "U1", "US-CA", "4", "ÜS"):
+        assert j.viewer_country(bad) is None
+
+
+def test_caller_reads_the_cloudfront_country_header(lam):
+    """HTTP API payload 2.0 gives lower-case header names; the policy AllViewerExceptHostHeader adds
+    cloudfront-viewer-country next to cloudfront-viewer-address. Other location headers are ignored."""
+    e = ev("POST", "/api/search", {"query": "radar"})
+    e["headers"].update({"cloudfront-viewer-country": "NL", "cloudfront-viewer-country-region": "NH",
+                         "cloudfront-viewer-city": "Amsterdam", "cloudfront-viewer-postal-code": "1011",
+                         "cloudfront-viewer-latitude": "52.37", "cloudfront-viewer-asn": "1136"})
+    who = api.caller(e, time.time())
+    assert who["country"] == "NL"
+    assert api.caller(ev("GET", "/api/health"), time.time())["country"] is None   # no header
+
+
+def test_submit_stores_country_on_the_job_item_all_tiers(lam):
+    now = time.time()
+    for tier, owner in (("anonymous", "k#a"), ("member", "u#m"), ("owner", "u#o")):
+        who = {"tier": jobs.TIERS[tier], "owner": owner, "sub": None, "country": "JP"}
+        _, item = api.submit(lam, "search", {"query": "radar"}, who, "s", now)
+        assert lam.get_job(item["id"])["country"] == "JP"
+    who = {"tier": jobs.TIERS["anonymous"], "owner": "k#b", "sub": None, "country": None}
+    _, item = api.submit(lam, "page", {"doc_id": "d", "page": 1, "w": 512}, who, "p", now)
+    assert "country" not in lam.get_job(item["id"])                 # unknown: no attribute

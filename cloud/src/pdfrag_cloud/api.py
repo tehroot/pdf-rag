@@ -114,8 +114,8 @@ def origin_ok(event: dict) -> bool:
 
 
 def caller(event: dict, now: float) -> dict:
-    """{"tier": <TIERS entry>, "owner": the job owner key, "sub": ... or None}. ApiError 401 for a
-    token that is sent and not valid."""
+    """{"tier": <TIERS entry>, "owner": the job owner key, "sub": ... or None, "country": ... or None}.
+    ApiError 401 for a token that is sent and not valid."""
     auth = header(event, "authorization")
     if auth:
         from .jwt import TokenError, groups, verify
@@ -135,11 +135,18 @@ def caller(event: dict, now: float) -> dict:
         else:
             print("token refused: no owner or members group")
             raise ApiError("unauthorized")
-        return {"tier": tier, "owner": "u#" + claims["sub"], "sub": claims["sub"]}
+        return {"tier": tier, "owner": "u#" + claims["sub"], "sub": claims["sub"], "country": country(event)}
     address = header(event, "cloudfront-viewer-address") or ((event.get("requestContext") or {})
                                                               .get("http") or {}).get("sourceIp", "")
     key = jobs.anonymous_key(jobs.viewer_network(address), os.environ["ANON_KEY_SECRET"], now)
-    return {"tier": jobs.TIERS["anonymous"], "owner": "k#" + key, "sub": None}
+    return {"tier": jobs.TIERS["anonymous"], "owner": "k#" + key, "sub": None, "country": country(event)}
+
+
+def country(event: dict) -> str | None:
+    """The viewer's country from CloudFront. The /api/* behavior uses the managed origin request
+    policy AllViewerExceptHostHeader, which adds the viewer location headers (HTTP API payload 2.0:
+    lower-case names), as it adds cloudfront-viewer-address above."""
+    return jobs.viewer_country(header(event, "cloudfront-viewer-country"))
 
 
 def online(c, now: float) -> tuple[bool, float | None]:
@@ -167,7 +174,7 @@ def submit(c, kind: str, spec: dict, who: dict, unit: str, now: float, page_poin
         metric("Refused", 1, Reason="offline")
         raise ApiError("home_offline", headers={"Retry-After": "30"})
     tier = who["tier"]
-    item = jobs.new_job(kind, spec, tier, who["owner"], now, job_id)
+    item = jobs.new_job(kind, spec, tier, who["owner"], now, job_id, who.get("country"))
     queue = jobs.QUEUE_OWNER if tier["tier"] == "owner" else jobs.QUEUE_SHARED
     res = c.submit(item, (jobs.quota_key(tier["tier"], unit, who["owner"], now), limit(tier["tier"], unit)),
                    queue, now, page_pointer, terms)
