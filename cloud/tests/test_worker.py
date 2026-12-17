@@ -355,3 +355,22 @@ def test_finish_conflict_writes_a_log_line(aws, w, monkeypatch, caplog):
 
 def test_queue_cap_v3():
     assert jobs.QUEUE_SHARED[1] == 128 and worker.POLL_LIMIT == 50
+
+
+
+def test_log_record_country_from_the_item_and_null_for_old_items():
+    item = {"id": "x", "created": 1.0, "tier": "anonymous", "owner": "k#a", "country": "FR"}
+    assert worker.log_record(item, {"query": "q", "terms": "terms-v1"}, {}, None)["country"] == "FR"
+    old = {k: v for k, v in item.items() if k != "country"}           # an item from the old Lambda
+    assert worker.log_record(old, {"query": "q", "terms": "terms-v1"}, {}, None)["country"] is None
+
+
+def test_country_on_the_item_reaches_the_s3_log(aws, w):
+    now = time.time()
+    item = jobs.new_job("search", {"query": "radar", "terms": "terms-v1"}, jobs.TIERS["anonymous"], "k#c", now,
+                        country="CA")
+    assert aws.submit(item, (jobs.quota_key("anonymous", "s", "k#c", now), 100), jobs.QUEUE_SHARED, now) == "ok"
+    assert w.run(claim(aws, w, item["id"])) == "done"
+    s3 = boto3.client("s3", region_name=REGION)
+    key = [o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET, Prefix="log/")["Contents"]][0]
+    assert json.loads(s3.get_object(Bucket=BUCKET, Key=key)["Body"].read())["country"] == "CA"
