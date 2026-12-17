@@ -70,6 +70,10 @@ const line = (
 
 export function MapView(p: MapViewProps) {
   const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null)
+  // Gate G2: the names layer is added only after the first view's tiles have loaded. Its first
+  // draw builds the font atlas and the text shaders on the main thread (about 0.5 s in a
+  // software WebGL); before the tiles, that work delays them.
+  const [tilesLoaded, setTilesLoaded] = useState(false)
   // the topics that keep their color: the hit topics of a search and the chosen topics (step 1b)
   const chosenKey = p.chosenTopics?.join(',') ?? ''
   const hitTopics = useMemo(
@@ -131,6 +135,7 @@ export function MapView(p: MapViewProps) {
             ? fetchTile(generation, index.z, index.x, index.y, signal)
             : null,
         pickable: true,
+        onViewportLoad: () => setTilesLoaded(true),
         updateTriggers: { renderSubLayers: colorKey },
         renderSubLayers: (props) => {
           const t = props.data as Tile | null
@@ -297,8 +302,10 @@ export function MapView(p: MapViewProps) {
   // the names over the relation lines, under the search marks and the selection
   const allLayers = useMemo(() => {
     const at = layers.findIndex((l) => l.id === 'marks')
-    return [...layers.slice(0, at), namesLayer, ...layers.slice(at)]
-  }, [layers, namesLayer])
+    return tilesLoaded && names.length > 0
+      ? [...layers.slice(0, at), namesLayer, ...layers.slice(at)]
+      : layers
+  }, [layers, namesLayer, tilesLoaded, names.length])
 
   function onClick(info: PickingInfo, tapCount: number) {
     const open = tapCount >= 2
@@ -342,8 +349,8 @@ export function MapView(p: MapViewProps) {
       data-topic-links={lowZoom ? (relations?.topicLinks.length ?? 0) : 0}
       data-dup-links={relations?.dupLinks.length ?? 0}
       data-focus={relations?.focusPages?.length ?? 0}
-      data-names={names.length > 0 ? nameKind : ''}
-      data-name-count={names.length}
+      data-names={tilesLoaded && names.length > 0 ? nameKind : ''}
+      data-name-count={tilesLoaded ? names.length : 0}
       data-page-filter={pageFilter?.key ?? ''}
       data-view={JSON.stringify({ target: p.viewState.target, zoom: p.viewState.zoom })}
       tabIndex={0}
