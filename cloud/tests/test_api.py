@@ -370,3 +370,25 @@ def test_one_log_line_per_request_with_the_route_template_only(lam, capsys):
     api.handler(ev("GET", "/api/health", origin=None))
     line = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith('{"req"')][0]
     assert line["status"] == 403 and line["route"] == "-" and line["rid"] is None
+
+
+# --- finding 17: the client and the first connection in the init phase ---------------------------
+def test_warm_in_init_only_in_a_lambda(aws, monkeypatch):
+    monkeypatch.setattr(api, "_CLOUD", None)
+    monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
+    assert api.warm_in_init() is False and api._CLOUD is None          # tests and the worker: nothing
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "pdf-rag-api")
+    assert api.warm_in_init() is True and api._CLOUD is not None        # the client is made once
+    made = api._CLOUD
+    assert api.cloud() is made
+
+
+def test_warm_in_init_fault_does_not_stop_the_lambda(monkeypatch):
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "pdf-rag-api")
+    monkeypatch.setattr(api, "_CLOUD", None)
+
+    def broken():
+        raise RuntimeError("no network in init")
+
+    monkeypatch.setattr(api, "cloud", broken)
+    assert api.warm_in_init() is False and api._CLOUD is None           # the first request tries again
