@@ -9,10 +9,15 @@ in ``main.py`` works on a torch-less env (e.g. CI without ml extras).
 
 from __future__ import annotations
 
+import threading
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 from .config import Settings
+
+# One lock per process: the query path of the handle shares one tokenizer.
+_TOKENIZER_LOCK = threading.Lock()
 
 if TYPE_CHECKING:
     from PIL.Image import Image
@@ -158,7 +163,11 @@ class RealModelHandle:
     def embed_query(self, query: str) -> list[list[float]]:
         import torch
 
-        batch = self._processor.process_queries([query]).to(self._device)
+        # The tokenizer is not safe for parallel use (fast tokenizers: "Already borrowed");
+        # the forward pass is. Lock only the tokenizer step (query_concurrency > 1).
+        with _TOKENIZER_LOCK:
+            batch = self._processor.process_queries([query])
+        batch = batch.to(self._device)
         with torch.no_grad():
             out = self._model(**batch)
         # out has shape (1, n_tokens, dim); peel off the batch dim.
