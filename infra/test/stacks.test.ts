@@ -598,7 +598,7 @@ describe('BudgetStack', () => {
       new BudgetStack(new App(), 'B', { env, monthlyUsd: 10, email: 'alerts@example.com', distributionId: 'E2TESTDIST' }),
     );
 
-  test('filtered by the project tag, three e-mail alerts (actual 50 %, actual 80 %, forecast 100 %)', () => {
+  test('filtered by the project tag, two e-mail alerts (actual 80 %, forecast 100 %); unchanged, so no replacement', () => {
     const t = budget();
     t.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: {
@@ -610,11 +610,12 @@ describe('BudgetStack', () => {
       },
       NotificationsWithSubscribers: Match.arrayWith([
         Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'ACTUAL', Threshold: 80 }) }),
-        Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'ACTUAL', Threshold: 50 }) }),
         Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'FORECASTED', Threshold: 100 }) }),
       ]),
       ResourceTags: [{ Key: 'project', Value: 'pdf-rag' }],
     });
+    const nots = (Object.values(t.findResources('AWS::Budgets::Budget'))[0] as any).Properties.NotificationsWithSubscribers;
+    expect(nots).toHaveLength(2); // a change here replaces the live budget
   });
 
   test('alarms (api-limits-v3 §9): one pdf-rag topic, one e-mail subscription, A1-A6', () => {
