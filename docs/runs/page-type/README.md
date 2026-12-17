@@ -594,3 +594,43 @@ Known weak points:
 - Some document terms are OCR fragments ("ion", "ing").
 - A region-level subject tail of a page-type region is broad ("code · input, set"). The
   subject comes with the topic names at zoom.
+
+## G1b (user, 2026-12-16): names accepted. PT3: mapbuild code
+
+The user accepted the names of PT2b for the map work.
+
+| File | Change |
+|---|---|
+| `formats.py` | CMPT v1 (`pagetypes/`, u16 per page) and CMPS v1 (`pagescores/`, 12 × u8 per page). Header: magic, u16 version 1, u16 record size (2 / 12), u32 first, u32 count. The decoders refuse a wrong magic, version, record size or length |
+| `pagetype.py` | features, the round-1 rules, `combine()` (field v1), `PAGE_TYPE_TERMS` / `is_page_type_term()` |
+| `steps.py` | `labels(..., drop=, out_name=)`: optional term filter for the subject labels |
+| new `pagemap.py` | `doc_subject_labels()`, `type_part()` / `make_names()` (the PT2b rules), `addon()` (writes `pagetypes/`, `pagescores/`, `names.json` in page-index order; refuses an existing output), `relations_add()` (copy of the published `relations.json` + the kinds `pagetypes`, `pagescores`, `names` with `type_version`) |
+| `cli.py` | `mapbuild pagetype-addon`, `mapbuild pagetype-relations` |
+| new `tests/test_pagemap.py` | golden bytes of CMPT and CMPS, refused input, the field layout of `combine()`, the naming rules, the add-on writer on the synthetic M7 generation (shards by page index, `names.json`, `relations.json` entries and hashes) |
+
+Tests: 45 passed (`uv run --python 3.12 --with pytest numpy scipy scikit-learn faiss-cpu`).
+Without `faiss` the M7 fixture and the page-type tests skip.
+
+**Deviation from the plan (§5.1): CMPS shards hold 4,096 pages, not 65,536.**
+- Reason: a selection card loads one shard. At 4,096 pages that is 48 KB; at 65,536 pages
+  it would be 786 KB.
+- CMPT keeps 65,536 (the filter loads all 15 shards).
+- Each `relations.json` entry carries `pages_per_shard`, so a reader takes the value from
+  the manifest.
+
+### Dry run on g1 (Mac only, no host write)
+
+The input files came from the host with a read-only `tar` to stdout: `meta.json`,
+`docs.bin`, `lookup.bin`, `pages/`, `relations.json`.
+
+| Output | Size | Files | Note |
+|---|---:|---:|---|
+| `pagetypes/` | 1.87 MB | 15 | first shard: 131 KB, 14 KB with gzip |
+| `pagescores/` | 11.2 MB | 229 | first shard: 49 KB, 4 KB with gzip |
+| `names.json` | 240 KB | 1 | 40 regions, 967 topics, 8 types |
+| `relations.json` | – | 1 | the 6 published entries unchanged + 3 new |
+
+Build time: 5 s. The type counts equal the field v1 table.
+
+PT4 (the publish to `/tank/map/g1/` and to S3) needs the user's separate go. PT5 (web)
+comes next.
