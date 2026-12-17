@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../src/app/App'
+import { countryName } from '../src/owner/country'
 import {
   ALPHA_HOT,
   COLD,
@@ -124,6 +125,32 @@ const FILES: Record<string, unknown> = {
       { rank: 2, doc_id: 'd', page: 2, weight: 0.4, x: null, y: null, topic: null },
     ],
   },
+  '/owner-data/t0/7d/countries.json': [
+    { country: 'DE', searches: 1, sessions: 1, records: 2 },
+    { country: 'unknown', searches: 1, sessions: 1, records: 1 },
+  ],
+  '/owner-data/t0/7d/country/DE/summary.json': {
+    window: '7d',
+    asof: 1_797_000_000,
+    map_generation: 't0',
+    include_owner: false,
+    records: 2,
+    counted: 1,
+    owner_left_out: 0,
+    sessions: 1,
+    clients: 1,
+    distinct_queries: 1,
+    not_on_map_share: 0,
+    no_hits: 0,
+    total_ms_p50: 800,
+    total_ms_p95: 800,
+    per_day: [],
+    country: 'DE',
+    country_not_recorded: 0,
+  },
+  '/owner-data/t0/7d/country/DE/topics.json': [],
+  '/owner-data/t0/7d/country/DE/regions.json': [],
+  '/owner-data/t0/7d/country/DE/queries.json': [],
   '/map/t0/meta.json': {
     generation: 't0',
     tiles: { zmax: 1, cap: 8192 },
@@ -171,6 +198,24 @@ describe('owner page (dev build)', () => {
     expect(await screen.findByText(/1 hits on the map, 1 not on the map/)).toBeTruthy()
     expect(screen.getByTestId('owner-map').getAttribute('data-marks')).toBe('1')
     expect(fetchMock.mock.calls.map(([u]) => u)).toContain(`/owner-data/t0/footprints/${RID}.json`)
+  })
+
+  it('lists searches by country and filters the view to one country', async () => {
+    const fetchMock = renderOwner()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Countries' }))
+    const de = await screen.findByRole('button', { name: /\(DE\)$/ })
+    expect(screen.getByRole('button', { name: 'unknown' })).toBeTruthy()
+    await userEvent.click(de)
+    expect(await screen.findByText(/2 searches, 1 counted, 1 distinct, 1 sessions\./)).toBeTruthy()
+    const urls = fetchMock.mock.calls.map(([u]) => u)
+    expect(urls).toContain('/owner-data/t0/7d/country/DE/topics.json')
+    expect((screen.getByRole('combobox', { name: 'Country' }) as HTMLSelectElement).value).toBe('DE')
+  })
+
+  it('names countries, keeps unknown and odd codes', () => {
+    expect(countryName('DE')).toBe('Germany (DE)')
+    expect(countryName('unknown')).toBe('unknown')
+    expect(countryName('ZZ')).toMatch(/ZZ/)
   })
 
   it('says how to start the data server when there is no owner data', async () => {

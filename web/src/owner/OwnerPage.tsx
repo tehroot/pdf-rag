@@ -3,12 +3,16 @@ import { useSearchParams } from 'react-router'
 import { topicLabel, useGeneration } from '../map/data'
 import type { Mark } from '../map/view'
 import { isHot, LIFT_BANDS, RAMP, topicPalette, type HeatMode } from './heat'
+import { countryName } from './country'
 import { OwnerMap, type Focus } from './OwnerMap'
 import {
   useFootprint,
+  COUNTRY_RE,
+  useOwnerCountries,
   useOwnerIndex,
   useOwnerWindow,
   WINDOWS,
+  type OwnerCountry,
   type OwnerQuery,
   type OwnerTopic,
   type Window,
@@ -33,11 +37,13 @@ export default function OwnerPage() {
     : '7d'
   const mode: HeatMode = params.get('mode') === 'absolute' ? 'absolute' : 'lift'
   const minSessions = Number(params.get('min')) || 1
+  const country = COUNTRY_RE.test(params.get('c') ?? '') ? params.get('c') : null
   const set = (k: string, v: string) =>
     setParams(
       (p) => {
         const n = new URLSearchParams(p)
-        n.set(k, v)
+        if (v) n.set(k, v)
+        else n.delete(k)
         return n
       },
       { replace: true },
@@ -46,8 +52,9 @@ export default function OwnerPage() {
   const index = useOwnerIndex()
   const generation = index.data?.generations[0]?.generation ?? null
   const gen = useGeneration(generation)
-  const data = useOwnerWindow(generation, win)
-  const [tab, setTab] = useState<'queries' | 'topics' | 'regions'>('queries')
+  const data = useOwnerWindow(generation, win, country)
+  const countries = useOwnerCountries(generation, win)
+  const [tab, setTab] = useState<'queries' | 'topics' | 'regions' | 'countries'>('queries')
   const [picked, setPicked] = useState<OwnerQuery | null>(null)
   const [focus, setFocus] = useState<Focus>(null)
   const requestId = picked?.request_ids[picked.request_ids.length - 1] ?? null
@@ -55,7 +62,7 @@ export default function OwnerPage() {
 
   const topics = data.data?.topics
   const palette = useMemo(() => topicPalette(topics ?? [], mode, minSessions), [topics, mode, minSessions])
-  const paletteKey = `${generation}|${win}|${mode}|${minSessions}|${data.dataUpdatedAt}`
+  const paletteKey = `${generation}|${win}|${country}|${mode}|${minSessions}|${data.dataUpdatedAt}`
   const marks: Mark[] = useMemo(
     () =>
       (footprint.data?.hits ?? []).flatMap((h) =>
@@ -115,6 +122,19 @@ export default function OwnerPage() {
               ))}
             </select>
           </label>
+          {(countries.data?.length ?? 0) > 0 && (
+            <label className={styles.min}>
+              Country
+              <select value={country ?? ''} onChange={(e) => set('c', e.target.value)}>
+                <option value="">All</option>
+                {countries.data!.map((c) => (
+                  <option key={c.country} value={c.country}>
+                    {countryName(c.country)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         {s && (
           <p className={styles.note}>
@@ -122,11 +142,12 @@ export default function OwnerPage() {
             {s.owner_left_out ? `; ${s.owner_left_out} own searches left out` : ''}. As of {utc(s.asof)} UTC.
             Off the map: {pct(s.not_on_map_share)}. Latency p50 {s.total_ms_p50 ?? '–'} ms, p95{' '}
             {s.total_ms_p95 ?? '–'} ms.
+            {s.country_not_recorded ? ` ${s.country_not_recorded} from before the country field.` : ''}
           </p>
         )}
         <Legend mode={mode} />
         <div className={styles.tabs} role="tablist">
-          {(['queries', 'topics', 'regions'] as const).map((t) => (
+          {(['queries', 'topics', 'regions', 'countries'] as const).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
               {t[0]!.toUpperCase() + t.slice(1)}
             </button>
@@ -145,6 +166,13 @@ export default function OwnerPage() {
                 setPicked(null)
                 if (t.center) setFocus({ key: `t:${t.id}:${Date.now()}`, point: t.center })
               }}
+            />
+          )}
+          {tab === 'countries' && countries.data && (
+            <CountryTable
+              countries={countries.data}
+              chosen={country}
+              onPick={(c) => set('c', c === country ? '' : c)}
             />
           )}
           {tab === 'regions' && data.data && (
@@ -203,6 +231,39 @@ export default function OwnerPage() {
         )}
       </section>
     </div>
+  )
+}
+
+function CountryTable(p: {
+  countries: OwnerCountry[]
+  chosen: string | null
+  onPick: (country: string) => void
+}) {
+  return (
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          <th>Country</th>
+          <th className={styles.n}>Searches</th>
+          <th className={styles.n}>Sessions</th>
+          <th className={styles.n}>All</th>
+        </tr>
+      </thead>
+      <tbody>
+        {p.countries.map((c) => (
+          <tr key={c.country} className={p.chosen === c.country ? styles.picked : undefined}>
+            <td>
+              <button className={styles.link} onClick={() => p.onPick(c.country)}>
+                {countryName(c.country)}
+              </button>
+            </td>
+            <td className={styles.n}>{c.searches}</td>
+            <td className={styles.n}>{c.sessions}</td>
+            <td className={styles.n}>{c.records}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
