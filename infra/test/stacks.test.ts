@@ -218,8 +218,14 @@ describe('CertStack + SiteStack', () => {
   });
 
   test('headers function: HSTS, nosniff, DENY, referrer policy, CSP with Cognito, noindex', () => {
-    const fns = Object.values(ts.findResources('AWS::CloudFront::Function')).map((r: any) => r.Properties);
+    const fnRes = ts.findResources('AWS::CloudFront::Function');
+    const fns = Object.values(fnRes).map((r: any) => r.Properties);
     const f = fns.find((x: any) => x.Name === 'pdf-rag-site-headers');
+    // HeadersECA0794E is the logical id of the removed response headers policy (live in
+    // pdf-rag-site). CloudFormation cannot change the type of a logical id, so the function
+    // must have another one.
+    const fnId = Object.keys(fnRes).find((k) => (fnRes[k] as any).Properties.Name === 'pdf-rag-site-headers');
+    expect(fnId).not.toBe('HeadersECA0794E');
     expect(f.FunctionConfig.Runtime).toBe('cloudfront-js-2.0');
     // run the function code on a sample response: every header is set (also over an origin value)
     const handler = new Function(`${f.FunctionCode}; return handler;`)();
