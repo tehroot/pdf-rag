@@ -520,10 +520,11 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: pdf-rag-cfn-exec-api
+      # Do not change the Description: IAM cannot update it, so CloudFormation replaces the policy,
+      # and the replacement fails on the fixed ManagedPolicyName. Put new scope in the comments.
       Description: >-
         CloudFormation execution policy, part 3 (public search API: DynamoDB, Lambda, API Gateway,
-        logs, dashboard, alarms and their SNS topic, the worker IAM user). pdf-rag names only;
-        roman's API by ARN.
+        logs, dashboard, the worker IAM user). pdf-rag names only; roman's API by ARN.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
