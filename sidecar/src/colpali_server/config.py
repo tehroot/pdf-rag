@@ -51,6 +51,16 @@ class Settings(BaseSettings):
     enable_pooled: bool = True
     enable_original: bool = True
 
+    # Query embedding concurrency (limits v3 E1, 2026-12-17). /embed_query runs the blocking
+    # inference in a thread pool of this size, off the event loop, so /healthz stays responsive
+    # and N queries embed at once. 1 = one at a time (the old behaviour, still off the loop).
+    # Measure before a raise: N CPU inferences share the cores.
+    query_concurrency: int = 1
+    # torch intra-op threads for the whole process (torch.set_num_threads at model load).
+    # 0 = the torch default (all cores). With query_concurrency N, keep N x torch_threads
+    # within the CPUs the sidecar may use.
+    torch_threads: int = 0
+
 
 _settings: Settings | None = None
 
