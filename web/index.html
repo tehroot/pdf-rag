@@ -4,6 +4,30 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DTIC archive search</title>
+    <meta
+      name="description"
+      content="Search DTIC technical reports by text and by page image, on a map of the whole archive."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Link previews (tests/indexMeta.test.ts): absolute URLs on infra/cdk.json pdf-rag:siteDomain.
+         No counts in the text: they would go stale at the next map generation. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DTIC archive search" />
+    <meta property="og:title" content="DTIC archive search" />
+    <meta
+      property="og:description"
+      content="Search DTIC technical reports by text and by page image, on a map of the whole archive."
+    />
+    <meta property="og:url" content="https://dtic.vampirevampirevampire.com/" />
+    <meta property="og:image" content="https://dtic.vampirevampirevampire.com/og-1200x630.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A map of the archive: coloured dots for report pages, with similar pages close together."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>
