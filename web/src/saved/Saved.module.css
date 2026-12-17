@@ -1,0 +1,163 @@
+.page {
+  max-width: 900px;
+}
+
+.title {
+  margin: 0 0 var(--space-3);
+  font-size: 1.4em;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.warning {
+  color: var(--error);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.status:empty {
+  margin: 0;
+}
+
+.button,
+.toggle {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* the saved state: accent text and border, not the filled look of a main action */
+.toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--bg-sunk);
+  color: var(--accent);
+}
+
+.toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* the small toggle in a result row or a grid card */
+.toggleSmall {
+  composes: toggle;
+  padding: 0 var(--space-2);
+  font-size: 0.85em;
+}
+
+.doc {
+  margin-top: var(--space-6);
+}
+
+.docName {
+  margin: 0 0 var(--space-2);
+  font-size: 1.05em;
+}
+
+.accession {
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
+.rows,
+.recentList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.thumbBox {
+  min-height: 72px;
+}
+
+.thumb {
+  display: block;
+  max-width: 72px;
+  border: 1px solid var(--rule);
+}
+
+.rowBody {
+  min-width: 0;
+}
+
+.rowName {
+  font-weight: 600;
+}
+
+.note {
+  margin: var(--space-1) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.noteForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.noteInput {
+  flex: 1 1 16em;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.rowActions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.recent {
+  margin-top: var(--space-8);
+}
+
+.recentHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.recentRow {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.headerLink {
+  color: var(--text);
+}
