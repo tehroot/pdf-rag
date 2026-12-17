@@ -442,3 +442,46 @@ Stratified precision without the equations type:
   samples of 84–96 pages. The uniform accuracy is 0.89–0.93.
 - The largest single error source is the boundary between equations and subject text
   (r3 equations 6/12). The user drew that boundary in round 3.
+
+## G1 decision (user, 2026-12-16): field v1 = model r2, 7 primary types, equations as a flag
+
+The user chose: keep r2. Equations is a flag on subject text, not a primary type. G1 is
+accepted **for the map**. The search filters still need G3 (30-page strata per type,
+plan §3.7).
+
+| Code | Primary type | Pages | % |
+|---:|---|---:|---:|
+| 0 | unknown | 219 | 0.02 |
+| 1 | subject text | 439,498 | 47.01 |
+| 2 | forms / front matter | 105,181 | 11.25 |
+| 3 | references | 39,895 | 4.27 |
+| 4 | code | 46,093 | 4.93 |
+| 5 | tables | 67,388 | 7.21 |
+| 6 | figure | 223,873 | 23.95 |
+| 7 | blank | 12,687 | 1.36 |
+
+`u16` layout:
+
+| Bits | Content |
+|---|---|
+| 0–3 | primary type |
+| 4 | reserved |
+| 5–10 | flags for the types 2–7 (bit = type + 3) |
+| 11 | equations |
+| 12–14 | reserved |
+| 15 | bad text layer |
+
+Flag counts: equations 43,839; bad text layer 88,159; figure 15,678; forms / front
+matter 15,254; tables 9,832; references 5,700; code 3,225; blank 1,619.
+
+Measured on pages that no training run saw (r2, equations as a flag):
+
+| Sample | Accuracy |
+|---|---|
+| g1c uniform (104 pages) | **0.933** |
+| g1d (96 pages, stratified by r3) | **0.875** |
+| g1c strata without equations (84 pages) | 0.810 |
+
+κ between the labelers and the user: 0.839.
+
+Next: PT2b (the names preview, gate G1b).
