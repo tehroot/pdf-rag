@@ -220,6 +220,31 @@ flowchart LR
 - The broker schemas (`JobAccepted`, `JobView`, `PageCopy`, `BrokerHealth`, the broker
   error codes) are `x-broker-only` in `openapi/search-v1.yaml` (draft 5).
 
+## Link preview
+
+Chat apps and social sites show a preview card for the site URL. They read the `og:` and
+`twitter:` tags in `index.html` and fetch the image without sign-in.
+
+- `public/og-1200x630.png`: a picture of the corpus map (one zoom level of the public
+  tiles, the app's topic colours, a transparent background, no text). A picture holds no
+  map data, so the dist scan passes. Some previews draw transparent pixels as black, some
+  as white: the mid-lightness dots stay visible on both. Palette PNG, about 200 KB (some
+  chat apps refuse a preview image above about 300 KB).
+- Make it again when a new generation goes live (the shape of the map changes):
+
+  ```
+  uv run --python 3.12 --with pillow python -B dev/make_og_image.py --site https://<site domain>
+  ```
+
+- The tags need absolute URLs, so `index.html` names the site host.
+  `tests/indexMeta.test.ts` fails if it differs from `pdf-rag:siteDomain` in
+  `infra/cdk.json`. It also fails on a digit in the description, title or alt text: a count
+  would go stale at the next generation.
+- `public/favicon.svg`: five dots in topic colours (`img-src 'self'` allows it).
+- The site sends `X-Robots-Tag: noindex, nofollow` (cdk.json `pdf-rag:noindex`). It keeps
+  the site out of search indexes. It does not stop a crawler from fetching the page; the
+  check after each deploy confirms the preview in each chat app.
+
 ## Content-Security-Policy
 
 `csp.txt` (one line) is the CSP the built app needs; it is the source for the production
@@ -272,6 +297,8 @@ src/map/    formats.ts (CMTL / CMPG / CMDC readers), m7formats.ts (CMEG / CMDU /
             TopicsPanel, SelectionCard,
             MapPane, MapView (deck.gl), marks.ts, view.ts, colors.ts
 dev/        mapStatic.ts (+ test): /map/* for dev and preview; make_t0_pagetype.py (t0 add-on)
+            make_og_image.py (public/og-1200x630.png from the public tiles)
+public/     og-1200x630.png (link preview), favicon.svg: copied to the dist root
 tests/      Vitest (jsdom for components)
 e2e/        Playwright specs + fixtures
 ```
