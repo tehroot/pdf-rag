@@ -434,3 +434,49 @@ def decode_positions_shard(buf):
     if (ver, rs) != (1, 8) or len(buf) != POSITIONS_HEADER + 8 * n:
         raise ValueError("positions version/length")
     return {"first": first, "records": np.frombuffer(buf, POSITION_REC, n, POSITIONS_HEADER)}
+
+
+# ---------------------------------------------------------------- page type add-ons (plan page-type-v1 §5.1)
+
+PAGETYPES_MAGIC = b"CMPT"
+PAGESCORES_MAGIC = b"CMPS"
+PAGE_ADDON_HEADER = 16
+PAGETYPES_PER_SHARD = 65536     # the filter loads all shards: few, larger files
+PAGESCORES_PER_SHARD = 4096     # a selection card loads one shard: small files
+N_SCORES = 12
+
+
+def encode_pagetypes_shard(first, field):
+    """CMPT v1: the page-type field (u16: bits 0-3 primary type, flags above; layout in
+    pagetype.py) per page index. Header: magic, u16 version 1, u16 record size 2, u32 first,
+    u32 count."""
+    f = np.asarray(field, dtype="<u2")
+    return PAGETYPES_MAGIC + struct.pack("<HHII", 1, 2, first, len(f)) + f.tobytes()
+
+
+def decode_pagetypes_shard(buf):
+    if buf[:4] != PAGETYPES_MAGIC:
+        raise ValueError("not a CMPT file")
+    ver, rs, first, n = struct.unpack_from("<HHII", buf, 4)
+    if (ver, rs) != (1, 2) or len(buf) != PAGE_ADDON_HEADER + 2 * n:
+        raise ValueError("pagetypes version/length")
+    return {"first": first, "field": np.frombuffer(buf, "<u2", n, PAGE_ADDON_HEADER)}
+
+
+def encode_pagescores_shard(first, scores):
+    """CMPS v1: 12 x u8 per page index, round(255 * s_k), in the score order that names.json
+    lists. Header as CMPT with record size 12."""
+    s = np.ascontiguousarray(np.asarray(scores, dtype=np.uint8))
+    if s.ndim != 2 or s.shape[1] != N_SCORES:
+        raise ValueError("scores must be (n, 12) u8")
+    return PAGESCORES_MAGIC + struct.pack("<HHII", 1, N_SCORES, first, len(s)) + s.tobytes()
+
+
+def decode_pagescores_shard(buf):
+    if buf[:4] != PAGESCORES_MAGIC:
+        raise ValueError("not a CMPS file")
+    ver, rs, first, n = struct.unpack_from("<HHII", buf, 4)
+    if (ver, rs) != (1, N_SCORES) or len(buf) != PAGE_ADDON_HEADER + N_SCORES * n:
+        raise ValueError("pagescores version/length")
+    return {"first": first,
+            "scores": np.frombuffer(buf, np.uint8, n * N_SCORES, PAGE_ADDON_HEADER).reshape(n, N_SCORES)}
