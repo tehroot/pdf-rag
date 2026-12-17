@@ -93,7 +93,7 @@ export class SiteStack extends Stack {
     const headerLines = securityHeaders(props.contentSecurityPolicy, props.noindex).map(
       ([name, value]) => `  h[${JSON.stringify(name)}] = { value: ${JSON.stringify(value)} };`,
     );
-    const headers = new cloudfront.Function(this, 'Headers', {
+    const headers = new cloudfront.Function(this, 'SecurityHeaders', {
       functionName: `${PREFIX}-site-headers`,
       comment: 'HSTS, nosniff, frame deny, referrer policy, CSP, noindex (roman set)',
       runtime: cloudfront.FunctionRuntime.JS_2_0,
