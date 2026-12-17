@@ -129,9 +129,10 @@ class Cloud:
         raise Conflict()  # not reached: _conflict_pause raises at the last try
 
     def submit(self, item: dict, quota: tuple[str, int], queue: tuple[str, int], now: float,
-               page_pointer: str | None = None) -> str:
+               page_pointer: str | None = None, terms: str | None = None) -> str:
         """In one transaction: one unit on the quota counter, one slot on the queue counter, the job,
-        and (page jobs) the de-duplication pointer with the paying caller (item["owner"]).
+        (page jobs) the de-duplication pointer with the paying caller (item["owner"]), and (a
+        signed-in search with a new acceptance) the account's search-terms record `terms`.
         Returns "ok", "quota", "queue" or "pointer"; nothing is written unless "ok". Conflict:
         still a transaction conflict after the retries (nothing written)."""
         tx = [self._count(quota[0], quota[1], int(now + jobs.COUNTER_TTL_S)),
@@ -144,6 +145,12 @@ class Cloud:
                                "ConditionExpression": "attribute_not_exists(id) OR #ttl < :now",
                                "ExpressionAttributeNames": {"#ttl": "ttl"},
                                "ExpressionAttributeValues": {":now": int(now)}}})
+        if terms:
+            # No condition: it never refuses the search. Last after the conditional items, so the
+            # positions of the condition codes below stay the same.
+            tx.append({"Put": {"TableName": self.table_name,
+                               "Item": {"id": jobs.terms_key(item["owner"]), "version": terms,
+                                        "accepted_at": _dec(now)}}})
         for attempt in range(CONFLICT_TRIES):
             try:
                 self.ddb.transact_write_items(TransactItems=tx)
@@ -159,6 +166,11 @@ class Cloud:
                     raise
                 _conflict_pause(attempt)
         raise Conflict()  # not reached: _conflict_pause raises at the last try
+
+    def terms_record(self, owner: str) -> str | None:
+        """The search-terms version that a signed-in account accepted (plan search-terms-v1 S1)."""
+        r = self.table.get_item(Key={"id": jobs.terms_key(owner)}, ConsistentRead=True).get("Item") or {}
+        return r.get("version")
 
     def counter(self, key: str) -> int:
         r = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item") or {}
