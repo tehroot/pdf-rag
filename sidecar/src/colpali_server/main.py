@@ -7,7 +7,9 @@ once at startup. Tests pre-inject a fake ``ModelHandle`` via
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
@@ -31,7 +33,17 @@ log = logging.getLogger("colpali_server")
 # Module-level state. The lifespan populates ``handle`` from the loader (or
 # tests pre-populate it via set_model_for_testing). ``ready`` flips to True
 # once a handle is present.
-_state: dict[str, Any] = {"handle": None, "ready": False}
+_state: dict[str, Any] = {"handle": None, "ready": False, "query_pool": None}
+
+
+def _query_pool(cfg: Settings) -> ThreadPoolExecutor:
+    """The bounded pool for /embed_query (size COLPALI_QUERY_CONCURRENCY, at least 1)."""
+    pool = _state.get("query_pool")
+    if pool is None:
+        pool = ThreadPoolExecutor(max_workers=max(1, cfg.query_concurrency),
+                                  thread_name_prefix="embed-query")
+        _state["query_pool"] = pool
+    return pool
 
 
 def set_model_for_testing(handle: ModelHandle | None) -> None:
@@ -61,14 +73,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "colpali-server loading model=%s device=%s dtype=%s",
             cfg.model, cfg.device, cfg.dtype,
         )
+        if cfg.torch_threads > 0:
+            import torch
+
+            torch.set_num_threads(cfg.torch_threads)
         from .loader import load_model  # lazy import to avoid torch at module load
 
         _state["handle"] = load_model(cfg)
         log.info("model loaded; ready")
     else:
         log.info("colpali-server using pre-injected model handle (test mode)")
+    _query_pool(cfg)
+    log.info("query concurrency %d, torch threads %s", max(1, cfg.query_concurrency),
+             cfg.torch_threads or "default")
     _state["ready"] = True
     yield
+    pool = _state.pop("query_pool", None)
+    _state["query_pool"] = None
+    if pool is not None:
+        pool.shutdown(wait=False, cancel_futures=True)
     log.info("colpali-server shutting down")
 
 
@@ -140,7 +163,10 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
 
         from .inference import embed_query_inference
 
-        return embed_query_inference(handle, req)
+        # The inference blocks for about 0.5 s on CPU. Run it in the bounded pool, not on the
+        # event loop: before, one blocking call stopped every other request of the process.
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(_query_pool(cfg), embed_query_inference, handle, req)
 
     return app
 
