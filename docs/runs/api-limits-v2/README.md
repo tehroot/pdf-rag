@@ -41,9 +41,9 @@ The API, the site and the data do not change.
 Note: CDK makes the logical id of the e-mail subscription from the address. The id is in the
 template in AWS and in the local `cdk.out` (git ignores it), never in the repository.
 
-## Step 2: the limits code (2026-12-17, code; the deploy waits for the user's word)
+## Step 2: the limits code and its deploy (2026-12-17)
 
-The user: "ok limits v2 next yes" (before the search-terms work).
+The user: "ok limits v2 next yes" (before the search-terms work). PR #55.
 
 | File | Change |
 |---|---|
@@ -51,15 +51,90 @@ The user: "ok limits v2 next yes" (before the search-terms work).
 | `infra/test/stacks.test.ts` | Σ ≤ 40 (= 38.6), each hold time covers its wait, timeout ≥ `WAIT_S` + 1.5 s, no `ReservedConcurrentExecutions` |
 | `openapi/search-v1.yaml` | the broker wait text (8 s / 2 s / 2 s) |
 
-Template diff against the live `pdf-rag-api` (template only: NoEcho parameters): adds 0,
-modifies 2 (the Lambda environment + timeout; the stage `RouteSettings`), replacements 0,
-removes 0. The Lambda code does not change.
+Deploy: change set `pdf-rag-limits-v2` (`cdk deploy Api --exclusively --no-execute`; the Lambda
+`Environment` + `Timeout` and the stage `RouteSettings` direct, 6 dependents "Dynamic" re-reads of
+the unchanged function ARN), executed on the user's word at 05:01:50 UTC. T1: no reservation;
+account 1,000 / unreserved 1,000.
 
-Next: the Api change set (`cdk deploy Api --exclusively --no-execute`), the user's execute, then
-the tests T1–T9 of plan §8, then B's web pacing (6 parallel, 500 ms).
-Rollback: the Api stack from `6f04c55` (v1 limits; the live v1 code since `7223e57`).
+## Tests T2–T9, run 1 (05:04:49–05:07:08 UTC, the user: "go tests")
+
+Script `t_v2.py` (anonymous, from the Mac): 27 top_k 100 searches (3 at once, then 0.4/s), 40 new
+pages (w = 512) from 2 clients with the v2 pacing (6 parallel, 500 ms), 5 overlays, the page route
+at 8/s for 30 s on pages that exist. T7: the user's owner search during the run.
+
+| Test | Result | Pass |
+|---|---|---|
+| T2 | 26/27 × 200 in the first request, 0 × 429, **1 × 500**; p50 2.5 s, **p95 6.3 s** | ✗ |
+| T4 | 37 × 302, **3 × 500**; 12/40 in 1 request | ✗ |
+| T5 | 5/5 × 200 in 1 request, about 1 s | ✓ |
+| T6 | 131 × 302, 100 × 429, 0 × 5xx; Lambda `Throttles` 0 | ✓ |
+| T7 | the owner search ran | ✓ |
+| T8 | search p99 6.9 s ≤ 9 s; **page p99 3.6 s (302) / 5.7 s (503) > H 3 s** | ✗ |
+| T9 | `ConcurrentExecutions` max 15, `Throttles` 0, `Errors` 0, alarms OK | ✓ |
+
+**Cause of the 4 × 500** (the C240 worker journal and the job table): the worker's `Cloud.finish()`
+is one transaction [the job, the queue counter `a#queue`]. DynamoDB cancelled it with
+`TransactionConflict` on the hot counter (plan risk L4). `finish()` had no conflict retry
+(`submit()` has one), so the worker marked the computed job `internal`.
+
+**Fix** (PR #59): `finish()` retries a conflict up to 8 times (jitter 0.05–0.2 s). A conflict writes
+nothing, so a retry cannot release the slot twice; after a failed fence, `_finished_by()` tells an
+earlier own write (lost answer) from another run. C240 update on the user's word ("go c240") at
+05:16:47 UTC: the `pdfrag_cloud` wheel from main `6593833` (sha256 `beeba2aa…`), `pip --no-deps
+--force-reinstall` into the root-owned venv; dependencies, unit and env file unchanged.
+
+## Tests, run 2 (after the worker fix; T3 after 15 min without traffic)
+
+| Test | Result | Pass |
+|---|---|---|
+| T3 | cold top_k 100 search: 200 in the first request, 2.67 s, 100 hits | ✓ |
+| T2 | 27/27 × 200 in the first request, 0 × 429; p50 2.24 s, p95 2.65 s | ✓ |
+| T4 | 40/40 × 302, **0 × 500**; 13/40 in 1 request (max 6 requests, 20.7 s) | 0 × 500 ✓; "most in 1 request" ✗ |
+| T5 | 5/5 × 200 in 1 request, about 1.1 s | ✓ |
+| T6 | 132 × 302, 102 × 429, 0 × 5xx | ✓ |
+| T8 | search p99 5.3 s ≤ 9 s; page p99 4.9 s (302) / 5.7 s (503) > 3 s | ✗ |
+| T9 | max 12, `Throttles` 0, `Errors` 0, alarms OK | ✓ |
+
+T4 "most in 1 request": 12 new pages at once (2 clients × 6) queue behind the 2 worker slots, so most
+pages get 503 + a retry before the 302. No fault; the worker `SLOTS` are the next limit (plan §9).
+
+## Finding 17: the cold start (measured, fixed)
+
+Measured on the route log (the first request on each container against later ones, 2 h):
+
+| Route | First request on a container | Later requests |
+|---|---|---|
+| health 200 | p50 3,487 ms | p50 49 ms |
+| page 302 | p50 4,904 ms | p50 21 ms (max 2,221) |
+| page 503 | p50 5,540 ms | p50 2,022 ms (max 2,221) |
+| search 200 | p50 5,303 ms | p50 2,096 ms |
+
+`REPORT` Init Duration was only about 110 ms. The cost was the boto3 import, the DynamoDB resource
+and S3 client and the first TLS connection, in the first request. All the T8 values above H were
+first requests; every warm page request was ≤ 2.2 s.
+
+Fix (PR #60): `api.warm_in_init()` at import, only in a Lambda: it makes the client in the init
+phase and makes no network call (the init phase has a 10 s limit; the client has the default 60 s
+timeouts). Deployed with the search-terms step 4 (below) at 06:23:40 UTC. First cold start after it:
+Init Duration 569 ms, first invoke 200 ms (health 197 ms). The cold total: about 3.6 s → about
+0.77 s. One container so far; a full T8 under load is open.
+
+## Other deploys of the same night on these stacks
+
+| Time (UTC) | Stack | Change | On the user's word | Check |
+|---|---|---|---|---|
+| 04:59:33 | `pdf-rag-site` | unlimited query log retention: no expiry; old versions expire only under `site/`, `map/`, `pages/` (PR #54) | "execute step 0" | lifecycle = 3 noncurrent rules + multipart clean-up |
+| 05:12:54 | `pdf-rag-api` | search terms step 1: `TERMS_VERSIONS=terms-v1`, `TERMS_REQUIRED=false` (worker B's PR #57) | "execute" | no terms 200; terms-v1 200, the job records `terms`, `terms_source=request`; terms-v9 403; health `terms_accepted` null |
+| 06:23:40 | `pdf-rag-api` | search terms step 4: `TERMS_REQUIRED=true` (PR #62) + finding 17 (PR #60) | "enforce A", then "execute" | no terms 403 `terms_required`; terms-v1 200; the owner: "worked after accepting terms as owner" |
+
+A test of the CloudFront error cache for `/pages/` ("go cache test", 3 test objects, removed by
+version id): the first request after the upload returned 200 in all 3 trials, so the 403 of a missing
+page is not served from the edge cache. B's option B needs no `CustomErrorResponses`.
+
+Rollback: limits v1 = the Api stack from `6f04c55`; enforcement off = `TERMS_REQUIRED=false`.
 
 ## Open
 
-- Step 2 deploy and tests (above). Then worker B: web pacing 6 / 500 ms.
+- The full T8 under load with the new cold start.
+- The worker `SLOTS` (2): the limit of new pages per second (T4), the next capacity item.
 - A2 threshold: review after one week of traffic (plan §7).
