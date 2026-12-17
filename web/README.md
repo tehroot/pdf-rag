@@ -244,6 +244,9 @@ Chat apps and social sites show a preview card for the site URL. They read the `
 - The site sends `X-Robots-Tag: noindex, nofollow` (cdk.json `pdf-rag:noindex`). It keeps
   the site out of search indexes. It does not stop a crawler from fetching the page; the
   check after each deploy confirms the preview in each chat app.
+- `public/robots.txt`: allows all paths except `/api/` (a crawler has no reason to call
+  the search API, and its calls would count against the anonymous limits). Without the file,
+  `/robots.txt` gave 403.
 
 ## Content-Security-Policy
 
@@ -298,7 +301,7 @@ src/map/    formats.ts (CMTL / CMPG / CMDC readers), m7formats.ts (CMEG / CMDU /
             MapPane, MapView (deck.gl), marks.ts, view.ts, colors.ts
 dev/        mapStatic.ts (+ test): /map/* for dev and preview; make_t0_pagetype.py (t0 add-on)
             make_og_image.py (public/og-1200x630.png from the public tiles)
-public/     og-1200x630.png (link preview), favicon.svg: copied to the dist root
+public/     og-1200x630.png (link preview), favicon.svg, robots.txt: copied to the dist root
 tests/      Vitest (jsdom for components)
 e2e/        Playwright specs + fixtures
 ```
