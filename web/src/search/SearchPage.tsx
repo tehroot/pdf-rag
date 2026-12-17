@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { ApiFailure } from '../api/client'
 import { searchStatusKey, useSearch } from '../api/queries'
 import { useJobStatus } from '../api/jobs'
 import { hasSelection, parseSelection, withSelection } from '../map/selection'
@@ -13,6 +14,9 @@ import { useListRatio } from './split'
 import { Splitter } from './Splitter'
 import { ViewToggle } from './ViewToggle'
 import { useSearchUrl } from './useSearchUrl'
+import { clearTerms } from '../terms/terms'
+import { TermsGate } from '../terms/TermsGate'
+import { useTermsGate } from '../terms/useTermsGate'
 import styles from './SearchPage.module.css'
 
 // deck.gl is most of the bundle: the list must not wait for it.
@@ -44,7 +48,10 @@ export function SearchPage() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [setParams])
-  const result = useSearch(query, mode, depth)
+  // The search terms (plan search-terms-v1 §4): no search until they are accepted.
+  const terms = useTermsGate()
+  const allowed = terms.state === 'accepted'
+  const result = useSearch(query, mode, depth, allowed)
   const jobStatus = useJobStatus(searchStatusKey(query, mode, depth))
   // the counters of the status line change with each search that ends
   const client = useQueryClient()
@@ -52,9 +59,18 @@ export function SearchPage() {
   useEffect(() => {
     if (settled > 0) void client.invalidateQueries({ queryKey: ['health'] })
   }, [settled, client])
+  // 403 terms_required (a new version, a cleared store, an old account acceptance): ask again.
+  // After Accept, the search runs again (enabled goes from false to true).
+  const refused = result.error instanceof ApiFailure && result.error.code === 'terms_required'
+  useEffect(() => {
+    if (refused) {
+      clearTerms()
+      void client.invalidateQueries({ queryKey: ['health'] })
+    }
+  }, [refused, client])
   // The hit under the pointer, in the list or on the map (L4: list and map linked).
   const [activeRank, setActiveRank] = useState<number | null>(null)
-  const data = result.data
+  const data = allowed ? result.data : undefined
 
   return (
     <div
@@ -63,23 +79,28 @@ export function SearchPage() {
       style={{ '--list': `${ratio}fr`, '--map': `${1 - ratio}fr` } as CSSProperties}
     >
       <div className={styles.listColumn} hidden={mapFull}>
-        <SearchBox
-          key={`${query}|${mode}|${depth}`}
-          query={query}
-          mode={mode}
-          depth={depth}
-          onSubmit={submit}
-        />
-        <p className={styles.notice}>
-          Searches are logged. Anonymous searches are kept for 90 days; signed-in searches are kept with the
-          account.
-        </p>
+        {allowed && (
+          <>
+            <SearchBox
+              key={`${query}|${mode}|${depth}`}
+              query={query}
+              mode={mode}
+              depth={depth}
+              onSubmit={submit}
+            />
+            <p className={styles.notice}>
+              All searches are logged and kept with no fixed deletion date.{' '}
+              <Link to="/terms">Terms of use</Link>
+            </p>
+          </>
+        )}
+        {terms.state === 'gate' && <TermsGate onAccept={terms.accept} />}
         <StatusLine />
         <section aria-live="polite" className={styles.results}>
-          {query && result.isPending && (
+          {allowed && query && result.isPending && (
             <p className={styles.status}>{jobStatus === 'queued' ? 'Waiting in the queue…' : 'Searching…'}</p>
           )}
-          {result.isError && (
+          {allowed && result.isError && (
             // a busy service is a state, not a fault: the status style, not the error style
             <p className={busy(result.error) ? styles.status : styles.error}>{failureText(result.error)}</p>
           )}
