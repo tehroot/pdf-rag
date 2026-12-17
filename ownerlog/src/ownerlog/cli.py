@@ -68,13 +68,19 @@ def cmd_build(a, data: Path) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
         for name in aggregate.WINDOWS:
             w = aggregate.build_window(rows, m, name, asof, a.include_owner, a.top)
-            for part in ("summary", "topics", "regions", "queries"):
+            for part in ("summary", "topics", "regions", "queries", "countries"):
                 datadir.write_json(tmp / name / f"{part}.json", w[part])
+            # the country filter: the same files for each country of the window (<window>/country/<CC>/)
+            for c in w["countries"]:
+                wc = aggregate.build_window(rows, m, name, asof, a.include_owner, a.top, country=c["country"])
+                for part in ("summary", "topics", "regions", "queries"):
+                    datadir.write_json(tmp / name / "country" / c["country"] / f"{part}.json", wc[part])
             if name == "all":
                 for f in w["footprints"]:
                     datadir.write_json(tmp / "footprints" / f"{f['request_id']}.json", f)
             s = w["summary"]
-            print(f"  {g} {name}: {s['records']} searches, {s['counted']} counted, {s['owner_left_out']} owner left out")
+            print(f"  {g} {name}: {s['records']} searches, {s['counted']} counted, {s['owner_left_out']} owner left out, "
+                  f"{len(w['countries'])} countries")
         shutil.rmtree(out, ignore_errors=True)
         os.replace(tmp, out)
 
@@ -86,7 +92,8 @@ def cmd_report(a, data: Path) -> None:
             wd = gdir / name
             if wd.exists():
                 windows[name] = {part: json.loads((wd / f"{part}.json").read_text())
-                                 for part in ("summary", "topics", "regions", "queries")}
+                                 for part in ("summary", "topics", "regions", "queries", "countries")
+                                 if (wd / f"{part}.json").exists()}
         if not windows:
             continue
         path = data / "reports" / f"{gdir.name}.html"
