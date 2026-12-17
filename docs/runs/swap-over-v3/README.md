@@ -1,4 +1,6 @@
-# Runbook: the swap-over to limits v3 (prepared 2026-12-17, not run)
+# Runbook: the swap-over to limits v3 (prepared and run 2026-12-17)
+
+**Results: [results.md](results.md).** S1–S4, S6, S7 and the A6 heartbeat schedule are live; S5 and S8 are open.
 
 The user: "just do everything up and to deploy, let me know when it's ready, then we can just swap
 over". Worker C prepared the code; **every step below runs only on the user's word in worker C's
@@ -191,7 +193,7 @@ alarms OK; C240 CPU and `md127` as in the slots tests.
   commit) and a Site deploy, on the user's word.
 - Note: PR #70 also regenerated `cloud/src/pdfrag_cloud/request_schemas.json` (the version string
   only), so the S6 change set shows that in the Lambda `Code` asset too (no behaviour change).
-- The GPU query embedding (the user's BC-250 work), then M1 again, then search 4/s.
+- The GPU query embedding: done on 2026-12-17 on the big-dumb RTX A4500, not the BC-250 (results.md, G1–G4).
 
 ## Proposals from the read-only security review (not built; the user decides)
 
