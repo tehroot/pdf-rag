@@ -373,10 +373,14 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
     });
   });
 
-  test('Lambda: Python 3.13 arm64, 10 s, origin check enforced, secrets from NoEcho parameters', () => {
+  test('Lambda: Python 3.13 arm64, 12 s, waits 8/2/2 s, no reservation, origin check enforced, NoEcho secrets', () => {
     const fn = (Object.values(ta.findResources('AWS::Lambda::Function'))[0] as any).Properties;
-    expect(fn).toMatchObject({ Runtime: 'python3.13', Architectures: ['arm64'], Timeout: 10, Handler: 'pdfrag_cloud.api.handler' });
-    expect(fn.Environment.Variables).toMatchObject({ WAIT_S: '5', PAGE_WAIT_S: '0', OVERLAY_WAIT_S: '0' });
+    expect(fn).toMatchObject({ Runtime: 'python3.13', Architectures: ['arm64'], Timeout: 12, Handler: 'pdfrag_cloud.api.handler' });
+    expect(fn.Environment.Variables).toMatchObject({ WAIT_S: '8', PAGE_WAIT_S: '2', OVERLAY_WAIT_S: '2' });
+    // the timeout covers the longest wait + the 1.5 s guard of wait()
+    expect(fn.Timeout).toBeGreaterThanOrEqual(Number(fn.Environment.Variables.WAIT_S) + 1.5);
+    // plan §3: the 1,000 are shared with roman on demand; no reservation in the stack
+    expect(fn.ReservedConcurrentExecutions).toBeUndefined();
     expect(fn.Environment.Variables.ORIGIN_CHECK).toBe('enforce');
     expect(fn.Environment.Variables.ORIGIN_SECRET).toEqual({ Ref: 'OriginSecret' });
     expect(fn.Environment.Variables.ANON_KEY_SECRET).toEqual({ Ref: 'AnonKeySecret' });
@@ -403,7 +407,7 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
     });
   });
 
-  test('route throttles: every route limited; held Lambdas sum(burst + rate x hold) <= 7 (finding 16)', () => {
+  test('route throttles: every route limited; held Lambdas sum(burst + rate x hold) <= 40 (limits v2)', () => {
     const stage = (Object.values(ta.findResources('AWS::ApiGatewayV2::Stage'))[0] as any).Properties;
     const keys = Object.values(ta.findResources('AWS::ApiGatewayV2::Route')).map((r: any) => r.Properties.RouteKey);
     expect(Object.keys(stage.RouteSettings).sort()).toEqual(keys.sort());
@@ -415,9 +419,16 @@ describe('ApiStack + Site /api/* + Dashboard', () => {
       held += rs.ThrottlingBurstLimit + rs.ThrottlingRateLimit * ROUTE_LIMITS[k].holdS;
     }
     expect(held).toBeLessThanOrEqual(MAX_HELD_LAMBDAS + 1e-9);
-    // the search hold time covers its wait: WAIT_S + 1 s
+    expect(MAX_HELD_LAMBDAS).toBe(40);
+    expect(held).toBeCloseTo(38.6, 6);
+    // each hold time covers its wait: search WAIT_S + 1 s; page and overlay their wait + 0.6 s retries
     const fn = (Object.values(ta.findResources('AWS::Lambda::Function'))[0] as any).Properties;
-    expect(ROUTE_LIMITS['POST /api/search'].holdS).toBeGreaterThanOrEqual(Number(fn.Environment.Variables.WAIT_S) + 1);
+    const env = fn.Environment.Variables;
+    expect(ROUTE_LIMITS['POST /api/search'].holdS).toBeGreaterThanOrEqual(Number(env.WAIT_S) + 1);
+    expect(ROUTE_LIMITS['GET /api/page/{doc_id}/{page}'].holdS).toBeGreaterThanOrEqual(Number(env.PAGE_WAIT_S) + 0.6);
+    expect(ROUTE_LIMITS['GET /api/overlay/{request_id}/{doc_id}/{page}'].holdS).toBeGreaterThanOrEqual(
+      Number(env.OVERLAY_WAIT_S) + 0.6,
+    );
   });
 
   test('worker user: table, its index, pages/ and log/ only; no access key; boundary', () => {
