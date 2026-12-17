@@ -114,6 +114,51 @@ Same origin, the production layout (plan §4.1, M6): `/map/current.json` =
   else from the chain page shard → `docpaths` shard. `relations.json` is a mutable manifest:
   fetched with revalidation, and new kinds can appear (unknown kinds are ignored).
 
+## Page-type add-on (plan page-type-v1 §6)
+
+Three kinds in a generation's `relations.json` (written by `mapbuild pagetype-relations`):
+`pagetypes` (CMPT v1, a `u16` field per page index), `pagescores` (CMPS v1, 12 score bytes
+per page index) and `names` (`names.json`, cmnames v1). Without them the map works as before.
+
+- **Version.** The entries' `type_version` and `names.json` `page_type_version` must be 1.
+  Another value turns the whole add-on off (no names, filter or scores) and logs one warning.
+- **Shard size.** Each sharded entry has `pages_per_shard` (g1: CMPT 65,536, CMPS 4,096; t0:
+  256 and 128). The web reads it from the manifest; it is not fixed in the code.
+- **Lazy loading (gate G2).** `names.json` loads with `relations.json`. The first view loads
+  no CMPT and no CMPS shard.
+  - All CMPT shards load only when `pt=` is set or the **Page type** section of the Topics
+    panel is open.
+  - A selected page loads one CMPT shard and one CMPS shard for its card.
+  - The names layer is added only after the first view's tiles have loaded (deck.gl
+    `onViewportLoad`). Its first draw builds the font atlas and the text shaders on the main
+    thread; before the tiles, that work delayed them by about 0.5 s on g1 (software WebGL).
+- **Names.** Region names at the region centers of `names.json` when zoomed out (zoom < 2);
+  topic names at the topic centers of `meta.json` when zoomed in.
+  - A name is subject terms only. A dot in the colour of the page type (`types[].color`)
+    comes before the name of an area with a `type`: the first type of "code / tables"; the
+    figure kinds (plots, circuits / diagrams, photos / figures) take the colour of figure.
+    A subject area (type null) has no dot. The chips of the Page type section show the same
+    colours.
+  - The names grow with the zoom (the size doubles per zoom step): regions 12 px at zoom 0,
+    10–20 px; topics 12 px at zoom 2, 12–18 px.
+  - Only the names in the view are placed. An identical name shows once, on the largest
+    area in the view. A name that overlaps a larger one is left out (measured text width at
+    the current size, with a gap of half the size).
+  - Colours follow the system scheme, as `tokens.css`: `--text` with a `--bg-sunk` halo.
+  - The hover label and the card's "Topic:" line give the name and the type in words.
+- **Filter.** One chip per primary type (1-7, with its page count) and the flags "equations"
+  and "bad text layer". Any chosen type (OR) and any chosen flag (OR); when both groups have
+  a choice, both must pass. With the topic filter, both filters must pass. A page that fails
+  is drawn faint, never removed. Nothing fades until the CMPT shards are loaded. URL:
+  `pt=<codes>`, a comma list of type codes and `f<bit>` flags (`pt=4,5,f11`).
+- **Card.** "Page type: … · flags: …". **Show scores** opens a table of the 12 scores
+  (byte / 255) in the `names.json` `score_order`, with the primary type and the flags marked
+  in text. The table is tall (it covers the selected dot on a small map), so it shows on
+  request; the choice stays for the next selection. The CMPS shard loads at selection.
+- **t0.** `dev/make_t0_pagetype.py` wrote the t0 add-on files with the mapbuild encoders
+  (synthetic data; page 489 is code with the flags tables and bad text layer).
+  `names.json` is in `.prettierignore`: its entry in `relations.json` holds its sha256.
+
 ## The live broker (P5 step 5d)
 
 ```mermaid
@@ -222,10 +267,11 @@ src/search/ SearchPage, SearchBox, HitRow, StatusLine, depth, messages,
             URL state (?q, ?mode, ?k)
 src/overlay PageView (/page/:docId/:page?rid=&q=), OverlayCanvas, decode
 src/map/    formats.ts (CMTL / CMPG / CMDC readers), m7formats.ts (CMEG / CMDU / CMDG / CMDP,
-            topic graph), data.ts (fetches, generation rule, relations.json), selection.ts,
-            topicFilter.ts, TopicsPanel, SelectionCard,
+            topic graph, CMPT / CMPS), data.ts (fetches, generation rule, relations.json,
+            names.json), selection.ts, topicFilter.ts, pageTypeFilter.ts, labels.ts,
+            TopicsPanel, SelectionCard,
             MapPane, MapView (deck.gl), marks.ts, view.ts, colors.ts
-dev/        mapStatic.ts (+ test): /map/* for dev and preview
+dev/        mapStatic.ts (+ test): /map/* for dev and preview; make_t0_pagetype.py (t0 add-on)
 tests/      Vitest (jsdom for components)
 e2e/        Playwright specs + fixtures
 ```

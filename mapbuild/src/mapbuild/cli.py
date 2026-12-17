@@ -21,6 +21,7 @@ The build never writes /tank/map/current (the live pointer): the operator does t
 with an atomic rename, after the generation passes its gate.
 """
 import argparse
+import json
 import sys
 
 
@@ -34,6 +35,8 @@ def main(argv=None):
         return m(argv[1:])
     if argv and argv[0] in ("edges", "topic-graph", "doc-graph", "docpaths", "positions", "m7-report", "relations"):
         return _m7(argv)
+    if argv and argv[0] in ("pagetype-addon", "pagetype-relations"):
+        return _pagetype(argv)
 
     ap = argparse.ArgumentParser(prog="mapbuild")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -152,6 +155,42 @@ def _m7(argv):
         m7.relations(a.gen_dir, a.out)
     else:
         m7.report(a.gen_dir, a.out)
+    return 0
+
+
+
+def _pagetype(argv):
+    """Page-type add-on (plan page-type-v1 §5.1): pagetype-addon writes pagetypes/,
+    pagescores/ and names.json into --out; pagetype-relations adds their entries to a copy
+    of the published relations.json. The publish is an operator step."""
+    import numpy as np
+    from . import pagemap, steps
+    from .m7 import Gen
+    ap = argparse.ArgumentParser(prog=f"mapbuild {argv[0]}")
+    ap.add_argument("--out", required=True)
+    if argv[0] == "pagetype-addon":
+        ap.add_argument("--gen-dir", required=True)
+        ap.add_argument("--export", required=True, help="export dir (keys.u128 gives the row order)")
+        ap.add_argument("--field", required=True, help=".npy (n,) u16 per export row")
+        ap.add_argument("--scores", required=True, help=".npy (n, 12) u8 per export row")
+        ap.add_argument("--subject", required=True, help="labels_subject.json (labels --drop)")
+        ap.add_argument("--docsubject", required=True, help="labels_docsubject.json")
+    else:
+        ap.add_argument("--relations-in", required=True, help="the published relations.json")
+    a = ap.parse_args(argv[1:])
+    if argv[0] == "pagetype-addon":
+        exp = steps.Export(a.export)
+        field, scores = np.load(a.field), np.load(a.scores)
+        gen = Gen(a.gen_dir)
+        pidx = gen.page_index_of_keys(exp.keys)
+        f_p = np.zeros(gen.n, np.uint16); f_p[pidx] = field
+        s_p = np.zeros((gen.n, scores.shape[1]), np.uint8); s_p[pidx] = scores
+        names = pagemap.make_names(gen, f_p, s_p, json.load(open(a.subject)), json.load(open(a.docsubject)))
+        _, _, stats = pagemap.addon(a.gen_dir, exp.keys, a.out, field, scores, names)
+        print(json.dumps(stats))
+    else:
+        man = pagemap.relations_add(a.relations_in, a.out)
+        print(json.dumps({k: v["sha256"][:16] for k, v in man["files"].items()}))
     return 0
 
 

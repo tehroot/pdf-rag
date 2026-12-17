@@ -45,6 +45,12 @@ async function mockMap(page: Page, current = 't0') {
   return requests
 }
 
+/** names.json of t0 (page-type add-on, plan page-type-v1 §5.1) */
+const T0_NAMES = JSON.parse(fixture('map/t0/names.json').toString()) as {
+  types: { code: number; name: string; pages: number }[]
+  topics: { name: string; type: string | null }[]
+}
+
 /** The screen point of a map-space position, from the view on the map element. */
 async function screenPoint(map: Locator, x: number, y: number): Promise<{ x: number; y: number }> {
   const box = (await map.boundingBox())!
@@ -211,16 +217,10 @@ test('a dot: hover shows its topic; a click selects it (ring, card with accessio
   const map = page.getByTestId('map')
   await expect(map).toHaveAttribute('data-generation', 't0')
   const p = await screenPoint(map, 0.6, 0.35)
-  const terms = new Set([
-    'infrared, imagery',
-    'radar, aperture',
-    'histogram, contrast',
-    'kalman, navigation',
-    'fpga, pipeline',
-    'focal, array',
-    'signal, processor',
-    'equalization, detector',
-  ])
+  // t0 has names.json (page-type add-on): the hover label is the topic name
+  const terms = new Set(
+    T0_NAMES.topics.map((t) => (t.type && t.type !== t.name ? `${t.name} · ${t.type}` : t.name)),
+  )
 
   // hover: the topic label
   await expect(async () => {
@@ -623,6 +623,155 @@ test('Relations (M7 step 3): panel kinds, page edges, hops, strength, scope, rel
   await panel.getByRole('checkbox', { name: 'Similar pages' }).click()
   await expect(map).toHaveAttribute('data-edges', '0')
   await expect(page).toHaveURL(/rel=/)
+})
+
+/** A screenshot of a page area once two shots 300 ms apart agree (the map has drawn). */
+async function stableShot(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  let last = await page.screenshot({ clip })
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(300)
+    const next = await page.screenshot({ clip })
+    if (next.equals(last)) return next
+    last = next
+  }
+  throw new Error('the map did not settle')
+}
+
+/** The page-type requests of a run: CMPT and CMPS shards. */
+const pageTypeRequests = (requests: string[]) =>
+  requests.filter((r) => r.startsWith('t0/pagetypes/') || r.startsWith('t0/pagescores/'))
+
+test('page-type add-on: region names zoomed out, topic names zoomed in; no CMPT or CMPS at the first view', async ({
+  page,
+}) => {
+  await mockApi(page)
+  const requests = await mockMap(page)
+  // when the names first show, the tiles of the first view have loaded (G2: names never delay tiles)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __tilesAtNames?: number }
+    new MutationObserver(() => {
+      if (w.__tilesAtNames != null || !document.querySelector('[data-testid="map"][data-names="regions"]'))
+        return
+      w.__tilesAtNames = performance
+        .getEntriesByType('resource')
+        .filter((e) => /\/tiles\/.+\.bin$/.test(e.name)).length
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-names'] })
+  })
+  await page.goto('/?mx=0.5&my=0.5&mz=0')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-names', 'regions')
+  expect(await page.evaluate(() => (window as { __tilesAtNames?: number }).__tilesAtNames)).toBeGreaterThan(0)
+  // the names grow with the zoom (12 px at zoom 0)
+  await expect(map).toHaveAttribute('data-name-size', '12.0')
+  expect(Number(await map.getAttribute('data-name-count'))).toBeGreaterThan(0)
+  await expect
+    .poll(() => requests.filter((r) => r.startsWith('t0/tiles/') && r.endsWith('.bin')).length)
+    .toBeGreaterThan(0)
+  expect(requests).toContain('t0/names.json')
+  // gate G2: the first view loads no page-type shard and no score shard
+  expect(pageTypeRequests(requests)).toEqual([])
+
+  await page.goto('/?mx=0.5&my=0.5&mz=1')
+  await expect(map).toHaveAttribute('data-names', 'regions')
+  await expect(map).toHaveAttribute('data-name-size', '20.0')
+  // only names in the view are placed: center on topic 5 (0.60, 0.36)
+  await page.goto('/?mx=0.6&my=0.36&mz=3')
+  await expect(map).toHaveAttribute('data-generation', 't0')
+  await expect(map).toHaveAttribute('data-names', 'topics')
+  await expect(map).toHaveAttribute('data-name-size', '18.0')
+  expect(Number(await map.getAttribute('data-name-count'))).toBeGreaterThan(0)
+
+  // the Topics panel alone loads nothing; the "Page type" section loads all CMPT shards, no CMPS
+  await page.getByRole('button', { name: 'Topics' }).click()
+  await expect(page.getByTestId('topics-panel')).toBeVisible()
+  expect(pageTypeRequests(requests)).toEqual([])
+  await page.getByRole('button', { name: 'Page type' }).click()
+  await expect
+    .poll(() => [...new Set(pageTypeRequests(requests))].sort())
+    .toEqual(['t0/pagetypes/0.bin', 't0/pagetypes/1.bin', 't0/pagetypes/2.bin'])
+})
+
+test('page-type filter (pt=): chips with counts, the other pages fade, with the topic filter, clear', async ({
+  page,
+}) => {
+  await mockApi(page)
+  const requests = await mockMap(page)
+  const code = T0_NAMES.types.find((t) => t.code === 4)!
+  const tables = T0_NAMES.types.find((t) => t.code === 5)!
+  await page.goto('/?mx=0.5&my=0.5&mz=0&pt=4')
+  const map = page.getByTestId('map')
+  // the filter applies once the CMPT shards are loaded
+  await expect(map).toHaveAttribute('data-page-filter', '4')
+  // the right part of the map (the panel is at the top left): its pixels with the filter
+  const box = (await map.boundingBox())!
+  const left = Math.max(box.width * 0.6, 380)
+  const clip = { x: box.x + left, y: box.y, width: box.width - left, height: box.height }
+  await expect.poll(() => requests.filter((r) => r.startsWith('t0/tiles/0/')).length).toBeGreaterThan(0)
+  const faded = await stableShot(page, clip)
+  const section = page.getByTestId('page-type-section')
+  await expect(section.getByRole('button', { name: /^code/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(section.getByRole('button', { name: /^code/ })).toContainText(String(code.pages))
+  await expect(section.getByTestId('page-type-count')).toHaveText(`${code.pages} pages match`)
+  expect(requests.filter((r) => r.startsWith('t0/pagescores/'))).toEqual([])
+
+  // a second type: OR
+  await section.getByRole('button', { name: /^tables/ }).click()
+  await expect(page).toHaveURL(/pt=4%2C5/)
+  await expect(map).toHaveAttribute('data-page-filter', '4,5')
+  await expect(section.getByTestId('page-type-count')).toHaveText(`${code.pages + tables.pages} pages match`)
+
+  // a flag: both groups must pass
+  await section.getByRole('button', { name: 'bad text layer' }).click()
+  await expect(map).toHaveAttribute('data-page-filter', '4,5,f15')
+  const n = Number((await section.getByTestId('page-type-count').textContent())?.split(' ')[0])
+  expect(n).toBeGreaterThan(0)
+  expect(n).toBeLessThan(code.pages + tables.pages)
+
+  // with the topic filter: the chosen topics stay, and the page-type filter stays
+  await page.getByTestId('topics-panel').getByRole('searchbox').fill('radar')
+  await expect(map).toHaveAttribute('data-emphasis', '1')
+  await expect(map).toHaveAttribute('data-page-filter', '4,5,f15')
+
+  // clear both filters: the dots return to the normal alpha, so the pixels change
+  await page.getByTestId('topics-panel').getByRole('searchbox').fill('')
+  await section.getByRole('button', { name: 'Clear' }).click()
+  await expect(page).not.toHaveURL(/pt=/)
+  await expect(map).toHaveAttribute('data-page-filter', '')
+  await expect(map).toHaveAttribute('data-emphasis', '')
+  const normal = await stableShot(page, clip)
+  expect(normal.equals(faded)).toBe(false)
+  // the same filter again gives the same faded pixels
+  await section.getByRole('button', { name: /^code/ }).click()
+  await expect(map).toHaveAttribute('data-page-filter', '4')
+  await expect.poll(async () => (await page.screenshot({ clip })).equals(faded)).toBe(true)
+})
+
+test('page-type card: the selected page has its type and flags; Show scores gives 12 score bars; one CMPS shard', async ({
+  page,
+}) => {
+  await mockApi(page)
+  const requests = await mockMap(page)
+  // page 489 of t0: code, with the flags tables and bad text layer (web/dev/make_t0_pagetype.py)
+  await page.goto('/?mx=0.6&my=0.35&mz=3&sel=489_0.60000_0.35000_5')
+  const card = page.getByTestId('selection-card')
+  await expect(card).toContainText('ADB123456, page 1')
+  await expect(card).toContainText('Page type: code · flags: tables, bad text layer')
+  // the scores show on request (the table is tall); the choice stays for the next selection
+  await expect(card.getByTestId('page-type-scores')).toHaveCount(0)
+  await card.getByRole('button', { name: 'Show scores' }).click()
+  const scores = card.getByTestId('page-type-scores')
+  await expect(scores.getByRole('row')).toHaveCount(12)
+  await expect(scores.getByRole('row', { name: /^code/ })).toContainText('0.91')
+  await expect(scores.getByRole('row', { name: /^code/ })).toContainText('primary type')
+  await expect(scores.getByRole('row', { name: /^bad text layer/ })).toContainText('flag')
+  await expect(scores.getByRole('row', { name: /^subject text/ })).toContainText('0.16')
+  // the card loads one CMPT shard and one CMPS shard (by pages_per_shard of relations.json)
+  expect([...new Set(pageTypeRequests(requests))].sort()).toEqual([
+    't0/pagescores/3.bin',
+    't0/pagetypes/1.bin',
+  ])
+  await card.getByRole('button', { name: 'Hide scores' }).click()
+  await expect(card.getByTestId('page-type-scores')).toHaveCount(0)
 })
 
 test('topic links (kind 3) show only when the map is zoomed out', async ({ page }) => {

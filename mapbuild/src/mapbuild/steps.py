@@ -197,8 +197,11 @@ def ctfidf_top(counts, n_terms, vocab):
     return out
 
 
-def labels(exp, run, chunks_dir, n_terms=10, min_df=5, max_features=300_000, force=False):
-    out = os.path.join(run, "labels.json")
+def labels(exp, run, chunks_dir, n_terms=10, min_df=5, max_features=300_000, force=False,
+           drop=None, out_name="labels.json"):
+    """drop: optional term filter (term -> True to remove), for example
+    pagetype.is_page_type_term for the subject labels (plan page-type-v1 §6.2)."""
+    out = os.path.join(run, out_name)
     if os.path.exists(out) and not force:
         print(f"labels: exists, skip ({out})")
         return
@@ -252,6 +255,11 @@ def labels(exp, run, chunks_dir, n_terms=10, min_df=5, max_features=300_000, for
                          min_df=min_df, max_df=0.5, max_features=max_features, dtype=np.int32)
     xmat = cv.fit_transform(texts())
     vocab = cv.get_feature_names_out()
+    dropped = 0
+    if drop is not None:
+        keep = np.array([not drop(w) for w in vocab])
+        dropped = int((~keep).sum())
+        xmat, vocab = xmat[:, np.flatnonzero(keep)], vocab[keep]
     ct = np.asarray(chunk_topic)
     ind = sp.csr_matrix((np.ones(len(ct)), (ct, np.arange(len(ct)))), shape=(k1, len(ct)))
     tcounts = (ind @ xmat).tocsr()
@@ -259,7 +267,7 @@ def labels(exp, run, chunks_dir, n_terms=10, min_df=5, max_features=300_000, for
     rcounts = (rind @ tcounts).tocsr()
     top_t = ctfidf_top(tcounts, n_terms, vocab)
     top_r = ctfidf_top(rcounts, n_terms, vocab)
-    stats.update(vocab=len(vocab), seconds=time.perf_counter() - t0,
+    stats.update(vocab=len(vocab), dropped_terms=dropped, seconds=time.perf_counter() - t0,
                  topics_without_terms=sum(1 for t in top_t if not t),
                  chunks_per_topic_min=int(np.bincount(ct, minlength=k1).min()) if len(ct) else 0,
                  rule="chunk -> topic of (doc_id, page_start); CountVectorizer english stop words, "

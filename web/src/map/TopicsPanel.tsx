@@ -1,4 +1,5 @@
-import type { MapMeta } from './data'
+import type { MapMeta, PageTypeNames } from './data'
+import { FLAG_CHIPS, toggle, type PageTypeFilter } from './pageTypeFilter'
 import { candidateTopics, interestWords, type TopicFilter } from './topicFilter'
 import styles from './MapView.module.css'
 
@@ -17,11 +18,18 @@ function terms(t: { terms: string[] }): string {
 export function TopicsPanel(props: {
   meta: MapMeta
   filter: TopicFilter
+  /** the page-type section (page-type v1 §6.3), or null when the generation has no page types */
+  pageTypes: PageTypesSection | null
   onChange: (f: TopicFilter) => void
   onClose: () => void
 }) {
   const { meta, filter } = props
   const regions = meta.regions ?? []
+  // names.json (page-type add-on) when present: the region and topic names of the map, not the
+  // generation's c-TF-IDF terms (those list page-type words such as "figure", "fig", "vol")
+  const names = props.pageTypes?.names
+  const regionName = new Map((names?.regions ?? []).map((r) => [r.id, r.name]))
+  const topicName = new Map((names?.topics ?? []).map((t) => [t.id, t.name]))
   const byId = new Map(meta.topics.map((t) => [t.id, t]))
   const candidates = candidateTopics(
     meta.topics,
@@ -59,6 +67,7 @@ export function TopicsPanel(props: {
           Close
         </button>
       </div>
+      {props.pageTypes && <PageTypes {...props.pageTypes} />}
       <label className={styles.field}>
         Words
         <input
@@ -87,7 +96,7 @@ export function TopicsPanel(props: {
           <option value="">None</option>
           {regions.map((r) => (
             <option key={r.id} value={r.id}>
-              {`${r.id}: ${terms(r)}`}
+              {`${r.id}: ${regionName.get(r.id) ?? terms(r)}`}
             </option>
           ))}
         </select>
@@ -124,7 +133,7 @@ export function TopicsPanel(props: {
                   <label className={styles.inline}>
                     <input type="checkbox" checked={chosen.has(id)} onChange={() => toggle(id)} />
                     <span>
-                      {t ? terms(t) : `topic ${id}`}
+                      {topicName.get(id) ?? (t ? terms(t) : `topic ${id}`)}
                       <span className={styles.cardLine}> · {t?.size ?? 0} pages</span>
                     </span>
                   </label>
@@ -152,5 +161,86 @@ export function TopicsPanel(props: {
         </button>
       )}
     </section>
+  )
+}
+
+export interface PageTypesSection {
+  names: PageTypeNames
+  filter: PageTypeFilter | null
+  open: boolean
+  /** pages that pass the filter, once the page types are loaded; else null */
+  matching: number | null
+  loading: boolean
+  onOpen: (open: boolean) => void
+  onChange: (f: PageTypeFilter | null) => void
+}
+
+/**
+ * The page-type filter: one chip per primary type (1-7) and two flag chips. Opening the section
+ * loads the page types of all pages; the pages that fail the filter fade on the map.
+ */
+function PageTypes(p: PageTypesSection) {
+  const types = p.names.types.filter((t) => t.code >= 1 && t.code <= 7)
+  const flagName = new Map(p.names.field_layout.flags.map((f) => [f.bit, f.name]))
+  const flags = FLAG_CHIPS.filter((b) => flagName.has(b))
+  const on = (kind: 'type' | 'flag', code: number) =>
+    (kind === 'type' ? p.filter?.types : p.filter?.flags)?.includes(code) ?? false
+  return (
+    <div className={styles.group} role="group" aria-label="Page type" data-testid="page-type-section">
+      <button
+        type="button"
+        className={styles.secondary}
+        aria-expanded={p.open}
+        onClick={() => p.onOpen(!p.open)}
+      >
+        {p.filter ? 'Page type (filter on)' : 'Page type'}
+      </button>
+      {p.open && (
+        <>
+          <div className={styles.chips}>
+            {types.map((t) => (
+              <button
+                key={t.code}
+                type="button"
+                className={styles.chip}
+                aria-pressed={on('type', t.code)}
+                onClick={() => p.onChange(toggle(p.filter, 'type', t.code))}
+              >
+                <span className={styles.swatch} style={{ background: t.color }} aria-hidden="true" />
+                {t.name}
+                <span className={styles.cardLine}>{t.pages.toLocaleString('en-US')}</span>
+              </button>
+            ))}
+          </div>
+          {flags.length > 0 && (
+            <div className={styles.chips}>
+              {flags.map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  className={styles.chip}
+                  aria-pressed={on('flag', b)}
+                  onClick={() => p.onChange(toggle(p.filter, 'flag', b))}
+                >
+                  {flagName.get(b)}
+                </button>
+              ))}
+            </div>
+          )}
+          {p.filter && (
+            <div className={styles.panelHead}>
+              <span className={styles.cardLine} data-testid="page-type-count">
+                {p.loading || p.matching == null
+                  ? 'Loading page types…'
+                  : `${p.matching.toLocaleString('en-US')} pages match`}
+              </span>
+              <button type="button" className={styles.secondary} onClick={() => p.onChange(null)}>
+                Clear
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   )
 }

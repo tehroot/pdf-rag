@@ -2,13 +2,15 @@
  * Loaders of the M7 relation files with promise caches (one GET per file or shard per
  * generation; a failed GET is not cached), and the page-index → position lookup.
  */
-import { pageOf } from './data'
+import { pageOf, type RelationFile } from './data'
 import { DocTable, shardOf } from './formats'
 import {
   DocGraph,
   DocPathShard,
   DupGroups,
   EdgeShard,
+  PageScoreShard,
+  PageTypeShard,
   PositionShard,
   docPathShard,
   parseTopicGraph,
@@ -115,3 +117,58 @@ export async function edgesOf(gen: string, pageIndex: number, perShard: number) 
   const s = await loadEdgeShard(gen, shardOf(pageIndex, perShard))
   return { edges: s?.edgesOf(pageIndex) ?? [], dupGroup: s?.dupGroupOf(pageIndex) ?? null }
 }
+
+// ---- page-type add-on (plan page-type-v1 §6.3, §6.3a): shard paths and sizes from relations.json --
+
+const shardUrl = (gen: string, file: RelationFile, shard: number) =>
+  `${MAP}/${gen}/${file.path.replace('{shard}', String(shard))}`
+
+/** The CMPT shard of one page index (a selection card). */
+export const loadPageTypeShard = (gen: string, file: RelationFile, pageIndex: number) => {
+  const shard = shardOf(pageIndex, file.pagesPerShard as number)
+  return once(`${gen}/pagetypes/${shard}`, async () => {
+    const b = await bin(shardUrl(gen, file, shard))
+    return b ? PageTypeShard.parse(b) : null
+  })
+}
+
+/** The CMPS shard of one page index (a selection card; never at the first view or for the filter). */
+export const loadPageScoreShard = (gen: string, file: RelationFile, pageIndex: number) => {
+  const shard = shardOf(pageIndex, file.pagesPerShard as number)
+  return once(`${gen}/pagescores/${shard}`, async () => {
+    const b = await bin(shardUrl(gen, file, shard))
+    return b ? PageScoreShard.parse(b) : null
+  })
+}
+
+/** The page-type field of every page, by page index (the filter). */
+export class PageTypes {
+  readonly pagesPerShard: number
+  private readonly shards: (PageTypeShard | null)[]
+
+  constructor(pagesPerShard: number, shards: (PageTypeShard | null)[]) {
+    this.pagesPerShard = pagesPerShard
+    this.shards = shards
+  }
+
+  fieldOf(pageIndex: number): number | null {
+    return this.shards[Math.floor(pageIndex / this.pagesPerShard)]?.fieldOf(pageIndex) ?? null
+  }
+
+  /** The number of pages whose field passes `pass`. */
+  countWhere(pass: (field: number) => boolean): number {
+    let n = 0
+    for (const s of this.shards) if (s) for (const f of s.field) if (pass(f)) n++
+    return n
+  }
+}
+
+/** All CMPT shards (the page-type filter): only when the filter is set or its panel section opens. */
+export const loadAllPageTypes = (gen: string, file: RelationFile) =>
+  once(`${gen}/pagetypes/all`, async () => {
+    const per = file.pagesPerShard as number
+    const shards = await Promise.all(
+      Array.from({ length: file.shards as number }, (_, s) => loadPageTypeShard(gen, file, s * per)),
+    )
+    return new PageTypes(per, shards)
+  })

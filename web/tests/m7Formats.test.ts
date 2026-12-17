@@ -6,6 +6,8 @@ import {
   DocPathShard,
   DupGroups,
   EdgeShard,
+  PageScoreShard,
+  PageTypeShard,
   PositionShard,
   docPathShard,
   parseTopicGraph,
@@ -182,6 +184,9 @@ describe('relations.json (cmrelations v1)', () => {
       'docpaths',
       'dup_groups',
       'edges',
+      'names',
+      'pagescores',
+      'pagetypes',
       'topic_graph',
     ])
     const future = { ...real, files: { ...real.files, edges: { ...real.files.edges, version: 2 } } }
@@ -208,5 +213,99 @@ describe('CMPO page positions (golden vector, 32 bytes)', () => {
     size[6] = 16
     expect(() => PositionShard.parse(size.buffer)).toThrow(/record size/)
     expect(() => PositionShard.parse(b.slice(0, 31).buffer)).toThrow(FormatError)
+  })
+})
+
+/**
+ * Page-type add-on (plan page-type-v1 §5.1). Golden vectors from mapbuild/formats.py:
+ * encode_pagetypes_shard(65536, [4 | 1 << 8 | 1 << 15, 1 | 1 << 11, 0]) and
+ * encode_pagescores_shard(4096, [[0, 255, 1, ..., 9, 128], [10, ..., 21]]).
+ */
+const CMPT = '434d5054010002000000010003000000048101080000'
+const CMPS = '434d505301000c00001000000200000000ff010203040506070809800a0b0c0d0e0f101112131415'
+
+describe('CMPT page types (golden vector, 22 bytes)', () => {
+  const t = PageTypeShard.parse(hex(CMPT))
+  it('decodes the header and the u16 field by page index', () => {
+    expect([t.first, t.count]).toEqual([65536, 3])
+    expect(t.fieldOf(65536)).toBe(4 | (1 << 8) | (1 << 15))
+    expect(t.fieldOf(65537)).toBe(1 | (1 << 11))
+    expect(t.fieldOf(65538)).toBe(0)
+    expect(t.fieldOf(65539)).toBeNull()
+    expect(t.fieldOf(65535)).toBeNull()
+  })
+})
+
+describe('CMPS page scores (golden vector, 40 bytes)', () => {
+  const s = PageScoreShard.parse(hex(CMPS))
+  it('decodes the header and the 12 scores (byte / 255) by page index', () => {
+    expect([s.first, s.count]).toEqual([4096, 2])
+    expect(s.scoresOf(4096)).toEqual([0, 255, 1, 2, 3, 4, 5, 6, 7, 8, 9, 128].map((b) => b / 255))
+    expect(s.scoresOf(4097)).toEqual(Array.from({ length: 12 }, (_, i) => (10 + i) / 255))
+    expect(s.scoresOf(4098)).toBeNull()
+  })
+})
+
+describe('the page-type readers refuse a damaged file', () => {
+  it.each([
+    ['CMPT', CMPT, (b: ArrayBuffer) => PageTypeShard.parse(b)],
+    ['CMPS', CMPS, (b: ArrayBuffer) => PageScoreShard.parse(b)],
+  ])('%s: bad magic, bad version, wrong record size, wrong length', (_, h, parse) => {
+    const good = new Uint8Array(hex(h))
+    const badMagic = good.slice()
+    badMagic[0] = 0x58
+    expect(() => parse(badMagic.buffer)).toThrow(FormatError)
+    const badVersion = good.slice()
+    badVersion[4] = 2
+    expect(() => parse(badVersion.buffer)).toThrow(/version 2/)
+    const badSize = good.slice()
+    badSize[6] = 4
+    expect(() => parse(badSize.buffer)).toThrow(/record size 4/)
+    expect(() => parse(good.slice(0, good.length - 1).buffer)).toThrow(FormatError)
+    expect(() => parse(new Uint8Array([...good, 0]).buffer)).toThrow(FormatError)
+  })
+
+  it('a CMPS file is not read as CMPT', () => {
+    expect(() => PageTypeShard.parse(hex(CMPS))).toThrow(/not a CMPT file/)
+  })
+})
+
+describe('the synthetic t0 page-type files (mapbuild encoders) through these readers', () => {
+  const dir = new URL('../e2e/fixtures/map/t0/', import.meta.url)
+  const bin = (name: string): ArrayBuffer => {
+    const b = readFileSync(new URL(name, dir))
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
+  }
+  const rel = JSON.parse(readFileSync(new URL('relations.json', dir), 'utf8'))
+
+  it('relations.json lists the shard sizes; the shards cover the 600 pages in order', async () => {
+    const { parseRelations } = await import('../src/map/data')
+    const files = parseRelations(rel)!.files
+    expect(files.pagetypes).toMatchObject({ pagesPerShard: 256, shards: 3, typeVersion: 1 })
+    expect(files.pagescores).toMatchObject({ pagesPerShard: 128, shards: 5, typeVersion: 1 })
+    expect(files.names).toMatchObject({ path: 'names.json', typeVersion: 1 })
+    const t = [0, 1, 2].map((i) => PageTypeShard.parse(bin(`pagetypes/${i}.bin`)))
+    expect(t.map((x) => [x.first, x.count])).toEqual([
+      [0, 256],
+      [256, 256],
+      [512, 88],
+    ])
+    const s = [0, 1, 2, 3, 4].map((i) => PageScoreShard.parse(bin(`pagescores/${i}.bin`)))
+    expect(s.map((x) => x.first)).toEqual([0, 128, 256, 384, 512])
+  })
+
+  it('page 489 (the e2e page): code, flags tables and bad text layer; code scores highest', () => {
+    expect(PageTypeShard.parse(bin('pagetypes/1.bin')).fieldOf(489)).toBe(4 | (1 << 8) | (1 << 15))
+    const sc = PageScoreShard.parse(bin('pagescores/3.bin')).scoresOf(489)!
+    expect(sc[3]).toBeCloseTo(232 / 255)
+    expect(Math.max(...sc)).toBe(sc[3])
+  })
+
+  it('a sharded page-type kind without pages_per_shard is left out', async () => {
+    const { parseRelations } = await import('../src/map/data')
+    const { pages_per_shard: _, ...noSize } = rel.files.pagetypes
+    const r = parseRelations({ ...rel, files: { ...rel.files, pagetypes: noSize } })
+    expect(r?.files.pagetypes).toBeUndefined()
+    expect(r?.files.pagescores).toBeDefined()
   })
 })

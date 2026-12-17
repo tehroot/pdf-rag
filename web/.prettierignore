@@ -3,3 +3,5 @@ src/api/schema.gen.ts
 public-data/
 package-lock.json
 e2e/fixtures/*.png
+# names.json: its relations.json entry holds the sha256 of the bytes that the generator wrote
+e2e/fixtures/map/*/names.json
