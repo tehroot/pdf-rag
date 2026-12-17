@@ -219,26 +219,46 @@ def classify(X, payload, cluster_type=None, visual=None, params=None):
     return prim, flags, scores_u8
 
 
+# ---------------------------------------------------------------- field v1 (user decision 2026-12-16)
+
+# The classifier has 11 fine classes (codes 1..11 above). The published field merges them
+# into 8 primary types (user's choice after G1, run doc round 3): forms + front matter, and
+# plots + circuits + photos = figure. The fine probabilities stay in the 12 score bytes.
+P_UNKNOWN, P_SUBJECT, P_FRONT_FORMS, P_REFS, P_CODE, P_EQUATIONS, P_TABLES, P_FIGURE, P_BLANK = range(9)
+PRIMARY_NAMES = ["unknown", "subject text", "forms / front matter", "references", "code", "equations",
+                 "tables", "figure", "blank"]
+PRIMARY_OF_CLASS = {SUBJECT: P_SUBJECT, FORMS: P_FRONT_FORMS, FRONT: P_FRONT_FORMS, REFS: P_REFS,
+                    CODE: P_CODE, EQUATIONS: P_EQUATIONS, TABLES: P_TABLES, PLOTS: P_FIGURE,
+                    CIRCUITS: P_FIGURE, PHOTOS: P_FIGURE, BLANK: P_BLANK}
+BAD_TEXT_BIT = 15   # flag "bad text layer" (the former OCR-noise type)
+# u16 layout: bits 0-3 primary (0-8), bit 4 reserved, bits 5-11 flags for primary types 2-8
+# (bit = type + 3), bits 12-14 reserved, bit 15 bad text layer.
+
+
 # ---------------------------------------------------------------- R1: classifier output -> field
 
 def combine(prob, X, payload, min_prob=0.3, flag_prob=0.25, noise_flag=0.5):
-    """Field from the classifier (R1, run doc docs/runs/page-type/README.md).
+    """Field v1 from the classifier (run doc docs/runs/page-type/README.md, rounds 2-3).
 
-    prob: (n, 14) class probabilities (types 1..11; OCR noise and mixed are not classes).
-    Primary = the most probable type, or UNKNOWN when its probability < min_prob.
-    Flags: each other type k in 2..11 with prob >= flag_prob; flag 12 ("bad text layer",
-    the OCR-noise bit) when the text noise score >= noise_flag.
-    Scores (12 bytes, SCORE_ORDER): the probabilities, and for OCR noise the text score.
+    prob: (n, 14) class probabilities of the fine classes 1..11.
+    Primary: the primary type (PRIMARY_NAMES) with the largest summed class probability;
+    UNKNOWN when that sum < min_prob. Flags: each other primary type 2..8 with a summed
+    probability >= flag_prob (bit type + 3); BAD_TEXT_BIT when the text noise score >=
+    noise_flag. Scores (12 bytes, SCORE_ORDER): the fine probabilities; for OCR noise the
+    text score.
     """
     import numpy as np
     prob = np.asarray(prob, np.float64)
     n = len(prob)
-    best = prob.argmax(axis=1)
-    prim = np.where(prob.max(axis=1) >= min_prob, best, UNKNOWN).astype(np.uint8)
+    G = np.zeros((n, len(PRIMARY_NAMES)))
+    for c, pt in PRIMARY_OF_CLASS.items():
+        G[:, pt] += prob[:, c]
+    best = G.argmax(axis=1)
+    prim = np.where(G.max(axis=1) >= min_prob, best, P_UNKNOWN).astype(np.uint8)
     flags = np.zeros(n, np.uint16)
-    for k in range(FORMS, BLANK + 1):
-        flags |= np.where((prob[:, k] >= flag_prob) & (prim != k), 1 << (k + 3), 0).astype(np.uint16)
+    for k in range(P_FRONT_FORMS, P_BLANK + 1):
+        flags |= np.where((G[:, k] >= flag_prob) & (prim != k), 1 << (k + 3), 0).astype(np.uint16)
     noise = text_scores(X)[NOISE]
-    flags |= np.where(noise >= noise_flag, 1 << (NOISE + 3), 0).astype(np.uint16)
+    flags |= np.where(noise >= noise_flag, 1 << BAD_TEXT_BIT, 0).astype(np.uint16)
     S = np.stack([noise if k == NOISE else prob[:, k] for k in SCORE_ORDER], axis=1)
     return prim, flags, np.rint(np.clip(S, 0, 1) * 255).astype(np.uint8)

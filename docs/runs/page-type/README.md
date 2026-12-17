@@ -319,3 +319,77 @@ the fine types):
 | forms + front matter | 0.841 | 0.838 |
 | + plots, circuits, photos = figure | 0.871 | 0.838 |
 | + equations into subject text (flag only) | 0.886 | 0.868 |
+
+## Round 4: merged types (field v1) on a fresh sample
+
+The user chose the merge (2026-12-16): forms + front matter, and plots + circuits + photos
+= figure. `pagetype.combine()` now gives the field v1:
+
+| Code | Primary type |
+|---:|---|
+| 0 | unknown |
+| 1 | subject text |
+| 2 | forms / front matter |
+| 3 | references |
+| 4 | code |
+| 5 | equations |
+| 6 | tables |
+| 7 | figure |
+| 8 | blank |
+
+The decision is the group with the largest summed probability of the r2 classifier. The
+fine probabilities stay in the 12 score bytes.
+
+`u16` layout:
+
+| Bits | Content |
+|---|---|
+| 0–3 | primary type (0–8) |
+| 4 | reserved |
+| 5–11 | flags for the primary types 2–8 (bit = type + 3) |
+| 12–14 | reserved |
+| 15 | bad text layer |
+
+| Type (v1) | Pages | % |
+|---|---:|---:|
+| unknown | 331 | 0.04 |
+| subject text | 402,863 | 43.09 |
+| forms / front matter | 105,319 | 11.27 |
+| references | 39,927 | 4.27 |
+| code | 46,162 | 4.94 |
+| equations | 35,645 | 3.81 |
+| tables | 67,623 | 7.23 |
+| figure | 224,271 | 23.99 |
+| blank | 12,693 | 1.36 |
+
+Fresh sample `g1c_sample.py` (seed 999; no page labeled before; 12 per type 1–8 + 104
+uniform), four blind batches with `label_guide_r2.md` ([`g1c_labels.jsonl`](g1c_labels.jsonl),
+38 of 200 unsure):
+
+| Predicted type | Correct of 12 | Precision | Wilson 95 % | Labels given |
+|---|---:|---:|---|---|
+| subject text | 10 | 0.83 | [0.55, 0.95] | subject 10, plots 1, front 1 |
+| forms / front matter | 9 | 0.75 | [0.47, 0.91] | forms 8, subject 2, front 1, references 1 |
+| references | 8 | 0.67 | [0.39, 0.86] | references 8, subject 2, forms 2 |
+| code | 11 | 0.92 | [0.65, 0.99] | code 11, subject 1 |
+| equations | 8 | 0.67 | [0.39, 0.86] | equations 8, subject 3, circuits 1 |
+| tables | 9 | 0.75 | [0.47, 0.91] | tables 9, code 2, front 1 |
+| figure | 12 | 1.00 | [0.76, 1.00] | plots 5, circuits 4, photos 3 |
+| blank | 9 | 0.75 | [0.47, 0.91] | blank 9, front 2, subject 1 |
+
+| G1 item | Mark | Result | Pass |
+|---|---|---|---|
+| precision over the strata | ≥ 0.85 | 76/96 = **0.792** [0.70, 0.86] | no |
+| forms/front, references, code, blank | ≥ 11/12 | 9, 8, 11, 9 | no (code yes) |
+| primary-type accuracy, uniform pages | ≥ 0.80 | 95/104 = **0.913** [0.84, 0.95] (0.931 without the 2 "mixed" labels) | yes |
+| unknown | ≤ 5 % | 0.04 % | yes |
+| κ (user check, round 3) | ≥ 0.7 | 0.839 | yes |
+
+The merge result of round 3 (0.871) was tuned on that sample; the fresh sample does not
+confirm it. Reading:
+
+- On a random page, the field is right 9 times in 10. That is what the map shows.
+- The precision of the rare types (references, equations, blank, tables at 0.67–0.75) is
+  lower. A filter on one of them shows about 1 wrong page in 3–4.
+- With 12 pages per type, the intervals are wide. For example, references was 10/12 on the
+  round-2 sample and is 8/12 here.
