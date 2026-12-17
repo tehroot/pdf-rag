@@ -190,7 +190,7 @@ def test_names_json(addon_run):
         elif t["type"] in pagemap.BOILERPLATE:
             assert t["name"] == t["type"]
         else:
-            assert t["name"] == f"{t['type']} · doc{t['id']}a, doc{t['id']}b, z"
+            assert t["name"] == f"doc{t['id']}a, doc{t['id']}b, z"       # subject only, type in "type"
     assert sum(t["pages"] for t in nm["types"]) == addon_run["gen"].n
 
 

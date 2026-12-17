@@ -73,8 +73,14 @@ def doc_subject_labels(exp, run, chunks_dir, field_rows, n_terms=10, min_df=5, m
     D = (sp.csr_matrix((np.ones(len(cd)), (cd, np.arange(len(cd)))), shape=(nd, len(cd))) @ X).tocsr()
     D = sp.diags(1.0 / np.maximum(np.asarray(D.sum(axis=1)).ravel(), 1.0)) @ D
     W = sp.csr_matrix((np.ones(exp.n), (topic, dcol)), shape=(k1, nd))
-    top = steps.ctfidf_top((W @ D).tocsr(), n_terms, vocab)
-    out = {"topics": [[t for t, _ in r] for r in top], "chunks_used": int(len(cd)),
+    T = (W @ D).tocsr()
+    top = steps.ctfidf_top(T, n_terms, vocab)
+    rot = cl["region_of_topic"].astype(np.int64)
+    k2 = len(cl["region_centroids"])
+    R = (sp.csr_matrix((np.ones(k1), (rot, np.arange(k1))), shape=(k2, k1)) @ T).tocsr()
+    rtop = steps.ctfidf_top(R, n_terms, vocab)
+    out = {"topics": [[t for t, _ in r] for r in top], "regions": [[t for t, _ in r] for r in rtop],
+           "chunks_used": int(len(cd)),
            "vocab": int(len(vocab)), "rule": "subject-text chunks of the topic's documents, "
            "weighted by the topic's pages per document; page-type terms removed; c-TF-IDF"}
     _dump(os.path.join(run, out_name), out)
@@ -125,13 +131,9 @@ def make_names(gen, field, scores, subject, docsubject):
     for r in meta["regions"]:
         m = region == r["id"]
         tn, c = type_part(prim[m], scores[m])
-        terms = subject["regions"][r["id"]]
-        if tn is None:
-            name = _join(terms, 3) or "(no subject terms)"
-        elif tn in BOILERPLATE:
-            name = tn
-        else:
-            name = f"{tn} · {_join(terms, 2)}" if _join(terms, 2) else tn
+        # page-type regions: the subject of their documents (their own text names the type)
+        terms = (docsubject.get("regions") or subject["regions"])[r["id"]] if tn else subject["regions"][r["id"]]
+        name = tn if tn in BOILERPLATE else (_join(terms, 3) or tn or "(no subject terms)")
         cs = [(t["center"], t["size"]) for t in meta["topics"] if t["region"] == r["id"] and t["center"]]
         w = np.array([s for _, s in cs], np.float64)
         center = (np.array([p for p, _ in cs]) * w[:, None]).sum(0) / w.sum() if cs else None
@@ -143,8 +145,7 @@ def make_names(gen, field, scores, subject, docsubject):
         m = topic == t["id"]
         tn, _ = type_part(prim[m], scores[m])
         terms = docsubject["topics"][t["id"]] if tn else subject["topics"][t["id"]]
-        tail = "" if tn in BOILERPLATE else _join(terms, 3)
-        name = (f"{tn} · {tail}" if tn and tail else (tn or tail or "(no subject terms)"))
+        name = tn if tn in BOILERPLATE else (_join(terms, 3) or tn or "(no subject terms)")
         topics.append({"id": t["id"], "region": t["region"], "name": name, "type": tn,
                        "subject_terms": terms[:5], "subject_source": "documents" if tn else "topic"})
     counts = np.bincount(prim, minlength=len(PT.PRIMARY_NAMES))
@@ -157,9 +158,10 @@ def make_names(gen, field, scores, subject, docsubject):
                          "flags": [{"bit": b, "name": n} for b, n in sorted(PT.FLAG_NAMES.items())]},
         "score_order": [PT.TYPE_NAMES[k] if k != PT.NOISE else "bad text layer" for k in PT.SCORE_ORDER],
         "regions": regions, "topics": topics,
-        "rules": "region: type part (>= 50 % one type, or two types >= 25 % each) + 2 subject terms; "
-                 "topic: type part + 3 subject terms of its documents, or its own 3 subject terms; "
-                 "forms / front matter and blank: type only",
+        "rules": "name = 3 subject terms (user, 2026-12-16: no type words in names; the type is a "
+                 "colour cue from 'type'); page-type regions and topics take the subject terms of "
+                 "their documents; forms / front matter and blank: the type name; "
+                 "type = >= 50 % one type, or two types >= 25 % each (figure: its fine kind)",
     }
 
 
