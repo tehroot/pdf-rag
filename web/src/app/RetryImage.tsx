@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes, type ReactNode } from 'react'
-import { ApiFailure, pageFetch } from '../api/client'
+import { ApiFailure, pageCopyFetch, pageCopyUrl, pageFetch } from '../api/client'
 import { pageSlots } from '../api/pageSlots'
 import { busy, failureText } from '../search/messages'
 import styles from './RetryImage.module.css'
@@ -38,6 +38,10 @@ type Try = { src: string; attempt: number; failed: ApiFailure | null | false }
  * A page image (GET /api/page/... → 302 to the S3 copy) that does not look broken when it
  * fails, and that respects the limit on parallel page requests (pageSlots).
  *
+ * The first try loads the immutable copy (/pages/...) directly, with no slot and no pacing: a
+ * page that exists needs no broker call (plan page-direct-v1). Only when there is no copy yet
+ * does the image take a slot and use the broker path below; retries use the broker path.
+ *
  * Each try waits for a slot, then loads the image with fetch and frees the slot when the
  * request ends: also when the image unmounts first (a scrolled-away thumbnail), because the
  * broker works on the request until it answers. The <img> then shows the final /pages/... URL
@@ -63,27 +67,39 @@ export function RetryImage({ src, wrap, className, width, priority = 0, ...rest 
     if (failed) return
     let mounted = true
     let started = false
+    let release: (() => void) | null = null
     if (attempt === 0) firstTry.current = Date.now()
-    const release = pageSlots.request(() => {
-      started = true
-      void pageFetch(src).then((r) => {
-        release()
+    const viaBroker = () => {
+      release = pageSlots.request(() => {
+        started = true
+        void pageFetch(src).then(settle)
+      }, priority)
+    }
+    const settle = (r: { url: string } | ApiFailure) => {
+      release?.()
+      if (!mounted) return
+      if (!(r instanceof ApiFailure)) return setShown({ key, url: r.url })
+      if (FINAL.has(r.code)) return setState({ src, attempt, failed: r })
+      const inBudget = busy(r) && Date.now() - firstTry.current < BUSY_BUDGET_MS
+      const delay = RETRY_DELAYS_MS[attempt] ?? (inBudget ? RETRY_DELAYS_MS.at(-1) : undefined)
+      if (delay == null) return setState({ src, attempt, failed: r })
+      // busy: jitter, so many images do not retry at the same moment
+      const jitter = busy(r) ? Math.floor(Math.random() * 1000) : 0
+      const wait = Math.max(delay, (r.retryAfter ?? 0) * 1000) + jitter
+      timer.current = setTimeout(() => setState({ src, attempt: attempt + 1, failed: false }), wait)
+    }
+    const copy = attempt === 0 ? pageCopyUrl(src) : null
+    if (copy)
+      void pageCopyFetch(copy).then((r) => {
         if (!mounted) return
-        if (!(r instanceof ApiFailure)) return setShown({ key, url: r.url })
-        if (FINAL.has(r.code)) return setState({ src, attempt, failed: r })
-        const inBudget = busy(r) && Date.now() - firstTry.current < BUSY_BUDGET_MS
-        const delay = RETRY_DELAYS_MS[attempt] ?? (inBudget ? RETRY_DELAYS_MS.at(-1) : undefined)
-        if (delay == null) return setState({ src, attempt, failed: r })
-        // busy: jitter, so many images do not retry at the same moment
-        const jitter = busy(r) ? Math.floor(Math.random() * 1000) : 0
-        const wait = Math.max(delay, (r.retryAfter ?? 0) * 1000) + jitter
-        timer.current = setTimeout(() => setState({ src, attempt: attempt + 1, failed: false }), wait)
+        if (r) setShown({ key, url: r.url })
+        else viaBroker()
       })
-    }, priority)
+    else viaBroker()
     return () => {
       mounted = false
       // still in the queue: leave it. Loading: the fetch frees the slot when the request ends.
-      if (!started) release()
+      if (!started) release?.()
       if (timer.current) clearTimeout(timer.current)
     }
   }, [key, src, attempt, failed, priority])

@@ -211,6 +211,12 @@ flowchart LR
   image; a 503 with Retry-After or API Gateway's 429 is tried again after a delay. The fetch
   sends no token (as the `<img>` before), so a signed-in person's page views still count on
   the anonymous key (10,000 a day).
+- **Cached copies first** (plan page-direct-v1): the first try of each image loads the
+  immutable copy `/pages/<doc>/<page>/<w>.png` straight from CloudFront, with no slot, no
+  pacing and no broker call (`pageCopyUrl`, `pageCopyFetch` in `src/api/client.ts`). Only when
+  there is no copy yet (403 from S3 behind CloudFront, 404, any other status, a network fault
+  or a non-image body) does the image take a slot and use `/api/page/...` as above. Cached
+  views do not count against the daily page quota. Retries use the broker path.
 - **API Gateway's 429** (`{"message":"Too Many Requests"}`, no `error.code`) is the client
   code `throttled`. The route limits are site-wide (search 1 per 10 s, page and job polls
   about 1/s, health 1 per 5 s), so the client waits instead of failing: a search retries
