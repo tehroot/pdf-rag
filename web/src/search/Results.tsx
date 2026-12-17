@@ -4,6 +4,7 @@ import type { Hit } from '../api/types'
 import { columnsFor, MIN_CARD } from './grid'
 import { HitCard } from './HitCard'
 import { HitRow } from './HitRow'
+import { clearReturn, pendingReturn } from './returnTo'
 import type { ResultView } from './useSearchUrl'
 import styles from './Results.module.css'
 
@@ -23,6 +24,11 @@ export function Results(props: {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [top, setTop] = useState(0)
+  // A return from a page view (returnTo.ts): the list starts at the scroll position of the click.
+  // The virtualizer scrolls the window to its first offset when it mounts, so the position must
+  // be its initialOffset; a scrollTo before that is undone.
+  const [startAt] = useState(pendingReturn)
+  useLayoutEffect(() => clearReturn(), [])
 
   // The box's page offset (the virtualizer's scroll margin) moves when content above it changes:
   // a new result (warnings), the view switch, or a new width.
@@ -51,6 +57,7 @@ export function Results(props: {
     estimateSize: () => (props.view === 'grid' ? 300 : 150),
     overscan: 4,
     scrollMargin: top,
+    initialOffset: () => startAt ?? window.scrollY,
   })
 
   useEffect(() => v.measure(), [v, props.view, cols])

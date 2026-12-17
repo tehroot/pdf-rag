@@ -33,6 +33,7 @@ import { RelationsPanel } from './RelationsPanel'
 import { computeRelations } from './relationsView'
 import { hitName, matchLabel } from '../search/labels'
 import { hitInfo, hitState } from '../search/links'
+import { rememberReturn, searchPath } from '../search/returnTo'
 import { findSaved, isFull, removePage, savePage, type PageInfo } from '../saved/store'
 import { useSavedState } from '../saved/useSaved'
 import { marksOf } from './marks'
@@ -302,7 +303,10 @@ export function MapPane(props: {
     if (s?.kind === 'hit') {
       const to = props.hitLink(s.rank)
       const hit = props.response?.hits.find((h) => h.rank === s.rank)
-      if (to) navigate(to, { state: hit ? hitState(hit) : undefined })
+      if (to) {
+        rememberReturn()
+        navigate(to, { state: hit ? hitState(hit, searchPath(window.location.search)) : undefined })
+      }
     } else if (s?.kind === 'page' && generation) {
       const e =
         entry.data && selPage?.pageIndex === s.pageIndex
