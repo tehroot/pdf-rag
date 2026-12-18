@@ -347,13 +347,16 @@ flowchart LR
 - `back` keeps the depth, mode, view, selection and map view. The page view uses it only if it
   is a local search path (`/?…`).
 - The scroll position goes to the virtualizer as its `initialOffset`: the virtualizer scrolls
-  the window to that offset when it mounts, so a `scrollTo` before it is undone. The slot is
+  the window to that offset when it mounts, after the browser's own restore, so a `scrollTo`
+  before it is undone. The browser's own restore stays on (`scrollRestoration` is not
+  `manual`), so the browser Back keeps the place on the other pages too. The slot is
   for one search URL (without `mx`/`my`/`mz`) and is used once. Without storage there is no
   restore. The rows mount with estimated heights, so the position can move by up to one row.
 - A return to cached results sends no `/api/health`: the status line refetches only after a
   search that ends on the open page, and its answer is fresh for 60 s.
 - Tests: `tests/returnTo.test.ts`; the "return to the results" e2e (both ways back, list and
-  grid: 0 `/api/search`, 0 `/api/health`, the clicked result in view; a pasted link).
+  grid: 0 `/api/search`, 0 `/api/health`, the clicked result in view; a pasted link; the
+  browser Back on `/saved` after a return).
 
 ## Content-Security-Policy
 
