@@ -143,7 +143,7 @@ stateDiagram-v2
   IN_PROGRESS job; exact counts: `dtic_archive` 2,012,201, `dtic_archive_pages` 934,834.
   No ZFS snapshot: no data changes (coordinator, 2026-12-15).
 - **S2:** two keys from `openssl rand -hex 32`, written by a script straight into `.env`
-  (mode 600, owner `markcardish`). No key on a command line, in a log, in the repo or in a
+  (mode 600, owner `<user>`). No key on a command line, in a log, in the repo or in a
   message.
 - **S3:** the host repo moves from `ed6b314` to the new main (git bundle; the host key has no
   GitHub access). `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml`.

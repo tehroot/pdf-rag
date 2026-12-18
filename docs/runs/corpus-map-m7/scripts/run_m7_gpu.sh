@@ -1,6 +1,6 @@
 #!/bin/sh
 # M7 relationships for g1 on big-dumb, RTX A4500 (nvidia-smi index 1, PCI 41:00.0).
-#   sudo systemd-run --unit=map-g1-m7 --collect --uid=markcardish --gid=markcardish \
+#   sudo systemd-run --unit=map-g1-m7 --collect --uid=<user> --gid=<user> \
 #     -p MemoryMax=48G -p MemorySwapMax=0 sh /srv/map-gpu/run_m7_gpu.sh
 # Inputs: the g1 export (/srv/map-gpu/g1/export, sha256-checked copy of the C240 export) and a
 # copy of the published g1 folder (/srv/map-gpu/g1/pub: meta.json, pages/, docs.bin,

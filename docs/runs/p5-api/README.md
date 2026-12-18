@@ -267,7 +267,7 @@ flowchart LR
 | egress | exists: DynamoDB us-east-1 (from the C240), S3 us-east-1 (from LAB) | roman's rules, read 2026-12-16; no firewall change |
 | idle cost (estimate) | 3 index queries per poll, about 1 poll/s: about 7.8 M queries/month, $0.5–1/month on-demand | the empty queue is the normal state |
 
-`J=root@10.30.0.1`, `H=markcardish@10.40.0.167`, `PW=~/.config/cisco-utils/c240.pw`. Values in
+`J=root@10.30.0.1`, `H=<user>@10.40.0.167`, `PW=~/.config/cisco-utils/c240.pw`. Values in
 angle brackets are read at run time and never committed.
 
 **0. Checks, read only.**
@@ -286,9 +286,9 @@ W=$(mktemp -d) && uv build --wheel --out-dir $W cloud
 python3 -m pip download --require-hashes --only-binary :all: --platform manylinux2014_x86_64 \
   --python-version 3.13 -r deploy/search-worker/requirements.txt -d $W/wheels
 shasum -a 256 $W/*.whl            # record it in the results
-scp -r -J $J $W $H:/home/markcardish/pdf-rag-search-worker-dist
+scp -r -J $J $W $H:/home/<user>/pdf-rag-search-worker-dist
 scp -J $J deploy/search-worker/requirements.txt deploy/search-worker/pdf-rag-search-worker.service \
-  $H:/home/markcardish/pdf-rag-search-worker-dist/
+  $H:/home/<user>/pdf-rag-search-worker-dist/
 ```
 
 **2. On the C240 (root): user, venv, unit file.** Write the commands to a script file first
@@ -296,7 +296,7 @@ scp -J $J deploy/search-worker/requirements.txt deploy/search-worker/pdf-rag-sea
 
 ```sh
 set -eu
-D=/home/markcardish/pdf-rag-search-worker-dist
+D=/home/<user>/pdf-rag-search-worker-dist
 id pdf-rag-worker 2>/dev/null || useradd --system --user-group --home-dir /var/lib/pdf-rag-search-worker \
   --no-create-home --shell /usr/sbin/nologin pdf-rag-worker
 install -d -m 755 -o root -g root /opt/pdf-rag-search-worker
@@ -321,12 +321,12 @@ A=$(aws sts get-caller-identity --profile pdf-rag --query Account --output text)
 { read -r id sec < $S/k
   printf 'PDF_RAG_JOBS_TABLE=pdf-rag-jobs\nPDF_RAG_SITE_BUCKET=pdf-rag-site-%s-us-east-1\nAWS_REGION=us-east-1\n' "$A"
   printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$id" "$sec"; } > $S/search-worker.env
-scp -J $J $S/search-worker.env $H:/home/markcardish/search-worker.env
+scp -J $J $S/search-worker.env $H:/home/<user>/search-worker.env
 rm -P $S/k $S/search-worker.env && rmdir $S
 # C240 (root):
 #   install -d -m 700 -o root -g root /etc/pdf-rag
-#   install -m 600 -o root -g root /home/markcardish/search-worker.env /etc/pdf-rag/search-worker.env
-#   shred -u /home/markcardish/search-worker.env
+#   install -m 600 -o root -g root /home/<user>/search-worker.env /etc/pdf-rag/search-worker.env
+#   shred -u /home/<user>/search-worker.env
 ```
 
 `shred` on an SSD does not guarantee that the old blocks are gone. The copy exists for less

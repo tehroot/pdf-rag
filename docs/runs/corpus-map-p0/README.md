@@ -63,8 +63,8 @@ See `scripts/p0_run.sh` (the sequence) and the scripts in `scripts/`. The rerun 
 ```bash
 # C240
 .venv/bin/python -I p0_export_sample.py --n 100000 --out summaries_100k
-sudo systemd-run --unit=p0-cpu --uid=markcardish --gid=markcardish \
-  --working-directory=/home/markcardish/p0-bench -p MemoryMax=32G -p MemorySwapMax=0 \
+sudo systemd-run --unit=p0-cpu --uid=<user> --gid=<user> \
+  --working-directory=/home/<user>/p0-bench -p MemoryMax=32G -p MemorySwapMax=0 \
   --setenv=NUMBA_NUM_THREADS=48 --setenv=OMP_NUM_THREADS=48 --setenv=OPENBLAS_NUM_THREADS=48 \
   .venv/bin/python -I p0_bench.py --backend cpu --target c240-cpu --threads 48 \
   --data summaries_100k.npy --save-layout layout_c240.npy --out p0_results.jsonl

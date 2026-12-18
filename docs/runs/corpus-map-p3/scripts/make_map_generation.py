@@ -10,11 +10,13 @@ several zoom levels. The search fixture search-map.json uses pages of this gener
 """
 import json, os, shutil, sys, uuid
 
-sys.path.insert(0, "/Users/rewt/data_intelligence_projects/pdf-rag-ingest-p1/mapbuild/src")
+# REPO: the repo checkout; default = the checkout that holds this script.
+REPO = os.environ.get("REPO") or os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
+sys.path.insert(0, os.path.join(REPO, "mapbuild/src"))
 import numpy as np
 from mapbuild import formats as F
 
-ROOT = "/Users/rewt/data_intelligence_projects/pdf-rag-ingest-p2/web/e2e/fixtures/map"
+ROOT = os.path.join(REPO, "web/e2e/fixtures/map")
 GEN = "t0"
 NS = uuid.UUID("6ba7b811-9dad-11d1-80b4-00c04fd430c8")
 rng = np.random.default_rng(20261215)

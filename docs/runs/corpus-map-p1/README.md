@@ -44,7 +44,7 @@ flowchart LR
   `POST /points/scroll` and `POST /points/count` (exact), one request at a time with
   0.2 s between requests. No upsert, no payload change, no collection or config change.
 - New ZFS dataset `tank/map` (user go 2026-12-15): `quota=200G`, `recordsize=1M`, owner
-  `markcardish`. Work files in `/tank/map/work/g1/`, the generation in `/tank/map/g1/`.
+  `<user>`. Work files in `/tank/map/work/g1/`, the generation in `/tank/map/g1/`.
 - C240: venv `~/map-work/mapbuild/.venv` (faiss-cpu 1.16.1, umap-learn 0.6.0,
   scikit-learn 1.10.0, numpy 2.5.5). CPU steps run in a systemd unit with
   `MemoryMax=32G MemorySwapMax=0` (rule after the P0 host reset).
@@ -58,14 +58,14 @@ flowchart LR
 
 ```bash
 # C240: page export (read only), as a unit
-sudo systemd-run --unit=map-export-pages --collect --uid=markcardish --gid=markcardish \
+sudo systemd-run --unit=map-export-pages --collect --uid=<user> --gid=<user> \
   -p MemoryMax=4G -p MemorySwapMax=0 \
   -p StandardOutput=append:/tank/map/work/g1/export.log -p StandardError=append:/tank/map/work/g1/export.log \
   ~/p0-bench/.venv/bin/python -I ~/map-work/export_pages.py --out /tank/map/work/g1/export
 
 # C240: chunk export + CPU build, one unit, waits for the page export
-sudo systemd-run --unit=map-g1-cpu --collect --uid=markcardish --gid=markcardish \
-  -p MemoryMax=32G -p MemorySwapMax=0 sh /home/markcardish/map-work/run_g1_cpu.sh
+sudo systemd-run --unit=map-g1-cpu --collect --uid=<user> --gid=<user> \
+  -p MemoryMax=32G -p MemorySwapMax=0 sh /home/<user>/map-work/run_g1_cpu.sh
 #   (scripts/run_g1_cpu.sh: chunk test 2,048 → full chunk export → cluster → layout
 #    → labels → report)
 

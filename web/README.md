@@ -57,7 +57,7 @@ tunnel from the Mac:
 
 ```bash
 ssh -N -o BatchMode=yes -o HostKeyAlias=192.168.1.166 -o ExitOnForwardFailure=yes \
-  -L 8085:127.0.0.1:8085 -J root@10.30.0.1 markcardish@10.40.0.167
+  -L 8085:127.0.0.1:8085 -J root@10.30.0.1 <user>@10.40.0.167
 ```
 
 ## Map files

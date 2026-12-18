@@ -51,7 +51,7 @@ under `~/p2-lan`; `app/` and the synthetic map were deleted after the run.
 
 **Commands.** [scripts/run.sh](scripts/run.sh) (the unit), [scripts/bench.py](scripts/bench.py)
 (the client). Start:
-`sudo systemd-run --unit=p2-search-lan --collect -p MemoryMax=4G sh /home/markcardish/p2-lan/run.sh`.
+`sudo systemd-run --unit=p2-search-lan --collect -p MemoryMax=4G sh /home/<user>/p2-lan/run.sh`.
 
 **Settings.** As production (`COLPALI_PREFETCH_HNSW_EF` 128, oversampling 2.0, rerank
 rescore false, `bge-small-en-v1.5`), plus `SEARCH_OVERLAY_SCALE_MIN` 0.0 and `_MAX`

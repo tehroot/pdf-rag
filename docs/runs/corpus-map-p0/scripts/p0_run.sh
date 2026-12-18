@@ -7,7 +7,7 @@ cat <<'EOF'
   ~/p0-bench/.venv/bin/pip install 'numpy<2.3' faiss-cpu umap-learn scikit-learn
   cd ~/p0-bench
   .venv/bin/python -I p0_export_sample.py --n 100000 --out summaries_100k
-  scp -c aes128-gcm@openssh.com summaries_100k.npy markcardish@10.250.0.2:/srv_big/p0-bench/   # 10 GbE direct link
+  scp -c aes128-gcm@openssh.com summaries_100k.npy <user>@10.250.0.2:/srv_big/p0-bench/   # 10 GbE direct link
 
 === 2. C240 CPU (48 threads = 1 socket; Qdrant keeps the other socket)
   for d in random summaries_100k.npy; do

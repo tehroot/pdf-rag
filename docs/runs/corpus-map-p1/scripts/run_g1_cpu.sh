@@ -1,12 +1,13 @@
 #!/bin/sh
 # P1: chunk export + CPU build of g1 on the C240. Run as one systemd unit:
-#   sudo systemd-run --unit=map-g1-cpu --collect --uid=markcardish --gid=markcardish \
-#     -p MemoryMax=32G -p MemorySwapMax=0 sh /home/markcardish/map-work/run_g1_cpu.sh
+#   sudo systemd-run --unit=map-g1-cpu --collect --uid=<user> --gid=<user> \
+#     -p MemoryMax=32G -p MemorySwapMax=0 sh /home/<user>/map-work/run_g1_cpu.sh
 # Qdrant: READ ONLY (scroll + count in the export steps). Writes only under /tank/map/work/g1.
 # The build does not write /tank/map/current.
 set -eu
 W=/tank/map/work/g1
-M=/home/markcardish/map-work/mapbuild/.venv/bin/mapbuild
+H=$(dirname "$(readlink -f "$0")")   # the work folder: this script is copied into it
+M=$H/mapbuild/.venv/bin/mapbuild
 LOG=$W/run_g1_cpu.log
 exec >>"$LOG" 2>&1
 export OMP_NUM_THREADS=48 NUMBA_NUM_THREADS=48 OPENBLAS_NUM_THREADS=48

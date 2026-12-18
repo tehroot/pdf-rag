@@ -335,7 +335,7 @@ On the Mac, in a scratch folder with copies of `meta.json`, `cluster.npz`, `doc.
 ```bash
 python3 classify.py meta.json cls.json                      # rule 2.1 -> cls.json
 J='-o BatchMode=yes -J root@10.30.0.1 -o HostKeyAlias=192.168.1.166'
-ssh $J markcardish@10.40.0.167 'ulimit -v 4000000; cd /tmp && ionice -c3 nice -n 19 \
+ssh $J <user>@10.40.0.167 'ulimit -v 4000000; cd /tmp && ionice -c3 nice -n 19 \
   /srv/pdf-corpus/ingest/tq/.venv/bin/python -I -' < textcov.py > textcov.json   # ~40 s
 python3 final.py                                            # rule 2.4 -> final.json
 uv run --no-project --python /usr/bin/python3 --with numpy python -I sample.py  # samples.json
