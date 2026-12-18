@@ -82,5 +82,7 @@ worker writes `null` when the attribute is missing.
 
 ## Open
 
-- The owner query-log view (`ownerlog/src/ownerlog/records.py`, `normalize()`) ignores unknown
-  fields. A `country` column there is a separate small change.
+None. The one open item is closed:
+
+- Closed: the owner query-log view now reads `country` (PR #92). It writes `countries.json` and
+  `country/<CC>/`, and the dev build of `/owner` has a Country filter.
