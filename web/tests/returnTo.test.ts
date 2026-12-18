@@ -35,7 +35,9 @@ describe('return to the results', () => {
   it('the position for the same search, also when the map moved; a pure read; once', () => {
     at('?q=radar&k=100&mx=0.1&my=0.2&mz=1', 1500)
     rememberReturn(click)
-    expect(window.history.scrollRestoration).toBe('manual')
+    // the browser's own restore stays on for the other pages of the tab (jsdom has no value;
+    // the e2e checks 'auto' in Chromium)
+    expect(window.history.scrollRestoration).not.toBe('manual')
     at('?k=100&q=radar&mx=0.5&my=0.5&mz=2', 0)
     expect(pendingReturn()).toBe(1500)
     expect(pendingReturn()).toBe(1500)

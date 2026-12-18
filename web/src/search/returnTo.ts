@@ -40,8 +40,6 @@ export function rememberReturn(e?: Click): void {
       KEY,
       JSON.stringify({ s: slotKey(window.location.search), y: Math.round(window.scrollY) }),
     )
-    // the browser's own restore runs before the list has its height, and moves the page to the top
-    window.history.scrollRestoration = 'manual'
   } catch {
     // no storage: no restore
   }
