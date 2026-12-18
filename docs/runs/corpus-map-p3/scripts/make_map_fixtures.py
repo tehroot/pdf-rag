@@ -6,11 +6,13 @@ expected.json is written from the INPUTS, so the TypeScript readers are tested a
 format tables, not against worker A's decoder."""
 import json, os, sys, uuid
 
-sys.path.insert(0, "~/data_intelligence_projects/pdf-rag-ingest-p1/mapbuild/src")
+# REPO: the repo checkout; default = the checkout that holds this script.
+REPO = os.environ.get("REPO") or os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
+sys.path.insert(0, os.path.join(REPO, "mapbuild/src"))
 import numpy as np
 from mapbuild import formats as F
 
-OUT = "~/data_intelligence_projects/pdf-rag-ingest-p2/web/tests/fixtures/map"
+OUT = os.path.join(REPO, "web/tests/fixtures/map")
 os.makedirs(OUT, exist_ok=True)
 NS = uuid.UUID("6ba7b811-9dad-11d1-80b4-00c04fd430c8")          # UuidV5 namespace (core)
 

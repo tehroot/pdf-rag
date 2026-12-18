@@ -6,7 +6,8 @@
 # No Qdrant access. Writes only under /tank/map/work/g1.
 set -eu
 W=/tank/map/work/g1
-M=/home/<user>/map-work/mapbuild/.venv/bin/mapbuild
+H=$(dirname "$(readlink -f "$0")")   # the work folder: this script is copied into it
+M=$H/mapbuild/.venv/bin/mapbuild
 exec >>$W/run_g1_gpu_post.log 2>&1
 export OMP_NUM_THREADS=48 OPENBLAS_NUM_THREADS=48
 step() { echo "=== $(date -Is) $*"; }

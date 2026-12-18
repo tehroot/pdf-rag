@@ -2,7 +2,8 @@
 # P2 gate (a): the read-only-key test against a THROWAWAY LOCAL Qdrant on the Mac.
 # Never production. Random keys, 127.0.0.1 only, container + its volume removed at exit.
 set -u
-REPO=~/data_intelligence_projects/pdf-rag-ingest-p2
+# REPO: the repo checkout; default = the checkout that holds this script.
+REPO=${REPO:-$(cd "$(dirname "$0")/../../../.." && pwd)}
 NAME=p2-ro-qdrant
 PORT=16333
 ADMIN=$(openssl rand -hex 16)
