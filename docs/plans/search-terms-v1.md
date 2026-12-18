@@ -17,7 +17,7 @@ The site licenses no software that a person installs, so this document calls the
 **We are not lawyers.** The text in §2 is a DRAFT. The user reviews it, and a lawyer too if
 the user wants.
 
-## 1. What is stored today (main bf9ecd9)
+## 1. What is stored today (main 3e8474a)
 
 The text must say what is really stored, no more and no less. The facts, from the code:
 

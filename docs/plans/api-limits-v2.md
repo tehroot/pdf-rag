@@ -321,7 +321,7 @@ network; the owner sign-in for T7 only).
 
 **Rollback**, each step its own go:
 
-1. Server: deploy the `pdf-rag-api` stack from the commit that is live before v2 (now `7223e57`).
+1. Server: deploy the `pdf-rag-api` stack from the commit that is live before v2 (now `b5f7d9d`).
    This restores the v1 route limits and waits. No reservation is involved.
 2. Web: B releases the earlier tag (PR #41 pacing).
 3. Emergency stop without a deploy: `aws lambda put-function-concurrency --function-name

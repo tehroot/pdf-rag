@@ -61,7 +61,7 @@ No change to the bucket, the API stack, the job table or the query log.
 
 1. Fast: set the 2 Block rules to Count (one Site deploy). The ACL stays.
 2. Full: cancel the Pro plan (it ends at the end of the billing period), then a Site deploy
-   from `52a3879` (the old policies, no ACL).
+   from `3501283` (the old policies, no ACL).
 
 ## Open
 

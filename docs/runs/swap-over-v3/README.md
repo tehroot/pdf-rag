@@ -78,8 +78,8 @@ Facts (read 2026-12-17; worker D's read-only check and worker C's):
 
 | Fact | Effect |
 |---|---|
-| `/srv/pdf-rag` is the **production clone**: main at `c069a9f`, no local changes; untracked `.env.bak-*` and `scripts/first` do not block a fast-forward. The host has no GitHub access: updates come by `git bundle`. | update with a bundle + `git merge --ff-only` |
-| `git diff c069a9f origin/main` changes nothing in `docker-compose*.yml`, `.env.example` or `sidecar/` except PR #73 (2 variables for the sidecar, old-behaviour defaults) | the fast-forward is safe for the other services |
+| `/srv/pdf-rag` is the **production clone**: main at `f6a03c5`, no local changes; untracked `.env.bak-*` and `scripts/first` do not block a fast-forward. The host has no GitHub access: updates come by `git bundle`. | update with a bundle + `git merge --ff-only` |
+| `git diff f6a03c5 origin/main` changes nothing in `docker-compose*.yml`, `.env.example` or `sidecar/` except PR #73 (2 variables for the sidecar, old-behaviour defaults) | the fast-forward is safe for the other services |
 | compose project `pdf-rag`; `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml:docker-compose.public.yml`, `COMPOSE_PROFILES=pooled`. The containers were created with **different file sets** (colpali + llama: `docker-compose.yml` only; qdrant + qdrant-pooled: + auth; server-search + http: + auth + public). | a plain `docker compose up` would see drift and recreate them: use **service-scoped** commands only |
 | compose service `colpali-server`, container `pdf-rag-colpali` | the service name in the commands |
 | the running image `pdf-rag-colpali-server` (id `sha256:51921636…`, built 2026-09-18 from `Dockerfile.cuda`, as `.env` says): torch `2.8.0+cu128`, run on CPU, **48 torch threads** | keep the total at 48 threads |

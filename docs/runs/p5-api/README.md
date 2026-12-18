@@ -1,7 +1,7 @@
 # Run: P5 step 5c, public search API, search worker and tiers (code)
 
-Branch `infra/p5-api` (from `main` at a5e2cb0). Started 2026-12-16 by worker C.
-Plan: `docs/plans/public-search-v2.md` (on `design/corpus-map-heatmap` at 2bc588a) §2, §3, §4.
+Branch `infra/p5-api` (from `main` at bedc810). Started 2026-12-16 by worker C.
+Plan: `docs/plans/public-search-v2.md` (on `design/corpus-map-heatmap` at 5633807) §2, §3, §4.
 Model: tehroot/roman_imagery_pipeline (`docs/cloud-design.md`, `infra/README.md` §3,
 `src/roman_pipeline/cloud/{jobs,aws,api,worker}.py`, `infra/template.yaml`), read only.
 **Code only: no AWS, DNS, GitHub or host write in this step. Deploy after 5b, each step with
@@ -100,8 +100,8 @@ flowchart LR
 | A4 | 3 tries (findings 5–7); then `pdf-rag-api` CREATE_COMPLETE: HTTP API `pdf-rag-api`, table `pdf-rag-jobs`, Lambda `pdf-rag-api`, user `pdf-rag-search-worker`. Direct `execute-api` calls without the origin header: 403; with it: health 200 "offline", search 503 `home_offline`, nothing queued |
 | A5 | Site UPDATE_COMPLETE. Through `dtic.…`: `/api/health` 200 (offline, tier anonymous: the viewer address arrives), search 503 `home_offline`, unknown `/api/` route JSON 404 (no SPA), bad token 401, missing `/pages/` 403, `/map/current.json` 200, security headers on API answers |
 | A6 | dashboard `pdf-rag-api` |
-| A7b | 2026-12-16, from main 47e6875 (PR #8). `cdk diff`: one change, the Lambda code. `cdk deploy Api --exclusively` 21 s, UPDATE_COMPLETE; the NoEcho secrets kept their previous values. Lambda CodeSha256 `Bcu3IodtG+l4YLOkSVuoJv+Eer1hv/bmwA5oB3DDumI=`. Through dtic: health 200 "offline"; anonymous search with top_k 100 → 503 `home_offline` (the draft 6 schema accepts 100); top_k 101 → 400 `top_k_out_of_range`; `/map/current.json` 200 |
-| A7 | 2026-12-16. Step 0: DynamoDB 200, S3 answers, `/healthz` ready (worker D's container, split on, map g1), Python 3.13.5, no earlier install. Wheel `pdfrag_cloud-0.1.0` from 47e6875 (sha256 `7f525ffc…`) + 7 hash-pinned wheels, `pip --no-index --require-hashes`; `systemd-analyze verify` clean. One access key (id ends `N37Z`), env file root:root 600 in a 700 directory; the temporary copies removed (Mac) and shredded (C240). Service active, `systemd-analyze security` 1.5 OK, MemoryPeak 49 MB, 3 tasks. Heartbeat `ready=true`; health "online". First public search through dtic: 200 in 2.85 s, fusion, confidence high, `visual_depth` 10, 5 hits, server-search 883 ms (visual embed 482 ms); the job item holds `result_gz` only; query log `log/anonymous/…` 15 KB |
+| A7b | 2026-12-16, from main 76da8cd (PR #8). `cdk diff`: one change, the Lambda code. `cdk deploy Api --exclusively` 21 s, UPDATE_COMPLETE; the NoEcho secrets kept their previous values. Lambda CodeSha256 `Bcu3IodtG+l4YLOkSVuoJv+Eer1hv/bmwA5oB3DDumI=`. Through dtic: health 200 "offline"; anonymous search with top_k 100 → 503 `home_offline` (the draft 6 schema accepts 100); top_k 101 → 400 `top_k_out_of_range`; `/map/current.json` 200 |
+| A7 | 2026-12-16. Step 0: DynamoDB 200, S3 answers, `/healthz` ready (worker D's container, split on, map g1), Python 3.13.5, no earlier install. Wheel `pdfrag_cloud-0.1.0` from 76da8cd (sha256 `7f525ffc…`) + 7 hash-pinned wheels, `pip --no-index --require-hashes`; `systemd-analyze verify` clean. One access key (id ends `N37Z`), env file root:root 600 in a 700 directory; the temporary copies removed (Mac) and shredded (C240). Service active, `systemd-analyze security` 1.5 OK, MemoryPeak 49 MB, 3 tasks. Heartbeat `ready=true`; health "online". First public search through dtic: 200 in 2.85 s, fusion, confidence high, `visual_depth` 10, 5 hits, server-search 883 ms (visual embed 482 ms); the job item holds `result_gz` only; query log `log/anonymous/…` 15 KB |
 | A8 | 2026-12-16, gate PASSED (G1–G7 and S8, details below). No deploy; the only write was one test user (G6), created and deleted with the user's go |
 
 Findings of the deploy:

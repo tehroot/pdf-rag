@@ -80,7 +80,7 @@ is one transaction [the job, the queue counter `a#queue`]. DynamoDB cancelled it
 **Fix** (PR #59): `finish()` retries a conflict up to 8 times (jitter 0.05–0.2 s). A conflict writes
 nothing, so a retry cannot release the slot twice; after a failed fence, `_finished_by()` tells an
 earlier own write (lost answer) from another run. C240 update on the user's word ("go c240") at
-05:16:47 UTC: the `pdfrag_cloud` wheel from main `6593833` (sha256 `beeba2aa…`), `pip --no-deps
+05:16:47 UTC: the `pdfrag_cloud` wheel from main `2474b30` (sha256 `beeba2aa…`), `pip --no-deps
 --force-reinstall` into the root-owned venv; dependencies, unit and env file unchanged.
 
 ## Tests, run 2 (after the worker fix; T3 after 15 min without traffic)
@@ -169,7 +169,7 @@ A test of the CloudFront error cache for `/pages/` ("go cache test", 3 test obje
 version id): the first request after the upload returned 200 in all 3 trials, so the 403 of a missing
 page is not served from the edge cache. B's option B needs no `CustomErrorResponses`.
 
-Rollback: limits v1 = the Api stack from `6f04c55`; enforcement off = `TERMS_REQUIRED=false`.
+Rollback: limits v1 = the Api stack from `76afe68`; enforcement off = `TERMS_REQUIRED=false`.
 
 ## Open
 

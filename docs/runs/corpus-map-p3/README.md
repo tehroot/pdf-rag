@@ -1,6 +1,6 @@
 # Corpus map P3: web/ (run doc, in progress)
 
-Worker B, branch `corpus-map/p3-web` (from 1c1c9cf). Plan: corpus map §5, §6 (P3).
+Worker B, branch `corpus-map/p3-web` (from d492c87). Plan: corpus map §5, §6 (P3).
 App doc: [../../../web/README.md](../../../web/README.md).
 
 | Gate item (§6) | State |

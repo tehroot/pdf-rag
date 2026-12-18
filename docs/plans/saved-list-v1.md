@@ -194,7 +194,7 @@ for the image. The accession in the export still finds the report.
 
 ## 5. Server sync, signed-in (phase 2; worker C, 2026-12-17, plan only)
 
-Facts read from main `9adf0c6`: the HTTP API has no JWT authorizer; the Lambda `pdf-rag-api` checks a Cognito token itself (`caller()`, owner key `u#<sub>`), as for the search-terms record. The table `pdf-rag-jobs` has one partition key `id` (string), on-demand, TTL attribute `ttl`. The user pool has **self sign-up off** and the Cognito **Essentials** plan: today only the owner and the members that the owner creates can sign in.
+Facts read from main `d98eccc`: the HTTP API has no JWT authorizer; the Lambda `pdf-rag-api` checks a Cognito token itself (`caller()`, owner key `u#<sub>`), as for the search-terms record. The table `pdf-rag-jobs` has one partition key `id` (string), on-demand, TTL attribute `ttl`. The user pool has **self sign-up off** and the Cognito **Essentials** plan: today only the owner and the members that the owner creates can sign in.
 
 ### 5.1 View: sync is not necessary for v1
 

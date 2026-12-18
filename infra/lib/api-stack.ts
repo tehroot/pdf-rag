@@ -42,7 +42,7 @@ export interface ApiStackProps extends StackProps {
  * holdS: search WAIT_S 8 s + 1 s; page and overlay PAGE_WAIT_S / OVERLAY_WAIT_S 2 s + the conflict
  * retries 0.6 s + margin; jobs and health only read (short runs: p90 0.16 s).
  * v1 (finding 16, limit 10): search 1/0.1/6, page 1/1/1, overlay 1/0.1/1, jobs 1/1/0.25,
- * health 1/0.2/0.25, sum 7.0 (rollback: the Api stack from 7223e57).
+ * health 1/0.2/0.25, sum 7.0 (rollback: the Api stack from b5f7d9d).
  */
 export const ROUTE_LIMITS: Record<string, { burst: number; rate: number; holdS: number }> = {
   'POST /api/search': { burst: 100, rate: 2, holdS: 9 }, // 118
