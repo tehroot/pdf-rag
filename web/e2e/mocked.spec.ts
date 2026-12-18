@@ -1753,6 +1753,56 @@ test.describe('return to the results', () => {
     })
   }
 
+  test('after a return to the results, the browser Back on /saved still restores its scroll', async ({
+    page,
+  }) => {
+    await mockApi(page, { search: [200, 'search-100.json'] })
+    // 40 saved pages: /saved is long enough to scroll
+    await page.addInitScript((doc) => {
+      const at = '2026-12-17T10:00:00.000Z'
+      const saved = Array.from({ length: 40 }, (_, i) => ({
+        kind: 'page',
+        doc_id: doc,
+        page: i + 1,
+        accession: null,
+        title: null,
+        query: null,
+        note: null,
+        saved_at: at,
+        changed_at: at,
+      }))
+      if (!localStorage.getItem('pdf-rag.saved'))
+        localStorage.setItem('pdf-rag.saved', JSON.stringify({ v: 1, saved, recent: [] }))
+    }, DOC)
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    // a return to the results first (the search page's own restore)
+    await page.goto('/?q=infrared&k=100')
+    await page.locator('[data-rank="1"]').getByRole('link').first().click()
+    await expect(page.getByRole('img', { name: /^Page / })).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('[data-rank="1"]')).toBeVisible()
+    expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto')
+
+    // then /saved in the same document (the header link): scroll, open a page, browser Back
+    await page.getByRole('link', { name: /^Saved/ }).click()
+    await expect(page.getByTestId('saved-row')).toHaveCount(40)
+    const link = page.getByRole('link', { name: 'Page 25', exact: true })
+    await link.scrollIntoViewIfNeeded()
+    const y = await page.evaluate(() => scrollY)
+    expect(y).toBeGreaterThan(500)
+    await link.click()
+    await expect(page.getByRole('img', { name: 'Page 25' })).toBeVisible()
+    // the reader is at the top of the page view
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.goBack()
+    await expect(page.getByTestId('saved-row')).toHaveCount(40)
+    // the browser restores the position (the late thumbnails can make it a little shorter)
+    await expect(link).toBeInViewport()
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(y / 2)
+    expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto')
+  })
+
   test('a pasted page link goes back with the query only', async ({ page }) => {
     await mockApi(page)
     await page.goto(`/page/${DOC}/4?rid=${search.request_id}&q=infrared`)
