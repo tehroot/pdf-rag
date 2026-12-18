@@ -641,12 +641,12 @@ PT5 (web) commits:
 
 | Commit | Content |
 |---|---|
-| 8a2c74e | names at zoom, pt= filter, score card, lazy CMPT/CMPS |
-| 9d3800a | the names layer after the first tiles |
-| 9180683 | names are subject terms only (mapbuild) |
-| 768daa7 | a type dot, theme colours, scaling with zoom, identical names once |
-| 2a334a1 | the Topics panel uses names.json |
-| 9c91749 | no local paths in the run scripts |
+| 5b6b302 | names at zoom, pt= filter, score card, lazy CMPT/CMPS |
+| 0bfd249 | the names layer after the first tiles |
+| ad33da2 | names are subject terms only (mapbuild) |
+| 9c10ec0 | a type dot, theme colours, scaling with zoom, identical names once |
+| 46f2749 | the Topics panel uses names.json |
+| 702debf | no local paths in the run scripts |
 
 G2 measurement: vite preview of the built app, Playwright, 1280×800, 5 runs per variant,
 on a local copy of g1 without the add-on (mapA) and with it (mapB).

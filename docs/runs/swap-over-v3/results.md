@@ -78,7 +78,7 @@ What: the `/embed_query` endpoint runs in a bounded thread pool (PR #73), so a q
 not stop the event loop. Effect on data: none (the query vectors only; no Qdrant write).
 
 Steps (07:44), as in the runbook: the rollback tag `pdf-rag-colpali-server:pre-e1`; the production
-clone to main by `git bundle` + `merge --ff-only` (`5273542`); a thin image (the old image + the new
+clone to main by `git bundle` + `merge --ff-only` (`2094d3a`); a thin image (the old image + the new
 `sidecar/src/`, no network); the 2 new variables; a config diff with only those 2 variables;
 recreate `colpali-server` alone with its own file set. The model was ready after 40 s. Only
 `pdf-rag-colpali` was recreated.
@@ -217,7 +217,7 @@ Budget 09:01 (the 6 alarms only). First scheduled heartbeat 09:05:03:
 The coordinator relayed the user's go. Worker C did not use the relay for a host write; the user
 typed "go s4" in worker C's window.
 
-Steps (17:09): build the `pdfrag_cloud` wheel and take the unit from main `9adf0c6`; copy both; check
+Steps (17:09): build the `pdfrag_cloud` wheel and take the unit from main `d98eccc`; copy both; check
 both sha256 values on the host; back up the unit (`.bak-2026-12-17-s4`);
 `pip install --no-index --no-deps --force-reinstall`; install the unit; `daemon-reload`; one
 restart at 17:09:16. Then wait one heartbeat period.
@@ -234,7 +234,7 @@ restart at 17:09:16. Then wait one heartbeat period.
 | API calls in 30 min | 32 (6 are heartbeats) | 34 |
 
 The worker writes no journal line per job. Count the traffic with the Lambda `Invocations` metric.
-Rollback: the unit backup (20 slots, `TasksMax` 64) and the wheel from `6593833`, the same steps.
+Rollback: the unit backup (20 slots, `TasksMax` 64) and the wheel from `2474b30`, the same steps.
 
 ## Open
 

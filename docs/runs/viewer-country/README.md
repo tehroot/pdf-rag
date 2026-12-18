@@ -1,6 +1,6 @@
 # Run: the viewer country in the query log (2026-12-17)
 
-Worker C, all times UTC. PR #90 (commit `c9bf8ce`, main `05963c2`). Each deploy ran on the user's
+Worker C, all times UTC. PR #90 (commit `169a280`, main `6f62a66`). Each deploy ran on the user's
 word in worker C's window.
 
 The user: "are we logging country of origin per query, I would like that if we could".
@@ -64,7 +64,7 @@ passed and was executed.
 
 ## Step 2: the C240 worker (18:55:31)
 
-The wheel from `05963c2`; the unit did not change (equal to main since S4), so no unit install. As
+The wheel from `6f62a66`; the unit did not change (equal to main since S4), so no unit install. As
 before: build, copy, sha256 check on the host, `pip install --no-index --no-deps --force-reinstall`,
 one restart.
 
@@ -76,8 +76,8 @@ one restart.
 | Search through the public API | — | 200, 2.24 s, 20 hits |
 | Newest log record (18:56:04) | — | `country: US`, `terms: terms-v1` |
 
-Rollback: the Api stack from `a28f238` (the Lambda without the country code), then the worker wheel
-from `9adf0c6`. Each side accepts the other version: an old worker ignores the attribute, and a new
+Rollback: the Api stack from `00b5249` (the Lambda without the country code), then the worker wheel
+from `d98eccc`. Each side accepts the other version: an old worker ignores the attribute, and a new
 worker writes `null` when the attribute is missing.
 
 ## Open

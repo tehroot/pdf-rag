@@ -1,6 +1,6 @@
 # Run: CI and AWS baseline preparation (worker C)
 
-Branch `infra/ci-aws-prep` (from `design/corpus-map-heatmap` at ff9df94). Started
+Branch `infra/ci-aws-prep` (from `design/corpus-map-heatmap` at ecbc2b3). Started
 2026-12-15. Plan references: corpus-map-heatmap-v1 §5, §5.2, §6 (shared AWS
 account rules); public-search-v1 §4.6, §7, §9, §12, §13.
 

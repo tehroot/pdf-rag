@@ -145,7 +145,7 @@ stateDiagram-v2
 - **S2:** two keys from `openssl rand -hex 32`, written by a script straight into `.env`
   (mode 600, owner `<user>`). No key on a command line, in a log, in the repo or in a
   message.
-- **S3:** the host repo moves from `ed6b314` to the new main (git bundle; the host key has no
+- **S3:** the host repo moves from `1f43a19` to the new main (git bundle; the host key has no
   GitHub access). `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml`.
 - **S4:** `docker compose up -d qdrant pdf-rag-http`.
 
@@ -166,7 +166,7 @@ stateDiagram-v2
 
 | Step | Result |
 |---|---|
-| A | host repo `/srv/pdf-rag` fast-forwarded `ed6b314` → `a70a40a` from a git bundle; `docker-compose.yml` unchanged |
+| A | host repo `/srv/pdf-rag` fast-forwarded `1f43a19` → `79f2313` from a git bundle; `docker-compose.yml` unchanged |
 | S0 | no Qdrant job; ingest queue empty; exact counts 2,012,201 / 934,834; both collections green (8 / 18 segments) |
 | S1–S3 | `.env` mode 600; two 64-hex keys (never printed); `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml`; `QDRANT_GRPC_PORT=127.0.0.1:6334` (user decision); root-only copies `/root/qdrant-keys.env`, `/root/p3-search-ro.env` |
 | S4 | 22:17:13 Qdrant recreated. **Incident:** Qdrant opens 6333 only after the collections load; the TCP healthcheck (`start_period` 20 s) marked it unhealthy after 80 s, and compose did not start `pdf-rag-http`. Recovery: unit `d12-s4b` waited for `/readyz` (200 at 22:22:05, load ≈ 5 min) and `healthy`, then started `pdf-rag-http` (22:22:06). Outage of Qdrant and `pdf-rag-http`: 22:17:12–22:22:06. Fix in the repo: `start_period` 15m + `start_interval` 5s on both Qdrant services |
@@ -240,8 +240,8 @@ add f32 reads; not measured.
 | H1 | `mdadm` 4.4 installed (`--no-install-recommends`: no MTA, so `mdmonitor` cannot send mail; open item). Guards by serial passed; ADATA `2L422LAE14UP` wiped (old `pftest` XFS); SN770 `24274K808533` had no signature. L2ARC drives not touched |
 | H2 | `/dev/md/pooled` (md127), RAID 1, metadata 1.2, internal bitmap, in `mdadm.conf`, initramfs updated. Resync about 100 min at about 158 MB/s (default md speed limits) |
 | H3 | XFS label `qdpooled` (an XFS label has 12 characters maximum: the first run stopped at `-L qdrant-pooled`), mounted at `/srv/qdrant-pooled` (`noatime,nofail`, fstab by UUID); udev rule `70-md-pooled-readahead.rules` sets read-ahead to 64 KiB (at 60 it ran before `63-md-raid-arrays.rules` sets `MD_NAME` and did not match); `mdcheck_start`/`mdcheck_continue` and `fstrim` timers active; 2 GiB direct read after a cache drop: 2.5 GB/s (during the resync) |
-| H4 | host repo `c8b8e25`; `.env`: `COMPOSE_PROFILES=pooled`, `QDRANT_POOLED_DATA_DIR=/srv/qdrant-pooled`; `qdrant-pooled` v1.19.2 started alone (`--no-deps`), ports 127.0.0.1:6335/6336; no key 401, full key 200, read-only PUT 403; main Qdrant untouched |
-| H5 | image `pdf-rag-pdf-rag-http:3288e39` built on the Mac (`buildx`, linux/amd64; the build first failed: `server-http/Dockerfile` missed `server-search/pom.xml` since P2, fixed in PR #19), loaded on the C240 (host id `sha256:05a4e4ef…`); previous image tagged `pre-h5-2026-12-15` (`sha256:2b526202d572…`); `QDRANT_POOLED_URL=http://qdrant-pooled:6333`, `INGEST_COLPALI_POOLED_WRITE=true`; only `pdf-rag-http` recreated (18 s down). Check 10/10: a probe ingest landed 3 points in both instances, pooled layout correct, `DELETE /kb` cleared both |
+| H4 | host repo `18ea92b`; `.env`: `COMPOSE_PROFILES=pooled`, `QDRANT_POOLED_DATA_DIR=/srv/qdrant-pooled`; `qdrant-pooled` v1.19.2 started alone (`--no-deps`), ports 127.0.0.1:6335/6336; no key 401, full key 200, read-only PUT 403; main Qdrant untouched |
+| H5 | image `pdf-rag-pdf-rag-http:3288e39` built on the Mac (`buildx`, linux/amd64; the build first failed: `server-http/Dockerfile` missed `server-search/pom.xml` since P2, fixed in PR #19), loaded on the C240 (host id `sha256:05a4e4ef…`); previous image tagged `pre-h5-2026-12-15` (`sha256:2b526202d572…`); `QDRANT_POOLED_URL=http://qdrant-pooled:6333`, `INGEST_COLPALI_POOLED_WRITE=true`; only `pdf-rag-http` recreated (18 s down). Check 10/10: a probe ingest landed 3 points in both instances, pooled layout correct, `DELETE /kb` cleared both (the tag is the id before the 2026-12-18 history rewrite; now `5e2c400`) |
 | H6 | resync ended 23:41 (the `md127` limit raised to 1 GB/s for the last 20 %, then back to the default). `create` + measurement: 86 points/s with one stream (≈ 3 h). Two bottlenecks removed: (1) `qdrant-pooled` built HNSW during the load (up to 22 cores): `indexing_threshold` 0 for the load; (2) the Python client was GIL-bound (8 threads = 100 % of one core): one process per UUID range (PRs #23, #24). 8 processes: 641 points/s; full run 00:26:45–00:50:01, 934,834 points; verify: exact counts equal, 1,000/1,000 sample points identical. Latency during the copy: warm 0.21 → 0.26 s. Then `indexing_threshold` 20,000 + `max_optimization_threads` 16; HNSW build 00:51–02:28 (≈ 98 min, 15–52 cores; a PATCH mid-build would cancel it, so no change) |
 | H7 | gates and decision: plan §4 ("H7 result and decision"). `.env`: `INGEST_COLPALI_SPLIT_QUERY=true`, `COLPALI_PREFETCH_HNSW_EF=384`; only `pdf-rag-http` recreated (02:57:30–02:57:42). Each MCP search makes one `points/query/batch` on the pooled instance and one rerank on the main one; 5 hits, no warnings. **Fallback test:** `qdrant-pooled` stopped: 3/3 searches answered (5 hits) with the warning `visual split query fell back to the single-instance path (pooled instance unavailable)`, 3.84–3.95 s each (normal 0.8–1.0 s; the extra ≈ 3 s is the split timeout); green again 11 s after `docker start`; then no warnings. RAM available 131 GB |
 
@@ -307,8 +307,8 @@ container from `server-search/Dockerfile` and the overlay `docker-compose.public
 
 | Item | Result |
 |---|---|
-| Image | `pdf-rag-server-search:3055307` built on the Mac (CI's first `docker (server-search)` build also passed, 2 min 19 s); host id `sha256:7463f5f8…`, label rev `3055307fc3fe` |
-| Host | repo `3055307`; `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml:docker-compose.public.yml`, `SEARCH_INDEX_GENERATION=dtic_archive-2026-12-16`; `/tank/map/current` = `g1` (read only); `pdf-rag-http` uses the same sidecar and embedder URLs as the overlay |
+| Image | `pdf-rag-server-search:3055307` built on the Mac (CI's first `docker (server-search)` build also passed, 2 min 19 s); host id `sha256:7463f5f8…`, label rev `3055307fc3fe` (ids before the 2026-12-18 history rewrite; now `209b4d8`) |
+| Host | repo `209b4d8`; `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.auth.yml:docker-compose.public.yml`, `SEARCH_INDEX_GENERATION=dtic_archive-2026-12-16`; `/tank/map/current` = `g1` (read only); `pdf-rag-http` uses the same sidecar and embedder URLs as the overlay |
 | Cutover | `p3-search-dev` stopped 03:37:58; `pdf-rag-server-search` ready 03:38:05 (7 s); no other container touched |
 | Key | `SEARCH_QDRANT_API_KEY` = the read-only key (hash match); `QDRANT_API_KEY` blank |
 | Gates | **PASS 7/7**: `/healthz` ready, `map_generation` g1, `split_query` on, generation; a search: fusion, 5 hits, 0 warnings; top-level fields = `SearchResponseInternal`, hit fields = `Hit`, all hits with map positions; page route 200 PNG (252 KB at w=512) |
@@ -338,8 +338,8 @@ container from `server-search/Dockerfile` and the overlay `docker-compose.public
 
 ### Deploy
 
-Both images from main `e4880ba` (5b depth, PR #31; the probe-Error fix, PR #28), built on the
-Mac, loaded on the C240; previous images tagged `:pre-e4880ba`. Each container recreated alone:
+Both images from main `e08dcdb` (5b depth, PR #31; the probe-Error fix, PR #28), built on the
+Mac, loaded on the C240; previous images tagged `:pre-e4880ba` (the id before the 2026-12-18 history rewrite). Each container recreated alone:
 `server-search` 04:21:15–04:21:21 (host image `sha256:d65c3a9d…`), `pdf-rag-http` 04:21:21–04:21:28
 (`sha256:ca97f9ab…`). The Qdrant containers were not touched. `server-search` takes the depth caps
 from its own config (visual pages 200 on the split path, 20 on the single path, prefetch 400,

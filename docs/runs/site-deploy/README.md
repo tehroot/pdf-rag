@@ -1,6 +1,6 @@
 # Run: public site deploy (S3 + CloudFront, Cognito domain, release workflows)
 
-Branch `infra/site-deploy` (from `main` at 7d389c6). Started 2026-12-15 by worker C.
+Branch `infra/site-deploy` (from `main` at 5103384). Started 2026-12-15 by worker C.
 Decision D1 is closed: AWS edge (S3 + CloudFront), Cloudflare = DNS only. The model is
 tehroot/roman_imagery_pipeline (`infra/README.md` §4a–§6, `skymap-release.yml`,
 `cicd.yaml`), read only. Reference for the stacks: [infra/README.md](../../../infra/README.md).

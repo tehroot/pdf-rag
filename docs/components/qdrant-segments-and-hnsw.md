@@ -474,7 +474,7 @@ reads for candidates the cache has not seen.
   for every future merge; revisit if concurrent load demands it.
 - The service now sets `hnsw_ef` on its prefetch stages:
   `COLPALI_PREFETCH_HNSW_EF`, default 256, with 128 as the setting under
-  heavy concurrency (commit 77ecbf3). Measured at 18 segments, top-1 is
+  heavy concurrency (commit 6ced779). Measured at 18 segments, top-1 is
   exact from 128 up and recall@50 is 0.98 at 128, 0.99 at 256, 0.997 at
   512; each doubling halves the misses and doubles the CPU.
 - Copy back to the mirrors as a fresh dataset (`zfs send` at about
