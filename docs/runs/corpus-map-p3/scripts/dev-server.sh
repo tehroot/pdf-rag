@@ -12,7 +12,7 @@
 # The Mac reaches it through an ssh tunnel (web/README.md).
 # Map: a PRIVATE map root $D/map (symlink g1 -> /tank/map/g1 + its own current file);
 # /tank/map/current is the operator's step and is never written here.
-D=/home/<user>/p3-dev
+D=$(dirname "$(readlink -f "$0")")   # the work folder: this script is copied into it
 exec env QDRANT_URL=http://127.0.0.1:6333 QDRANT_API_KEY=' ' EMBED_API_KEY=' ' OPEN_WEBUI_API_KEY=' ' \
     EMBED_BASE_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=bge-small-en-v1.5 \
     COLPALI_SIDECAR_URL=http://127.0.0.1:8090 INGEST_PAGE_STORE_ROOT=/tank/page-images \

@@ -6,7 +6,8 @@
 # The build does not write /tank/map/current.
 set -eu
 W=/tank/map/work/g1
-M=/home/<user>/map-work/mapbuild/.venv/bin/mapbuild
+H=$(dirname "$(readlink -f "$0")")   # the work folder: this script is copied into it
+M=$H/mapbuild/.venv/bin/mapbuild
 LOG=$W/run_g1_cpu.log
 exec >>"$LOG" 2>&1
 export OMP_NUM_THREADS=48 NUMBA_NUM_THREADS=48 OPENBLAS_NUM_THREADS=48
