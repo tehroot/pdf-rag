@@ -24,6 +24,7 @@ sequence instead of grid-pooling (see ``pooling.bucket_pool``).
 from __future__ import annotations
 
 import logging
+import os
 import threading
 
 from typing import TYPE_CHECKING, Any
@@ -86,9 +87,10 @@ class TomoroColQwen3Handle:
         self._gpu_lock = threading.Lock()
         self._fast_attn: VarlenFastPath | None = None
         self._compile: PageCompile | None = None
+        self._active_compile_kind: str = "off"
         if cfg.fast_attn == "varlen":
             self._enable_varlen_fast_attn()
-        elif cfg.compile == "text":
+        elif cfg.compile != "off":
             self._compile_text_layers()
 
     @property
@@ -105,9 +107,11 @@ class TomoroColQwen3Handle:
 
     @property
     def compile_mode(self) -> str:
-        """What page batches use now: "text", or "off" (not set, or fell back)."""
+        """What page batches use now: "text", "all", or "off" (not set, or fell back)."""
+        if self._fast_attn is not None and self._fast_attn.compile_enabled:
+            return self._active_compile_kind
         if self._compile is not None and self._compile.enabled:
-            return "text"
+            return self._active_compile_kind
         return "off"
 
     @property
@@ -116,6 +120,11 @@ class TomoroColQwen3Handle:
         if self._fast_attn is not None and self._fast_attn.enabled:
             return "varlen"
         return "off"
+
+    def _configure_inductor_cache(self) -> None:
+        if self._cfg.compile_cache_dir:
+            os.environ["TORCHINDUCTOR_FX_GRAPH_CACHE"] = "1"
+            os.environ["TORCHINDUCTOR_CACHE_DIR"] = self._cfg.compile_cache_dir
 
     def _enable_varlen_fast_attn(self) -> None:
         import torch
@@ -129,24 +138,44 @@ class TomoroColQwen3Handle:
         if not hasattr(torch.ops.aten, "_flash_attention_forward"):
             log.warning("PyTorch lacks aten._flash_attention_forward; eager code continues")
             return
-        self._fast_attn = VarlenFastPath(self._model)
-        log.info("enabled varlen fast attention on %s (no compile)", self._device)
+
+        compile_text_fn = None
+        compile_vision_fn = None
+        if self._cfg.compile in ("text", "all"):
+            self._configure_inductor_cache()
+            torch._dynamo.config.cache_size_limit = max(16, torch._dynamo.config.cache_size_limit)
+            compile_text_fn = lambda f: torch.compile(f, dynamic=True)
+            if self._cfg.compile == "all":
+                compile_vision_fn = lambda f: torch.compile(f, dynamic=True)
+            self._active_compile_kind = self._cfg.compile
+
+        self._fast_attn = VarlenFastPath(
+            self._model,
+            compile_text_fn=compile_text_fn,
+            compile_vision_fn=compile_vision_fn,
+        )
+        self._warm_up(full=compile_text_fn is not None)
 
     def _compile_text_layers(self) -> None:
         import torch
 
         if not self._device.startswith("cuda"):
-            log.warning("COLPALI_COMPILE=text needs CUDA; device is %s, eager code continues", self._device)
+            log.warning("COLPALI_COMPILE=%s needs CUDA; device is %s, eager code continues", self._cfg.compile, self._device)
             return
+        if self._cfg.compile == "all":
+            log.warning("COLPALI_COMPILE=all without COLPALI_FAST_ATTN=varlen compiles text layers only")
+        self._configure_inductor_cache()
+        torch._dynamo.config.cache_size_limit = max(16, torch._dynamo.config.cache_size_limit)
         text = self._model.vlm.model.language_model
         # Nothing here generates text. The cache only copies keys and values per layer.
         text.config.use_cache = False
         # dynamic=True: one set of kernels for all page sizes. Without it each new size
         # compiles again, and torch stops compiling after a few sizes.
         self._compile = PageCompile(text.layers, lambda f: torch.compile(f, dynamic=True))
-        self._warm_up()
+        self._active_compile_kind = "text"
+        self._warm_up(full=True)
 
-    def _warm_up(self) -> None:
+    def _warm_up(self, *, full: bool = True) -> None:
         """Compile before the sidecar reports ready: one page, equal sizes, mixed sizes."""
         import time
 
@@ -154,10 +183,20 @@ class TomoroColQwen3Handle:
 
         tall, wide, square = ((1275, 1650), (1650, 1275), (1275, 1275))
         n = max(2, self._cfg.max_batch_size)
+        shapes = (
+            ([tall], [tall] * n, [tall, wide], [tall, square] * (n // 2), [tall, square])
+            if full
+            else ([tall, wide],)
+        )
         t0 = time.monotonic()
-        for sizes in ([tall], [tall] * n, [tall, wide], [tall, square] * (n // 2), [tall, square]):
+        for sizes in shapes:
             self._page_embeddings([Image.new("RGB", s, "white") for s in sizes])
-        log.info("compiled text layers: %s, warm-up %.1f s", self.compile_mode, time.monotonic() - t0)
+        log.info(
+            "page path ready: fast_attn=%s compile=%s warm-up=%.1f s",
+            self.fast_attn_mode,
+            self.compile_mode,
+            time.monotonic() - t0,
+        )
 
     def _page_embeddings(self, images: list["Image"]) -> Any:
         """Forward of one page batch; compiled when the setting is on."""

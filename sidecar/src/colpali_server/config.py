@@ -50,9 +50,14 @@ class Settings(BaseSettings):
     # vision loops without installing flash-attn or gcc. "off": standard transformers path.
     fast_attn: Literal["off", "varlen"] = "off"
     # "text": run page batches through torch.compile'd text layers (tomoro handle on CUDA
-    # only; needs a C compiler in the image). Page vectors change within the noise of the
-    # batch size; query vectors do not change. "off": eager code, the vectors of old pages.
-    compile: Literal["off", "text"] = "off"
+    # only; needs a C compiler in the image). With COLPALI_FAST_ATTN=varlen, compiles the
+    # packed 2D text decoder layers alongside bit-exact Triton vision RoPE (+40% GPU speed,
+    # 1.000 mixed-index top-10 agreement). "all": also compiles vision blocks (for new
+    # indexes; slightly higher vector drift). "off": eager code.
+    compile: Literal["off", "text", "all"] = "off"
+    # Optional persistent disk cache for torch.compile Inductor artifacts so replica
+    # restarts skip recompilation (sets TORCHINDUCTOR_CACHE_DIR + FX_GRAPH_CACHE=1).
+    compile_cache_dir: str = ""
 
     # HTTP server bind
     host: str = "0.0.0.0"

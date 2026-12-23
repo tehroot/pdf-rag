@@ -67,8 +67,17 @@ def test_setting_is_off_by_default_and_checked(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("COLPALI_COMPILE", "text")
     assert Settings().compile == "text"
     monkeypatch.setenv("COLPALI_COMPILE", "all")
+    assert Settings().compile == "all"
+    monkeypatch.setenv("COLPALI_COMPILE", "invalid")
     with pytest.raises(ValueError):
         Settings()
+
+
+def test_compile_cache_dir_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("COLPALI_COMPILE_CACHE_DIR", raising=False)
+    assert Settings().compile_cache_dir == ""
+    monkeypatch.setenv("COLPALI_COMPILE_CACHE_DIR", "/cache/inductor")
+    assert Settings().compile_cache_dir == "/cache/inductor"
 
 
 def test_info_reports_the_real_state(client: TestClient) -> None:

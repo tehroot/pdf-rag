@@ -61,12 +61,13 @@ either form per field, so sidecar and ingest service roll independently.
 
 ## Concurrency
 
-The `/embed_pages` handler runs synchronously on the event loop. The process
-serves one batch at a time, and no other endpoint answers during a batch —
-`/healthz` included. Consequences: a health probe must allow more time than
-one batch (`docker-compose.yml` sets the healthcheck `timeout` to 40 s), and
-throughput scales by adding replicas, not by raising concurrency in one
-process.
+Both `/embed_pages` and `/embed_query` run in bounded thread pools off the
+event loop (`COLPALI_PAGE_CONCURRENCY` and `COLPALI_QUERY_CONCURRENCY`, both
+default `1`), so `/healthz` and `/info` stay responsive even during heavy
+batches. On CUDA/MPS, the model handle serializes the GPU forward pass with a
+per-handle lock while allowing `COLPALI_PAGE_CONCURRENCY=2` to overlap the next
+batch's PNG decode and image preprocessing (and the previous batch's pooling
+and serialization) with the active GPU forward.
 
 ## Running locally
 
@@ -106,7 +107,10 @@ All via environment variables:
 | `COLPALI_POOL_GRID` | `32` | The patch-grid side used for row/col pooling. |
 | `COLPALI_MAX_VISUAL_TOKENS` | `1280` | Visual-token cap per page for Qwen3-VL-class (tomoro) models; ignored by colpali-engine models. |
 | `COLPALI_ATTN_IMPL` | `sdpa` | Attention implementation for `trust_remote_code` models. |
-| `COLPALI_COMPILE` | `off` | `text` = page batches use compiled text layers (tomoro models on CUDA only). About 20 % faster on an A100; page vectors change slightly, query vectors do not. `/info` shows the real state. See `../docs/improvements/colpali-compiled-text-layers.md`. |
+| `COLPALI_FAST_ATTN` | `off` | `varlen` = zero-dependency packed varlen FlashAttention-2 (`aten._flash_attention_forward`) + bit-exact non-FMA Triton vision QKV/RoPE (tomoro models on CUDA only). Eliminates mixed-batch `fmha_cutlassF` fallback and vision split loops; `/info` reports the real state. |
+| `COLPALI_COMPILE` | `off` | `text` = compiled text decoder layers (`all` = also vision blocks, for new indexes only). Best paired with `COLPALI_FAST_ATTN=varlen` (+40 % GPU speed, 1.000 mixed top-10 agreement on an A100). `/info` shows the real state. |
+| `COLPALI_COMPILE_CACHE_DIR` | (empty) | Optional persistent directory for PyTorch Inductor cache (`TORCHINDUCTOR_CACHE_DIR`) so restarts skip recompilation. |
+| `COLPALI_PAGE_CONCURRENCY` | `1` | Bounded thread-pool size for `/embed_pages` off the event loop (keeps `/healthz` responsive; `2` overlaps CPU image prep/postprocessing with the GPU forward). |
 | `COLPALI_HOST` | `0.0.0.0` | Bind host. |
 | `COLPALI_PORT` | `8090` | Bind port. |
 
