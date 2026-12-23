@@ -7,10 +7,12 @@
 # cu12.8 covers SM 7.0-12.0 (A4500 = SM 8.6 native).
 FROM pytorch/pytorch:2.8.0-cuda12.8-cudnn9-runtime AS base
 
-# A few small system bits not in the pytorch base image.
+# A few small system bits not in the pytorch base image. gcc and libc6-dev are for
+# COLPALI_COMPILE=text: torch.compile builds a small helper at run time.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libgl1 \
         libglib2.0-0 \
+        gcc libc6-dev \
         && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

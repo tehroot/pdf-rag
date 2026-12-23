@@ -66,6 +66,7 @@ See [components/visual-dataflow.md](components/visual-dataflow.md).
 | [plans/c240-monitoring-v1.md](plans/c240-monitoring-v1.md) | Monitoring of the C240: design, access and rollback. The dashboards and exporters are in the private repository `tehroot/pdf-ingest-grafana-dashboards`. Done 2026-12-17. |
 | [improvements/](improvements/) | Distributed ingest and bulk-load mode: trial on big-dumb and design draft. In review. |
 | [plans/sidecar-throughput-v1.md](plans/sidecar-throughput-v1.md) | Per-replica sidecar throughput: numpy + orjson post-processing (done), binary wire encodings `f32b64` / `f16b64` (done), Qdrant gRPC upsert outcome (done), thread-pool overlap and FlashAttention-2 (not started). |
+| [improvements/colpali-compiled-text-layers.md](improvements/colpali-compiled-text-layers.md) | Proposal: `torch.compile` for the text layers of the ColPali sidecar (`COLPALI_COMPILE`), +21 % to +25 % on an A100. For review. |
 | [plans/gpu-text-embedder-v1.md](plans/gpu-text-embedder-v1.md) | llama-server on the GPU, sidecar VRAM headroom (`PYTORCH_CUDA_ALLOC_CONF`), per-document locks, visual-queue stop/resume semantics. Done 2026-09-17. |
 
 ## Tool surface (what an agent sees)

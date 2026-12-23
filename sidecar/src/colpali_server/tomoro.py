@@ -23,11 +23,15 @@ sequence instead of grid-pooling (see ``pooling.bucket_pool``).
 
 from __future__ import annotations
 
+import logging
 import threading
 
 from typing import TYPE_CHECKING, Any
 
 from .config import Settings
+from .page_compile import PageCompile
+
+log = logging.getLogger("colpali_server")
 
 # One lock per process: the query path of the handle shares one tokenizer.
 _TOKENIZER_LOCK = threading.Lock()
@@ -71,6 +75,9 @@ class TomoroColQwen3Handle:
             device_map=self._device,
         ).eval()
         self._vector_dim = _detect_dim(self._model)
+        self._compile: PageCompile | None = None
+        if cfg.compile == "text":
+            self._compile_text_layers()
 
     @property
     def model_name(self) -> str:
@@ -84,28 +91,67 @@ class TomoroColQwen3Handle:
     def device(self) -> str:
         return self._device
 
-    def embed_images(self, images: list["Image"]) -> list[list[list[float]]]:
+    @property
+    def compile_mode(self) -> str:
+        """What page batches use now: "text", or "off" (not set, or fell back)."""
+        return "text" if self._compile is not None and self._compile.enabled else "off"
+
+    def _compile_text_layers(self) -> None:
         import torch
 
-        if not images:
-            return []
+        if not self._device.startswith("cuda"):
+            log.warning("COLPALI_COMPILE=text needs CUDA; device is %s, eager code continues", self._device)
+            return
+        text = self._model.vlm.model.language_model
+        # Nothing here generates text. The cache only copies keys and values per layer.
+        text.config.use_cache = False
+        # dynamic=True: one set of kernels for all page sizes. Without it each new size
+        # compiles again, and torch stops compiling after a few sizes.
+        self._compile = PageCompile(text.layers, lambda f: torch.compile(f, dynamic=True))
+        self._warm_up()
+
+    def _warm_up(self) -> None:
+        """Compile before the sidecar reports ready: one page, equal sizes, mixed sizes."""
+        import time
+
+        from PIL import Image
+
+        tall, wide, square = ((1275, 1650), (1650, 1275), (1275, 1275))
+        n = max(2, self._cfg.max_batch_size)
+        t0 = time.monotonic()
+        for sizes in ([tall], [tall] * n, [tall, wide], [tall, square] * (n // 2), [tall, square]):
+            self._page_embeddings([Image.new("RGB", s, "white") for s in sizes])
+        log.info("compiled text layers: %s, warm-up %.1f s", self.compile_mode, time.monotonic() - t0)
+
+    def _page_embeddings(self, images: list["Image"]) -> Any:
+        """Forward of one page batch; compiled when the setting is on."""
+        import torch
+
         batch = self._processor.process_images(images=images).to(self._device)
         with torch.no_grad():
-            out = self._model(**batch)
-        return _embeddings_of(out).detach().to("cpu").float().tolist()
+            if self._compile is not None and self._compile.enabled:
+                try:
+                    with self._compile.pages():
+                        return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
+                except torch.OutOfMemoryError:
+                    raise  # not a compiler fault; the client retries
+                except Exception as e:  # a compiler fault must not stop the ingest
+                    self._compile.disable(f"{type(e).__name__}: {str(e)[:300]}")
+            return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
+
+    def embed_images(self, images: list["Image"]) -> list[list[list[float]]]:
+        if not images:
+            return []
+        return self._page_embeddings(images).tolist()
 
     def embed_images_array(self, images: list["Image"]):
         """``(batch, tokens, dim)`` float32 numpy array; ONE device-to-host
         copy, no ``tolist()``. Same values as ``embed_images``."""
         import numpy as np
-        import torch
 
         if not images:
             return np.zeros((0, 0, 0), dtype=np.float32)
-        batch = self._processor.process_images(images=images).to(self._device)
-        with torch.no_grad():
-            out = self._model(**batch)
-        return _embeddings_of(out).detach().to("cpu").float().numpy()
+        return self._page_embeddings(images).numpy()
 
     def embed_query(self, query: str) -> list[list[float]]:
         import torch

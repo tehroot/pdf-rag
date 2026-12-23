@@ -106,6 +106,7 @@ All via environment variables:
 | `COLPALI_POOL_GRID` | `32` | The patch-grid side used for row/col pooling. |
 | `COLPALI_MAX_VISUAL_TOKENS` | `1280` | Visual-token cap per page for Qwen3-VL-class (tomoro) models; ignored by colpali-engine models. |
 | `COLPALI_ATTN_IMPL` | `sdpa` | Attention implementation for `trust_remote_code` models. |
+| `COLPALI_COMPILE` | `off` | `text` = page batches use compiled text layers (tomoro models on CUDA only). About 20 % faster on an A100; page vectors change slightly, query vectors do not. `/info` shows the real state. See `../docs/improvements/colpali-compiled-text-layers.md`. |
 | `COLPALI_HOST` | `0.0.0.0` | Bind host. |
 | `COLPALI_PORT` | `8090` | Bind port. |
 

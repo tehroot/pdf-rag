@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -42,6 +44,10 @@ class Settings(BaseSettings):
     # Attention implementation for trust_remote_code models: "sdpa" works
     # everywhere; "flash_attention_2" is faster but needs flash-attn installed.
     attn_impl: str = "sdpa"
+    # "text": run page batches through torch.compile'd text layers (tomoro handle on CUDA
+    # only; needs a C compiler in the image). Page vectors change within the noise of the
+    # batch size; query vectors do not change. "off": eager code, the vectors of old pages.
+    compile: Literal["off", "text"] = "off"
 
     # HTTP server bind
     host: str = "0.0.0.0"

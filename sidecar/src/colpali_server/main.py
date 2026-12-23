@@ -125,6 +125,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
                 max_batch_size=cfg.max_batch_size,
                 device=handle.device,
                 encodings=list(ENCODINGS),
+                compile=getattr(handle, "compile_mode", "off"),
             )
         # Pre-load fallback: report configured values; vector_dim is a guess.
         return InfoResponse(
