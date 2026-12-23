@@ -23,11 +23,17 @@ sequence instead of grid-pooling (see ``pooling.bucket_pool``).
 
 from __future__ import annotations
 
+import logging
+import os
 import threading
 
 from typing import TYPE_CHECKING, Any
 
 from .config import Settings
+from .page_compile import PageCompile
+from .tomoro_kernels import VarlenFastPath
+
+log = logging.getLogger("colpali_server")
 
 # One lock per process: the query path of the handle shares one tokenizer.
 _TOKENIZER_LOCK = threading.Lock()
@@ -70,7 +76,22 @@ class TomoroColQwen3Handle:
             trust_remote_code=True,
             device_map=self._device,
         ).eval()
+        # Retrieval never generates text; disabling the KV cache is bit-identical and
+        # avoids allocating ~0.9-3.3 GB of transient cache tensors per batch.
+        lm = getattr(getattr(getattr(self._model, "vlm", None), "model", None), "language_model", None)
+        if lm is not None and hasattr(lm, "config"):
+            lm.config.use_cache = False
         self._vector_dim = _detect_dim(self._model)
+        # Serializes GPU forward calls across threads (page_concurrency > 1 and
+        # concurrent /embed_pages + /embed_query on a shared GPU handle).
+        self._gpu_lock = threading.Lock()
+        self._fast_attn: VarlenFastPath | None = None
+        self._compile: PageCompile | None = None
+        self._active_compile_kind: str = "off"
+        if cfg.fast_attn == "varlen":
+            self._enable_varlen_fast_attn()
+        elif cfg.compile != "off":
+            self._compile_text_layers()
 
     @property
     def model_name(self) -> str:
@@ -84,36 +105,150 @@ class TomoroColQwen3Handle:
     def device(self) -> str:
         return self._device
 
-    def embed_images(self, images: list["Image"]) -> list[list[list[float]]]:
+    @property
+    def compile_mode(self) -> str:
+        """What page batches use now: "text", "all", or "off" (not set, or fell back)."""
+        if self._fast_attn is not None and self._fast_attn.compile_enabled:
+            return self._active_compile_kind
+        if self._compile is not None and self._compile.enabled:
+            return self._active_compile_kind
+        return "off"
+
+    @property
+    def fast_attn_mode(self) -> str:
+        """Active fast-attention path for page batches: "varlen" or "off"."""
+        if self._fast_attn is not None and self._fast_attn.enabled:
+            return "varlen"
+        return "off"
+
+    def _configure_inductor_cache(self) -> None:
+        if self._cfg.compile_cache_dir:
+            os.environ["TORCHINDUCTOR_FX_GRAPH_CACHE"] = "1"
+            os.environ["TORCHINDUCTOR_CACHE_DIR"] = self._cfg.compile_cache_dir
+
+    def _enable_varlen_fast_attn(self) -> None:
         import torch
 
+        if not self._device.startswith("cuda"):
+            log.warning("COLPALI_FAST_ATTN=varlen needs CUDA; device is %s, eager code continues", self._device)
+            return
+        if self._dtype not in (torch.bfloat16, torch.float16):
+            log.warning("COLPALI_FAST_ATTN=varlen needs bf16/fp16; dtype is %s, eager code continues", self._dtype)
+            return
+        if not hasattr(torch.ops.aten, "_flash_attention_forward"):
+            log.warning("PyTorch lacks aten._flash_attention_forward; eager code continues")
+            return
+
+        compile_text_fn = None
+        compile_vision_fn = None
+        if self._cfg.compile in ("text", "all"):
+            self._configure_inductor_cache()
+            torch._dynamo.config.cache_size_limit = max(16, torch._dynamo.config.cache_size_limit)
+            compile_text_fn = lambda f: torch.compile(f, dynamic=True)
+            if self._cfg.compile == "all":
+                compile_vision_fn = lambda f: torch.compile(f, dynamic=True)
+            self._active_compile_kind = self._cfg.compile
+
+        self._fast_attn = VarlenFastPath(
+            self._model,
+            compile_text_fn=compile_text_fn,
+            compile_vision_fn=compile_vision_fn,
+        )
+        self._warm_up(full=compile_text_fn is not None)
+
+    def _compile_text_layers(self) -> None:
+        import torch
+
+        if not self._device.startswith("cuda"):
+            log.warning("COLPALI_COMPILE=%s needs CUDA; device is %s, eager code continues", self._cfg.compile, self._device)
+            return
+        if self._cfg.compile == "all":
+            log.warning("COLPALI_COMPILE=all without COLPALI_FAST_ATTN=varlen compiles text layers only")
+        self._configure_inductor_cache()
+        torch._dynamo.config.cache_size_limit = max(16, torch._dynamo.config.cache_size_limit)
+        text = self._model.vlm.model.language_model
+        # Nothing here generates text. The cache only copies keys and values per layer.
+        text.config.use_cache = False
+        # dynamic=True: one set of kernels for all page sizes. Without it each new size
+        # compiles again, and torch stops compiling after a few sizes.
+        self._compile = PageCompile(text.layers, lambda f: torch.compile(f, dynamic=True))
+        self._active_compile_kind = "text"
+        self._warm_up(full=True)
+
+    def _warm_up(self, *, full: bool = True) -> None:
+        """Compile before the sidecar reports ready: one page, equal sizes, mixed sizes."""
+        import time
+
+        from PIL import Image
+
+        tall, wide, square = ((1275, 1650), (1650, 1275), (1275, 1275))
+        n = max(2, self._cfg.max_batch_size)
+        shapes = (
+            ([tall], [tall] * n, [tall, wide], [tall, square] * (n // 2), [tall, square])
+            if full
+            else ([tall, wide],)
+        )
+        t0 = time.monotonic()
+        for sizes in shapes:
+            self._page_embeddings([Image.new("RGB", s, "white") for s in sizes])
+        log.info(
+            "page path ready: fast_attn=%s compile=%s warm-up=%.1f s",
+            self.fast_attn_mode,
+            self.compile_mode,
+            time.monotonic() - t0,
+        )
+
+    def _page_embeddings(self, images: list["Image"]) -> Any:
+        """Forward of one page batch; compiled when the setting is on."""
+        import torch
+
+        # Guard tokenizer access inside process_images when page_concurrency > 1 or
+        # /embed_query runs concurrently, while leaving PIL decode and GPU forward unlocked.
+        with _TOKENIZER_LOCK:
+            batch_cpu = self._processor.process_images(images=images)
+        with self._gpu_lock:
+            batch = batch_cpu.to(self._device)
+            with torch.no_grad():
+                fast = self._fast_attn if (self._fast_attn is not None and self._fast_attn.enabled) else self._compile
+                if fast is not None and fast.enabled:
+                    try:
+                        with fast.pages():
+                            return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
+                    except torch.OutOfMemoryError:
+                        raise  # not a kernel/compiler fault; the client retries
+                    except Exception as e:  # a kernel/compiler fault must not stop the ingest
+                        fast.disable(f"{type(e).__name__}: {str(e)[:300]}")
+                return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
+
+    def embed_images(self, images: list["Image"]) -> list[list[list[float]]]:
         if not images:
             return []
-        batch = self._processor.process_images(images=images).to(self._device)
-        with torch.no_grad():
-            out = self._model(**batch)
-        return _embeddings_of(out).detach().to("cpu").float().tolist()
+        return self._page_embeddings(images).tolist()
 
     def embed_images_array(self, images: list["Image"]):
         """``(batch, tokens, dim)`` float32 numpy array; ONE device-to-host
         copy, no ``tolist()``. Same values as ``embed_images``."""
         import numpy as np
-        import torch
 
         if not images:
             return np.zeros((0, 0, 0), dtype=np.float32)
-        batch = self._processor.process_images(images=images).to(self._device)
-        with torch.no_grad():
-            out = self._model(**batch)
-        return _embeddings_of(out).detach().to("cpu").float().numpy()
+        return self._page_embeddings(images).numpy()
 
     def embed_query(self, query: str) -> list[list[float]]:
         import torch
 
-        # The tokenizer is not safe for parallel use (fast tokenizers: "Already borrowed");
-        # the forward pass is. Lock only the tokenizer step (query_concurrency > 1).
+        # The tokenizer is not safe for parallel use (fast tokenizers: "Already borrowed").
+        # On CPU, parallel query forwards scale across cores (query_concurrency > 1); on GPU,
+        # serialize the forward with _gpu_lock so concurrent pages/queries do not race on
+        # shared model state (e.g. Qwen3VLModel.rope_deltas) or GPU memory.
         with _TOKENIZER_LOCK:
             batch = self._processor.process_texts(texts=[query])
+        if self._device.startswith("cuda") or self._device == "mps":
+            with self._gpu_lock:
+                batch = batch.to(self._device)
+                with torch.no_grad():
+                    out = self._model(**batch)
+                return _embeddings_of(out).detach().to("cpu").float().tolist()[0]
         batch = batch.to(self._device)
         with torch.no_grad():
             out = self._model(**batch)

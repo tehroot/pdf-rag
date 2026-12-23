@@ -412,6 +412,7 @@ only (not in the properties file); set them as system properties or env vars
 | `ingest.colpali.sidecar-url` | `http://localhost:8090` | from `COLPALI_SIDECAR_URL` |
 | `ingest.colpali.render-dpi` | `150` | PDFBox render quality |
 | `ingest.colpali.batch-size` | `8` | from `COLPALI_BATCH_SIZE`; client-side batch for `/embed_pages`; must be ≤ the sidecar's `COLPALI_MAX_BATCH_SIZE` |
+| `ingest.colpali.page-window` | `24` | from `COLPALI_PAGE_WINDOW`; pages that a worker renders, embeds and stores as one group. Bounds the memory of a job. Use a multiple of the batch size; `0` = the whole document in one group |
 | `ingest.colpali.wire-encoding` | `f32b64` | `encoding` field sent on `/embed_pages`: `json` (lists of numbers), `f32b64` (base64 little-endian float32, bit-identical to json), `f16b64` (float16). The client decodes a JSON array or a base64 string per field, so an older sidecar that ignores the field still works. |
 | `ingest.page_store.impl` | `filesystem` | v1 only |
 | `ingest.page_store.root` | `${user.home}/.pdf-rag-ingest/page-images` | from `INGEST_PAGE_STORE_ROOT` |

@@ -24,15 +24,24 @@ def bucket_pool_np(embedding: np.ndarray, n_buckets: int = 32, strided: bool = F
     n_tokens = int(embedding.shape[0])
     if n_tokens == 0 or n_tokens <= n_buckets:
         return np.asarray(embedding, dtype=np.float32)
-    idx = np.arange(n_tokens)
+    arr = embedding.astype(np.float64, copy=False)
     if strided:
-        bucket = idx % n_buckets
-    else:
-        bucket = np.minimum(idx * n_buckets // n_tokens, n_buckets - 1)
-    dim = embedding.shape[1]
-    sums = np.zeros((n_buckets, dim), dtype=np.float64)
-    np.add.at(sums, bucket, embedding.astype(np.float64, copy=False))
-    counts = np.bincount(bucket, minlength=n_buckets).astype(np.float64)
+        # idx % n_buckets: reshape the full stripes and add the trailing partial stripe.
+        full_rows, rem = divmod(n_tokens, n_buckets)
+        dim = arr.shape[1]
+        sums = arr[: full_rows * n_buckets].reshape(full_rows, n_buckets, dim).sum(axis=0)
+        if rem:
+            sums[:rem] += arr[full_rows * n_buckets :]
+        counts = np.full(n_buckets, full_rows, dtype=np.float64)
+        if rem:
+            counts[:rem] += 1.0
+        return (sums / counts[:, None]).astype(np.float32)
+    # Contiguous buckets: bucket(i) = i * n_buckets // n_tokens. Because n_tokens > n_buckets,
+    # start[b] = ceil(b * n_tokens / n_buckets) is strictly increasing and every bucket is non-empty.
+    b = np.arange(n_buckets, dtype=np.int64)
+    starts = (b * n_tokens + n_buckets - 1) // n_buckets
+    sums = np.add.reduceat(arr, starts, axis=0)
+    counts = np.diff(np.append(starts, n_tokens)).astype(np.float64)
     return (sums / counts[:, None]).astype(np.float32)
 
 

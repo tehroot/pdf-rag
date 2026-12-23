@@ -48,26 +48,82 @@ public class PageRasterizer {
      * in page order (1-indexed in the returned {@link RenderedPage#pageNumber()}).
      */
     public List<RenderedPage> renderAll(FetchedFile file) {
+        try (OpenPdf pdf = open(file)) {
+            return pdf.render(1, pdf.pageCount());
+        }
+    }
+
+    /**
+     * Open a PDF to render it in page ranges. The document is parsed once and stays
+     * open between ranges, so the caller holds the PNGs of one range only. Not thread
+     * safe; close it when the last range is done.
+     */
+    public OpenPdf open(FetchedFile file) {
         if (!isPdf(file)) {
             throw new IngestException("PageRasterizer only supports PDFs; got "
                     + file.contentType() + " for " + file.filename());
         }
-        try (PDDocument doc = Loader.loadPDF(file.content())) {
-            int pageCount = doc.getNumberOfPages();
-            if (pageCount == 0) {
-                throw new IngestException("PDF " + file.filename() + " has 0 pages");
-            }
-            PDFRenderer renderer = new PDFRenderer(doc);
-            ImageType type = parseImageType(imageType);
-            List<RenderedPage> out = new ArrayList<>(pageCount);
-            for (int i = 0; i < pageCount; i++) {
-                BufferedImage image = renderer.renderImageWithDPI(i, dpi, type);
-                byte[] png = encodePng(image, file.filename(), i + 1);
-                out.add(new RenderedPage(i + 1, image.getWidth(), image.getHeight(), png));
-            }
-            return out;
+        ImageType type = parseImageType(imageType);
+        PDDocument doc;
+        try {
+            doc = Loader.loadPDF(file.content());
         } catch (IOException e) {
             throw new IngestException("Failed to rasterize PDF " + file.filename(), e);
+        }
+        OpenPdf pdf = new OpenPdf(doc, file.filename(), dpi, type);
+        if (pdf.pageCount() == 0) {
+            pdf.close();
+            throw new IngestException("PDF " + file.filename() + " has 0 pages");
+        }
+        return pdf;
+    }
+
+    /** An open PDF; see {@link #open(FetchedFile)}. */
+    public static final class OpenPdf implements AutoCloseable {
+        private final PDDocument doc;
+        private final PDFRenderer renderer;
+        private final String filename;
+        private final int dpi;
+        private final ImageType type;
+
+        private OpenPdf(PDDocument doc, String filename, int dpi, ImageType type) {
+            this.doc = doc;
+            this.renderer = new PDFRenderer(doc);
+            this.filename = filename;
+            this.dpi = dpi;
+            this.type = type;
+        }
+
+        public int pageCount() {
+            return doc.getNumberOfPages();
+        }
+
+        /** Render pages {@code first} to {@code last}, 1-indexed, both included. */
+        public List<RenderedPage> render(int first, int last) {
+            if (first < 1 || last < first || last > pageCount()) {
+                throw new IngestException("Page range " + first + "-" + last + " is not in PDF "
+                        + filename + " (" + pageCount() + " pages)");
+            }
+            List<RenderedPage> out = new ArrayList<>(last - first + 1);
+            try {
+                for (int n = first; n <= last; n++) {
+                    BufferedImage image = renderer.renderImageWithDPI(n - 1, dpi, type);
+                    byte[] png = encodePng(image, filename, n);
+                    out.add(new RenderedPage(n, image.getWidth(), image.getHeight(), png));
+                }
+            } catch (IOException e) {
+                throw new IngestException("Failed to rasterize PDF " + filename, e);
+            }
+            return out;
+        }
+
+        @Override
+        public void close() {
+            try {
+                doc.close();
+            } catch (IOException e) {
+                throw new IngestException("Failed to close PDF " + filename, e);
+            }
         }
     }
 

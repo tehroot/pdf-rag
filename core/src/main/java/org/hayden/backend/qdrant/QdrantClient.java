@@ -179,6 +179,35 @@ public class QdrantClient {
     }
 
     /**
+     * Exact number of points in {@code collection} with this {@code doc_id}
+     * (payload-indexed). Returns 0 when the collection does not exist.
+     */
+    public long countByDocId(String collection, String docId) {
+        Map<String, Object> body = Map.of(
+                "filter", toQdrantFilter(Map.of("doc_id", docId)),
+                "exact", true);
+        HttpRequest req = builder("/collections/" + encode(collection) + "/points/count")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        HttpResponse<byte[]> resp = sendRaw(req);
+        if (resp.statusCode() == 404) {
+            return 0L;
+        }
+        if (resp.statusCode() / 100 != 2) {
+            throw new IngestException("Qdrant POST /collections/" + collection
+                    + "/points/count returned HTTP " + resp.statusCode() + ": "
+                    + new String(resp.body(), StandardCharsets.UTF_8));
+        }
+        CountResponse parsed = readJson(resp.body(), new TypeReference<CountResponse>() {
+        });
+        if (parsed == null || parsed.result == null) {
+            throw new IngestException("Qdrant count for " + collection + " returned no result");
+        }
+        return parsed.result.count;
+    }
+
+    /**
      * Count distinct {@code doc_id} values in {@code collection} via the facet
      * API ({@code doc_id} is payload-indexed on every KB collection, which
      * facet requires). Returns null on 404 (collection doesn't exist).
@@ -1003,6 +1032,16 @@ public class QdrantClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     static class FacetResult {
         public List<FacetHit> hits;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class CountResponse {
+        public CountResult result;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class CountResult {
+        public long count;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

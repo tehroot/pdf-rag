@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -42,6 +44,20 @@ class Settings(BaseSettings):
     # Attention implementation for trust_remote_code models: "sdpa" works
     # everywhere; "flash_attention_2" is faster but needs flash-attn installed.
     attn_impl: str = "sdpa"
+    # "varlen": zero-dependency packed varlen FlashAttention-2 (via PyTorch's built-in
+    # aten._flash_attention_forward) + bit-exact non-FMA Triton vision QKV/RoPE for
+    # tomoro models on CUDA. Eliminates mixed-batch fmha_cutlassF fallback and per-image
+    # vision loops without installing flash-attn or gcc. "off": standard transformers path.
+    fast_attn: Literal["off", "varlen"] = "off"
+    # "text": run page batches through torch.compile'd text layers (tomoro handle on CUDA
+    # only; needs a C compiler in the image). With COLPALI_FAST_ATTN=varlen, compiles the
+    # packed 2D text decoder layers alongside bit-exact Triton vision RoPE (+40% GPU speed,
+    # 1.000 mixed-index top-10 agreement). "all": also compiles vision blocks (for new
+    # indexes; slightly higher vector drift). "off": eager code.
+    compile: Literal["off", "text", "all"] = "off"
+    # Optional persistent disk cache for torch.compile Inductor artifacts so replica
+    # restarts skip recompilation (sets TORCHINDUCTOR_CACHE_DIR + FX_GRAPH_CACHE=1).
+    compile_cache_dir: str = ""
 
     # HTTP server bind
     host: str = "0.0.0.0"
@@ -56,6 +72,11 @@ class Settings(BaseSettings):
     # and N queries embed at once. 1 = one at a time (the old behaviour, still off the loop).
     # Measure before a raise: N CPU inferences share the cores.
     query_concurrency: int = 1
+    # Page embedding concurrency (throughput plan step 2). /embed_pages runs in a bounded
+    # thread pool of this size off the event loop so /healthz stays responsive. With >= 2 on
+    # CUDA, the next batch's PNG decode and image preprocessing overlap with the active GPU
+    # forward pass (which is serialized per handle under a GPU lock).
+    page_concurrency: int = 1
     # torch intra-op threads for the whole process (torch.set_num_threads at model load).
     # 0 = the torch default (all cores). With query_concurrency N, keep N x torch_threads
     # within the CPUs the sidecar may use.

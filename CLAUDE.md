@@ -482,6 +482,7 @@ Env vars (consumed via `@ConfigProperty`, see
 | `INGEST_SEARCH_DEDUP` | collapse overlapping chunks in results | `true` |
 | `COLPALI_SIDECAR_URL` | sidecar root | `http://localhost:8090` |
 | `COLPALI_BATCH_SIZE` | client-side batch for `/embed_pages` | `8` |
+| `COLPALI_PAGE_WINDOW` | pages that a worker renders, embeds and stores as one group; bounds the memory of a job; `0` = whole document | `24` |
 | `INGEST_PAGE_STORE_IMPL` | `filesystem` (only v1) | `filesystem` |
 | `INGEST_PAGE_STORE_ROOT` | filesystem root for PNGs | `${user.home}/.pdf-rag-ingest/page-images` |
 | `OPEN_WEBUI_BASE_URL` | (legacy backend) | `http://localhost:3000` |

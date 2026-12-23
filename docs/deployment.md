@@ -504,6 +504,9 @@ small enough that OCR-heavy text stays under the cap.
   embed request to stdout (nginx status, upstream status, timings, replica);
   probes are silent. `docker compose ... logs colpali-lb` matches a job
   failure on the Java side to what nginx saw.
+- **Dashboards**: Grafana dashboards, exporters and the Prometheus configuration are in
+  the private repository `tehroot/pdf-ingest-grafana-dashboards`, not here. The design is
+  in [plans/c240-monitoring-v1.md](plans/c240-monitoring-v1.md).
 - **Logs**: stdio routes everything to stderr; HTTP logs to stdout. Set
   `QUARKUS_LOG_LEVEL=DEBUG` for verbose troubleshooting.
 - **Wire-level tracing**: no built-in HTTP logging interceptor. If you need to

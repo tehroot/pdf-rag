@@ -94,7 +94,8 @@ byte-identical to the S3 copies.
        --rate-mbit 7 --window 01:00-07:00
    ```
 
-4. Watch the c240mon dashboard "C240 overview". Stop both at any time:
+4. Watch the c240mon dashboard "C240 overview" (source: `c240-extras.json` in the private
+   repository `tehroot/pdf-ingest-grafana-dashboards`). Stop both at any time:
    `touch /srv/page-bulk/spool/STOP` (remove it before the next start).
 5. Resume: start both again. PageBulk skips the keys in `checkpoint.tsv` and the copies
    already in the spool; the uploader takes the spool as it is.

@@ -109,6 +109,8 @@ class ColPaliPipelineTest {
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":true}")));
         server.stubFor(put(urlPathEqualTo("/collections/docs_pages/points"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        server.stubFor(post(urlPathEqualTo("/collections/docs_pages/points/count"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":2}}")));
 
         FetchedFile pdf = pdfFixture(2);
         IngestRequest req = new IngestRequest(SourceType.PATH, "/tmp/test.pdf", null,
@@ -152,6 +154,8 @@ class ColPaliPipelineTest {
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
         server.stubFor(put(urlPathEqualTo("/collections/docs_pages/points"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        server.stubFor(post(urlPathEqualTo("/collections/docs_pages/points/count"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":1}}")));
 
         IngestRequest req = new IngestRequest(SourceType.PATH, "/tmp/test.pdf", null,
                 "docs", null, 0L, "qdrant", null);
@@ -373,6 +377,8 @@ class ColPaliPipelineTest {
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":true}")));
         server.stubFor(put(urlPathEqualTo("/collections/docs_pages/points"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        server.stubFor(post(urlPathEqualTo("/collections/docs_pages/points/count"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":5}}")));
 
         IngestRequest req = new IngestRequest(SourceType.PATH, "/tmp/test.pdf", null,
                 "docs", null, 0L, "qdrant", Map.of());

@@ -28,6 +28,11 @@ class InfoResponse(BaseModel):
     # Encodings this server accepts in EmbedPagesRequest.encoding. Older
     # servers omit the field; older clients ignore it.
     encodings: list[str] = Field(default_factory=lambda: list(ENCODINGS))
+    # What page batches use now: "text" (compiled text layers) or "off". It is "off" also
+    # after a compiler fault, so this shows the real state and not the setting.
+    compile: str = "off"
+    # Active fast-attention path for page batches: "varlen" or "off".
+    fast_attn: str = "off"
 
 
 # ---- /healthz ---------------------------------------------------------------
