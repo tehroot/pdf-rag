@@ -67,6 +67,7 @@ See [components/visual-dataflow.md](components/visual-dataflow.md).
 | [improvements/](improvements/) | Distributed ingest and bulk-load mode: trial on big-dumb and design draft. In review. |
 | [plans/sidecar-throughput-v1.md](plans/sidecar-throughput-v1.md) | Per-replica sidecar throughput: numpy + orjson post-processing (done), binary wire encodings `f32b64` / `f16b64` (done), Qdrant gRPC upsert outcome (done), thread-pool overlap and FlashAttention-2 (not started). |
 | [improvements/colpali-compiled-text-layers.md](improvements/colpali-compiled-text-layers.md) | Proposal: `torch.compile` for the text layers of the ColPali sidecar (`COLPALI_COMPILE`), +21 % to +25 % on an A100. For review. |
+| [improvements/colpali-sidecar-perf.md](improvements/colpali-sidecar-perf.md) | Discrete ColPali sidecar optimizations (`COLPALI_FAST_ATTN=varlen`, bit-exact Triton vision RoPE, `COLPALI_PAGE_CONCURRENCY`, packed `COLPALI_COMPILE=text`), +46 % to +49 % in 1 proc/A100 at 11 GB VRAM, 1,200-page quality verification, and distributed ingest pipeline impact. |
 | [plans/gpu-text-embedder-v1.md](plans/gpu-text-embedder-v1.md) | llama-server on the GPU, sidecar VRAM headroom (`PYTORCH_CUDA_ALLOC_CONF`), per-document locks, visual-queue stop/resume semantics. Done 2026-09-17. |
 
 ## Tool surface (what an agent sees)
