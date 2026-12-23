@@ -1,9 +1,13 @@
 # C240 monitoring dashboard (v1)
 
 **Status (2026-12-17):** installed and running, on the user's go. Grafana at
-`https://10.40.0.167:3000` (self-signed TLS, login required). The config files stay on the
-host, not in this repo (user decision: they are specific to this host). This document
-records the design, the decisions and the rollback.
+`https://10.40.0.167:3000` (self-signed TLS, login required). This document records the
+design, the decisions and the rollback.
+
+**Source of the files (since 2026-12-22):** the private repository
+`tehroot/pdf-ingest-grafana-dashboards`. It holds the dashboards, the exporters, and the
+Prometheus, Grafana and compose files. The host uses copies in `/srv/monitoring`. Do not
+add dashboards or monitoring configuration to this repository, because it is public.
 
 **Request (user):** "a quick and dirty companion dashboard for the C240, I want disk
 performance, load, network traffic, all the pertinent stats ... can use grafana or
@@ -110,7 +114,11 @@ flowchart LR
   the host into a root-only file; the user reads it once with sudo and can change it.
 - Prometheus (9090) and node_exporter (9100) are not reachable from WORK.
 
-## 7. Files (host only)
+## 7. Files on the host
+
+The source is `tehroot/pdf-ingest-grafana-dashboards`, except for `secrets/` and `textfile/`,
+which exist only on the host. This is the first installation. The jobs dashboard and the
+job exporter came later, and the README of that repository describes them.
 
 ```
 /srv/monitoring/
@@ -129,7 +137,8 @@ the one container user that needs it (Prometheus: `nobody`; Grafana: uid 472).
 
 ## 8. Install (as done on 2026-12-17)
 
-1. On a WORK machine: fetch the dashboard JSON; copy the folder to the host.
+1. On a WORK machine: fetch the dashboard JSON; copy the folder to the host. (Now: clone the
+   monitoring repository and copy its folders to the locations in its README.)
 2. Host, as root: install the folder to `/srv/monitoring` (root-owned); make the secret files;
    `promtool check config`; `docker compose -p c240mon -f /srv/monitoring/compose.yml up -d`.
    A separate project name, so the `pdf-rag` project is never touched.
