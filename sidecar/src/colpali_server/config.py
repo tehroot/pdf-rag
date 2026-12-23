@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     # and N queries embed at once. 1 = one at a time (the old behaviour, still off the loop).
     # Measure before a raise: N CPU inferences share the cores.
     query_concurrency: int = 1
+    # Page embedding concurrency (throughput plan step 2). /embed_pages runs in a bounded
+    # thread pool of this size off the event loop so /healthz stays responsive. With >= 2 on
+    # CUDA, the next batch's PNG decode and image preprocessing overlap with the active GPU
+    # forward pass (which is serialized per handle under a GPU lock).
+    page_concurrency: int = 1
     # torch intra-op threads for the whole process (torch.set_num_threads at model load).
     # 0 = the torch default (all cores). With query_concurrency N, keep N x torch_threads
     # within the CPUs the sidecar may use.

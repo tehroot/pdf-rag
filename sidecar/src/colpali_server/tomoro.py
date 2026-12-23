@@ -80,6 +80,9 @@ class TomoroColQwen3Handle:
         if lm is not None and hasattr(lm, "config"):
             lm.config.use_cache = False
         self._vector_dim = _detect_dim(self._model)
+        # Serializes GPU forward calls across threads (page_concurrency > 1 and
+        # concurrent /embed_pages + /embed_query on a shared GPU handle).
+        self._gpu_lock = threading.Lock()
         self._compile: PageCompile | None = None
         if cfg.compile == "text":
             self._compile_text_layers()
@@ -132,17 +135,22 @@ class TomoroColQwen3Handle:
         """Forward of one page batch; compiled when the setting is on."""
         import torch
 
-        batch = self._processor.process_images(images=images).to(self._device)
-        with torch.no_grad():
-            if self._compile is not None and self._compile.enabled:
-                try:
-                    with self._compile.pages():
-                        return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
-                except torch.OutOfMemoryError:
-                    raise  # not a compiler fault; the client retries
-                except Exception as e:  # a compiler fault must not stop the ingest
-                    self._compile.disable(f"{type(e).__name__}: {str(e)[:300]}")
-            return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
+        # Guard tokenizer access inside process_images when page_concurrency > 1 or
+        # /embed_query runs concurrently, while leaving PIL decode and GPU forward unlocked.
+        with _TOKENIZER_LOCK:
+            batch_cpu = self._processor.process_images(images=images)
+        with self._gpu_lock:
+            batch = batch_cpu.to(self._device)
+            with torch.no_grad():
+                if self._compile is not None and self._compile.enabled:
+                    try:
+                        with self._compile.pages():
+                            return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
+                    except torch.OutOfMemoryError:
+                        raise  # not a compiler fault; the client retries
+                    except Exception as e:  # a compiler fault must not stop the ingest
+                        self._compile.disable(f"{type(e).__name__}: {str(e)[:300]}")
+                return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
 
     def embed_images(self, images: list["Image"]) -> list[list[list[float]]]:
         if not images:
@@ -161,10 +169,18 @@ class TomoroColQwen3Handle:
     def embed_query(self, query: str) -> list[list[float]]:
         import torch
 
-        # The tokenizer is not safe for parallel use (fast tokenizers: "Already borrowed");
-        # the forward pass is. Lock only the tokenizer step (query_concurrency > 1).
+        # The tokenizer is not safe for parallel use (fast tokenizers: "Already borrowed").
+        # On CPU, parallel query forwards scale across cores (query_concurrency > 1); on GPU,
+        # serialize the forward with _gpu_lock so concurrent pages/queries do not race on
+        # shared model state (e.g. Qwen3VLModel.rope_deltas) or GPU memory.
         with _TOKENIZER_LOCK:
             batch = self._processor.process_texts(texts=[query])
+        if self._device.startswith("cuda") or self._device == "mps":
+            with self._gpu_lock:
+                batch = batch.to(self._device)
+                with torch.no_grad():
+                    out = self._model(**batch)
+                return _embeddings_of(out).detach().to("cpu").float().tolist()[0]
         batch = batch.to(self._device)
         with torch.no_grad():
             out = self._model(**batch)

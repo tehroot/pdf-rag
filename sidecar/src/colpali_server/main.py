@@ -33,7 +33,7 @@ log = logging.getLogger("colpali_server")
 # Module-level state. The lifespan populates ``handle`` from the loader (or
 # tests pre-populate it via set_model_for_testing). ``ready`` flips to True
 # once a handle is present.
-_state: dict[str, Any] = {"handle": None, "ready": False, "query_pool": None}
+_state: dict[str, Any] = {"handle": None, "ready": False, "query_pool": None, "page_pool": None}
 
 
 def _query_pool(cfg: Settings) -> ThreadPoolExecutor:
@@ -43,6 +43,16 @@ def _query_pool(cfg: Settings) -> ThreadPoolExecutor:
         pool = ThreadPoolExecutor(max_workers=max(1, cfg.query_concurrency),
                                   thread_name_prefix="embed-query")
         _state["query_pool"] = pool
+    return pool
+
+
+def _page_pool(cfg: Settings) -> ThreadPoolExecutor:
+    """The bounded pool for /embed_pages (size COLPALI_PAGE_CONCURRENCY, at least 1)."""
+    pool = _state.get("page_pool")
+    if pool is None:
+        pool = ThreadPoolExecutor(max_workers=max(1, cfg.page_concurrency),
+                                  thread_name_prefix="embed-page")
+        _state["page_pool"] = pool
     return pool
 
 
@@ -84,14 +94,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     else:
         log.info("colpali-server using pre-injected model handle (test mode)")
     _query_pool(cfg)
-    log.info("query concurrency %d, torch threads %s", max(1, cfg.query_concurrency),
+    _page_pool(cfg)
+    log.info("page concurrency %d, query concurrency %d, torch threads %s",
+             max(1, cfg.page_concurrency), max(1, cfg.query_concurrency),
              cfg.torch_threads or "default")
     _state["ready"] = True
     yield
-    pool = _state.pop("query_pool", None)
-    _state["query_pool"] = None
-    if pool is not None:
-        pool.shutdown(wait=False, cancel_futures=True)
+    for key in ("query_pool", "page_pool"):
+        pool = _state.pop(key, None)
+        _state[key] = None
+        if pool is not None:
+            pool.shutdown(wait=False, cancel_futures=True)
     log.info("colpali-server shutting down")
 
 
@@ -153,8 +166,11 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
 
         # Bytes straight from numpy via orjson; the pydantic response model
         # is documentation only here (see inference.embed_pages_bytes).
-        return Response(content=embed_pages_bytes(handle, req, cfg),
-                        media_type="application/json")
+        # Run off the event loop so /healthz stays responsive and CPU image prep
+        # overlaps with the GPU forward when page_concurrency > 1.
+        loop = asyncio.get_running_loop()
+        body = await loop.run_in_executor(_page_pool(cfg), embed_pages_bytes, handle, req, cfg)
+        return Response(content=body, media_type="application/json")
 
     @app.post("/embed_query", response_model=EmbedQueryResponse)
     async def embed_query(req: EmbedQueryRequest) -> EmbedQueryResponse:

@@ -118,6 +118,7 @@ class RealModelHandle:
         self._processor = resolved.processor_cls.from_pretrained(
             cfg.model, revision=revision
         )
+        self._gpu_lock = threading.Lock()
 
     @property
     def model_name(self) -> str:
@@ -143,10 +144,13 @@ class RealModelHandle:
 
         if not images:
             return []
-        batch = self._processor.process_images(images).to(self._device)
-        with torch.no_grad():
-            out = self._model(**batch)
-        return _tensor_to_nested_list(out)
+        with _TOKENIZER_LOCK:
+            batch = self._processor.process_images(images)
+        with self._gpu_lock:
+            batch = batch.to(self._device)
+            with torch.no_grad():
+                out = self._model(**batch)
+            return _tensor_to_nested_list(out)
 
     def embed_images_array(self, images: list["Image"]):
         """``(batch, tokens, dim)`` float32 numpy array; one device-to-host copy."""
@@ -155,10 +159,13 @@ class RealModelHandle:
 
         if not images:
             return np.zeros((0, 0, 0), dtype=np.float32)
-        batch = self._processor.process_images(images).to(self._device)
-        with torch.no_grad():
-            out = self._model(**batch)
-        return out.detach().to("cpu").to(_float32()).numpy()
+        with _TOKENIZER_LOCK:
+            batch = self._processor.process_images(images)
+        with self._gpu_lock:
+            batch = batch.to(self._device)
+            with torch.no_grad():
+                out = self._model(**batch)
+            return out.detach().to("cpu").to(_float32()).numpy()
 
     def embed_query(self, query: str) -> list[list[float]]:
         import torch
