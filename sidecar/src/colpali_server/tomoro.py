@@ -74,6 +74,11 @@ class TomoroColQwen3Handle:
             trust_remote_code=True,
             device_map=self._device,
         ).eval()
+        # Retrieval never generates text; disabling the KV cache is bit-identical and
+        # avoids allocating ~0.9-3.3 GB of transient cache tensors per batch.
+        lm = getattr(getattr(getattr(self._model, "vlm", None), "model", None), "language_model", None)
+        if lm is not None and hasattr(lm, "config"):
+            lm.config.use_cache = False
         self._vector_dim = _detect_dim(self._model)
         self._compile: PageCompile | None = None
         if cfg.compile == "text":
