@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     # Attention implementation for trust_remote_code models: "sdpa" works
     # everywhere; "flash_attention_2" is faster but needs flash-attn installed.
     attn_impl: str = "sdpa"
+    # "varlen": zero-dependency packed varlen FlashAttention-2 (via PyTorch's built-in
+    # aten._flash_attention_forward) + bit-exact non-FMA Triton vision QKV/RoPE for
+    # tomoro models on CUDA. Eliminates mixed-batch fmha_cutlassF fallback and per-image
+    # vision loops without installing flash-attn or gcc. "off": standard transformers path.
+    fast_attn: Literal["off", "varlen"] = "off"
     # "text": run page batches through torch.compile'd text layers (tomoro handle on CUDA
     # only; needs a C compiler in the image). Page vectors change within the noise of the
     # batch size; query vectors do not change. "off": eager code, the vectors of old pages.

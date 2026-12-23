@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 
 from .config import Settings
 from .page_compile import PageCompile
+from .tomoro_kernels import VarlenFastPath
 
 log = logging.getLogger("colpali_server")
 
@@ -83,8 +84,11 @@ class TomoroColQwen3Handle:
         # Serializes GPU forward calls across threads (page_concurrency > 1 and
         # concurrent /embed_pages + /embed_query on a shared GPU handle).
         self._gpu_lock = threading.Lock()
+        self._fast_attn: VarlenFastPath | None = None
         self._compile: PageCompile | None = None
-        if cfg.compile == "text":
+        if cfg.fast_attn == "varlen":
+            self._enable_varlen_fast_attn()
+        elif cfg.compile == "text":
             self._compile_text_layers()
 
     @property
@@ -102,7 +106,31 @@ class TomoroColQwen3Handle:
     @property
     def compile_mode(self) -> str:
         """What page batches use now: "text", or "off" (not set, or fell back)."""
-        return "text" if self._compile is not None and self._compile.enabled else "off"
+        if self._compile is not None and self._compile.enabled:
+            return "text"
+        return "off"
+
+    @property
+    def fast_attn_mode(self) -> str:
+        """Active fast-attention path for page batches: "varlen" or "off"."""
+        if self._fast_attn is not None and self._fast_attn.enabled:
+            return "varlen"
+        return "off"
+
+    def _enable_varlen_fast_attn(self) -> None:
+        import torch
+
+        if not self._device.startswith("cuda"):
+            log.warning("COLPALI_FAST_ATTN=varlen needs CUDA; device is %s, eager code continues", self._device)
+            return
+        if self._dtype not in (torch.bfloat16, torch.float16):
+            log.warning("COLPALI_FAST_ATTN=varlen needs bf16/fp16; dtype is %s, eager code continues", self._dtype)
+            return
+        if not hasattr(torch.ops.aten, "_flash_attention_forward"):
+            log.warning("PyTorch lacks aten._flash_attention_forward; eager code continues")
+            return
+        self._fast_attn = VarlenFastPath(self._model)
+        log.info("enabled varlen fast attention on %s (no compile)", self._device)
 
     def _compile_text_layers(self) -> None:
         import torch
@@ -142,14 +170,15 @@ class TomoroColQwen3Handle:
         with self._gpu_lock:
             batch = batch_cpu.to(self._device)
             with torch.no_grad():
-                if self._compile is not None and self._compile.enabled:
+                fast = self._fast_attn if (self._fast_attn is not None and self._fast_attn.enabled) else self._compile
+                if fast is not None and fast.enabled:
                     try:
-                        with self._compile.pages():
+                        with fast.pages():
                             return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
                     except torch.OutOfMemoryError:
-                        raise  # not a compiler fault; the client retries
-                    except Exception as e:  # a compiler fault must not stop the ingest
-                        self._compile.disable(f"{type(e).__name__}: {str(e)[:300]}")
+                        raise  # not a kernel/compiler fault; the client retries
+                    except Exception as e:  # a kernel/compiler fault must not stop the ingest
+                        fast.disable(f"{type(e).__name__}: {str(e)[:300]}")
                 return _embeddings_of(self._model(**batch)).detach().to("cpu").float()
 
     def embed_images(self, images: list["Image"]) -> list[list[list[float]]]:

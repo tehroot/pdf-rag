@@ -139,6 +139,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
                 device=handle.device,
                 encodings=list(ENCODINGS),
                 compile=getattr(handle, "compile_mode", "off"),
+                fast_attn=getattr(handle, "fast_attn_mode", "off"),
             )
         # Pre-load fallback: report configured values; vector_dim is a guess.
         return InfoResponse(
