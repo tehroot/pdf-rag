@@ -84,15 +84,14 @@ request, `f32b64` answers, 3 clients for each process, 40 s after a 12 s start.
 - **A third process gives no more speed.** Two processes are sufficient on this card.
 - The warm-up took 7.5 to 14.7 s.
 
-Each case ran one time for 40 s. The two values for two and three processes agree with the
-gain of the model run alone (17 %, 27 batches), but a longer run is necessary for a precise
-value.
+Each case ran one time for 40 s. The gain of the model run alone was 17 % (27 batches,
+an earlier form of the change). The gain with two and three processes is higher, and the
+reason is not known. A longer run is necessary for a precise value.
 
 ### Search results
 
-360 pages and 40 queries. The reference is the present code with batches of 12. "Change" is
-in units of the spread of the page scores. In the mixed index, half of the pages use the
-new code and half use the present code.
+360 pages and 40 queries. The reference is the present code with batches of 12. The next
+section explains the procedure and each column.
 
 | Version | Mean shift | Mean change | Top 10 the same | Mixed index, top 10 the same |
 |---|---|---|---|---|
@@ -110,6 +109,79 @@ new code and half use the present code.
 - On a set of 48 pages, the present code and the compiled code have the same distance to a
   full-precision run (mean token cosine 0.983 for both). The new vectors are different, but
   not less accurate.
+
+### How "top 10 the same" is measured
+
+This test answers one question: **does the change give the same pages as the present code?**
+It does not measure if those pages are relevant.
+
+```mermaid
+flowchart LR
+  P["360 page images"] --> A["Present code<br/>batches of 12"]
+  P --> B["Version under test"]
+  Q["40 queries<br/>present code"] --> SA["Score of each query<br/>with each page"]
+  Q --> SB["Score of each query<br/>with each page"]
+  A --> SA --> TA["10 best pages<br/>for each query"]
+  B --> SB --> TB["10 best pages<br/>for each query"]
+  TA --> C["Count the pages<br/>in both lists"]
+  TB --> C
+```
+
+1. **Pages.** The source is the page images of the documents that were on the GPU host for
+   an ingest trial. The test takes each 23rd file with a page number below 50, up to 4,000
+   files. It then selects 360 at random (seed 9). They come from 293 documents, with at most 3
+   pages from one document. All versions get the same pages in the
+   same order, and thus the same batches.
+2. **Queries.** 40 short English queries, written for this test before the results were
+   known. They are at the end of this document. The present code embeds them one time, and
+   all versions use the same query vectors.
+3. **Embedding.** Each version embeds the 360 pages on the A100. The test removes padding
+   tokens and stores the full vectors (`original`) as `float16`.
+4. **Score.** The usual late interaction score (MaxSim). For each query token, take the
+   highest dot product with the tokens of the page. Then add these values:
+   `score = (query @ page.T).max(dim=1).values.sum()`.
+   The test calculates it for all 40 x 360 pairs, without an approximate search.
+5. **Comparison.** For each query, take the 10 pages with the highest scores from both
+   versions. Count the pages that are in both lists. Their order in the list does not count.
+   The result is the total for all queries, divided by 400.
+
+| Column | Meaning |
+|---|---|
+| Mean shift | Mean of (new score - reference score) / spread. The spread is the standard deviation of the reference scores of one query over the 360 pages. A positive value means that new pages get higher scores |
+| Mean change | The same, with absolute values |
+| Top 10 the same | Step 5, when all pages come from the version under test |
+| Mixed index | Step 5, when each second page comes from the version under test and the others from the reference. This is the state after a deploy into an existing index |
+
+The percentages as counts, and the first result:
+
+| Version | Same places, of 400 | Mixed index, of 400 | Same first page, of 40 queries |
+|---|---|---|---|
+| Present code, batch of 4 | 394 | 397 | 39 |
+| Present code, batch of 1 | 393 | 396 | 39 |
+| **This proposal** | **394** | **398** | **39** |
+| Not proposed: vision parts compiled too | 384 | 393 | 38 |
+
+The present code is repeatable: in a separate test with 48 pages, a second run with the same
+batches gave bit-identical vectors. So the differences above come from the change, and not from
+chance between runs.
+
+**Why the batch size is the limit.** Production already mixes batch sizes: the last batch of
+a document has 1 to 12 pages. The present code gives slightly different vectors for each
+size. A change within that variation adds no new type of difference to the index.
+
+**Limits of this test**
+
+- **It is small.** One place of 400 is 0.25 %. The test cannot separate 393 from 394, and it
+  cannot exclude a small loss. It can show a clear difference, such as 384.
+- **360 pages are not the full index.** In an index with millions of pages, the scores of
+  the best pages are nearer to each other. More places can then change.
+- **It uses the full vectors only.** The production search first selects candidates with the
+  pooled vectors, and then uses quantized vectors. The test does not contain these steps.
+- **It is not a random sample of the corpus.** The pages come from the trial documents, and
+  only from the first 49 pages of each document.
+- **There are no relevance labels.** If a page leaves the top 10, the test does not show if
+  the result is better or worse. The protocol in
+  [retrieval-eval.md](../eval/retrieval-eval.md) can answer that.
 
 ### Tests
 
@@ -154,3 +226,46 @@ thread, the return to eager code, the setting and `/info`.
 3. After a compiler fault, must the sidecar continue with eager code, or stop?
 4. Is it correct to keep queries on the eager path, or must both sides use the same kernels?
 5. Is `gcc` in the runtime image acceptable, or is a separate build step better?
+
+## Appendix: the 40 test queries
+
+1. wind tunnel test of a delta wing at high angle of attack
+2. radar cross section measurement of aircraft
+3. budget table by fiscal year
+4. sonar array signal processing
+5. fatigue crack growth in aluminum alloy
+6. list of references
+7. electronic warfare jamming techniques
+8. computer program source listing
+9. graph of pressure versus time
+10. approved for public release distribution unlimited
+11. soviet naval forces
+12. infrared detector noise
+13. medical treatment of burn injuries
+14. organization chart
+15. map of a military installation
+16. photograph of test equipment
+17. circuit diagram of an amplifier
+18. finite element analysis of a plate
+19. neural network training results
+20. software cost estimation
+21. helicopter rotor blade vibration
+22. solid propellant combustion
+23. personnel training effectiveness
+24. report documentation page form 298
+25. table of contents
+26. antenna radiation pattern
+27. ocean current measurements
+28. laser beam propagation in the atmosphere
+29. environmental contamination of soil and groundwater
+30. composite material strength
+31. missile guidance and control
+32. satellite communication system
+33. statistical analysis of survey data
+34. chinese military strategy
+35. underwater explosion shock
+36. semiconductor fabrication process
+37. queueing theory model
+38. explosive hazard safety procedures
+39. human factors in cockpit design
+40. logistics and supply chain management
