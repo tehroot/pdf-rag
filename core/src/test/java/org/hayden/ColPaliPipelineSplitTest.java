@@ -422,6 +422,8 @@ class ColPaliPipelineSplitTest {
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
         pooled.stubFor(put(urlPathEqualTo("/collections/docs_pages_pooled/points"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        pooled.stubFor(post(urlPathEqualTo("/collections/docs_pages_pooled/points/count"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":2}}")));
 
         pipeline.ingestPages(ingestReq(), pdfFixture(2), "d-1");
 
@@ -479,6 +481,8 @@ class ColPaliPipelineSplitTest {
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
         pooled.stubFor(put(urlPathEqualTo("/collections/docs_pages_pooled/points"))
                 .willReturn(aResponse().withStatus(503).withBody("down")));
+        pooled.stubFor(post(urlPathEqualTo("/collections/docs_pages_pooled/points/count"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":2}}")));
 
         assertThatThrownBy(() -> pipeline.ingestPages(ingestReq(), pdfFixture(2), "d-1"))
                 .isInstanceOf(IngestException.class);
@@ -664,6 +668,8 @@ class ColPaliPipelineSplitTest {
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
         main.stubFor(put(urlPathEqualTo("/collections/docs_pages/points"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+        main.stubFor(post(urlPathEqualTo("/collections/docs_pages/points/count"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":2}}")));
     }
 
     private static SearchRequest req(Map<String, Object> filter) {

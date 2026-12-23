@@ -97,6 +97,15 @@ public class ColPaliPipeline {
     @ConfigProperty(name = "ingest.qdrant.multivector-upsert-batch-size", defaultValue = "8")
     int multivectorUpsertBatchSize;
 
+    /**
+     * Pages that one worker renders, embeds and stores before it starts the next group.
+     * It bounds the memory of a job: without it a document holds all its PNGs and vectors
+     * until the last page is embedded. Use a multiple of the embed batch size, so that only
+     * the end of a document sends a small batch. 0 = the whole document in one group.
+     */
+    @ConfigProperty(name = "ingest.colpali.page-window", defaultValue = "24")
+    int pageWindow;
+
     /** Default top-K for searchPages when the caller doesn't specify. */
     private static final int DEFAULT_SEARCH_TOP_K = 10;
 
@@ -250,45 +259,99 @@ public class ColPaliPipeline {
         if (docId == null || docId.isBlank()) {
             throw new IngestException("docId is required for visual ingest");
         }
-
-        long t0 = System.nanoTime();
-        // Render every page. Non-PDF inputs throw inside the rasterizer.
-        List<PageRasterizer.RenderedPage> rendered = rasterizer.renderAll(file);
-        long tRender = System.nanoTime();
-
-        // Probe text quality per page (drives confidence weighting later).
-        List<TextLayerProbe.PageQuality> qualities = textLayerProbe.probe(file);
-        Map<Integer, Integer> qualityByPage = new LinkedHashMap<>();
-        for (TextLayerProbe.PageQuality q : qualities) {
-            qualityByPage.put(q.pageNumber(), q.textQuality());
+        if (multivectorUpsertBatchSize <= 0) {
+            throw new IngestException("ingest.qdrant.multivector-upsert-batch-size must be > 0 (got "
+                    + multivectorUpsertBatchSize + ")");
         }
+
+        String pagesCollection = pagesCollectionName(req.kbName());
+        StageTimes times = new StageTimes();
+        int pageCount;
+        int vectorDim = 0;
+        boolean started = false;
+        try {
+            // Non-PDF inputs throw inside the rasterizer.
+            try (PageRasterizer.OpenPdf pdf = rasterizer.open(file)) {
+                pageCount = pdf.pageCount();
+                // Probe text quality per page (drives confidence weighting later).
+                long t0 = System.nanoTime();
+                Map<Integer, Integer> qualityByPage = new LinkedHashMap<>();
+                for (TextLayerProbe.PageQuality q : textLayerProbe.probe(file)) {
+                    qualityByPage.put(q.pageNumber(), q.textQuality());
+                }
+                times.store += System.nanoTime() - t0;
+
+                int window = pageWindow <= 0 ? pageCount : Math.min(pageWindow, pageCount);
+                for (int first = 1; first <= pageCount; first += window) {
+                    int last = Math.min(first + window - 1, pageCount);
+                    // The PNGs and the vectors of a window are garbage when this returns.
+                    started = true;
+                    vectorDim = ingestWindow(req, file, docId, pdf, first, last, qualityByPage,
+                            vectorDim, times);
+                }
+            }
+            verifyPageCount(req.kbName(), docId, pageCount);
+        } catch (RuntimeException e) {
+            if (started) {
+                discardPartial(req.kbName(), docId, e);
+            }
+            throw e;
+        }
+
+        LOG.infof("ingest visual kb=%s doc=%s file=%s pages=%d dim=%d "
+                        + "render=%dms probe+store=%dms embed=%dms upsert=%dms",
+                req.kbName(), docId, file.filename(), pageCount, vectorDim,
+                ms(0, times.render), ms(0, times.store), ms(0, times.embed), ms(0, times.upsert));
+
+        return new PagesIngestResult(pagesCollection, docId, pageCount, vectorDim);
+    }
+
+    /** Nanoseconds per stage, summed over the windows of one document. */
+    private static final class StageTimes {
+        long render;
+        long store;
+        long embed;
+        long upsert;
+    }
+
+    /**
+     * Render, embed and store pages {@code first} to {@code last}. Returns the vector
+     * dimension. {@code knownDim} is 0 for the first window, which makes the collection.
+     */
+    private int ingestWindow(IngestRequest req, FetchedFile file, String docId,
+                             PageRasterizer.OpenPdf pdf, int first, int last,
+                             Map<Integer, Integer> qualityByPage, int knownDim, StageTimes times) {
+        long t0 = System.nanoTime();
+        List<PageRasterizer.RenderedPage> rendered = pdf.render(first, last);
+        long tRender = System.nanoTime();
+        times.render += tRender - t0;
 
         // Store PNGs out-of-band via PageImageStore and remember the keys.
         List<String> imageKeys = new ArrayList<>(rendered.size());
-        for (PageRasterizer.RenderedPage page : rendered) {
-            String key = imageStore.store(req.kbName(), docId, page.pageNumber(), page.pngBytes());
-            imageKeys.add(key);
-        }
-
-        // Build the input batch for the sidecar.
         List<ColPaliClient.PageInput> sidecarInputs = new ArrayList<>(rendered.size());
         for (PageRasterizer.RenderedPage page : rendered) {
-            String pageId = docId + ":" + page.pageNumber();
-            sidecarInputs.add(new ColPaliClient.PageInput(pageId, page.pngBytes()));
+            imageKeys.add(imageStore.store(req.kbName(), docId, page.pageNumber(), page.pngBytes()));
+            sidecarInputs.add(new ColPaliClient.PageInput(docId + ":" + page.pageNumber(), page.pngBytes()));
         }
         long tStore = System.nanoTime();
+        times.store += tStore - tRender;
+
         List<ColPaliClient.PageEmbedding> embeddings = sidecar.embedPages(sidecarInputs);
         long tEmbed = System.nanoTime();
+        times.embed += tEmbed - tStore;
         if (embeddings.size() != rendered.size()) {
             throw new IngestException("Sidecar returned " + embeddings.size()
                     + " embeddings for " + rendered.size() + " rendered pages");
         }
         int vectorDim = inferVectorDim(embeddings);
-
-        // Ensure the <kb>_pages collection exists with the expected three named vectors
-        // (and <kb>_pages_pooled on the pooled instance when the dual write is on).
-        String pagesCollection = pagesCollectionName(req.kbName());
-        ensureCollection(req.kbName(), vectorDim);
+        if (knownDim == 0) {
+            // Ensure the <kb>_pages collection exists with the expected three named vectors
+            // (and <kb>_pages_pooled on the pooled instance when the dual write is on).
+            ensureCollection(req.kbName(), vectorDim);
+        } else if (knownDim != vectorDim) {
+            throw new IngestException("Sidecar changed the vector dimension from " + knownDim
+                    + " to " + vectorDim + " at page " + first + " of " + file.filename());
+        }
 
         // Build multivector points.
         Map<String, Object> userMeta = req.metadata() == null ? Map.of() : req.metadata();
@@ -324,11 +387,8 @@ public class ColPaliPipeline {
             points.add(new QdrantClient.MultiVectorPoint(pointId, vectors, payload));
         }
 
-        if (multivectorUpsertBatchSize <= 0) {
-            throw new IngestException("ingest.qdrant.multivector-upsert-batch-size must be > 0 (got "
-                    + multivectorUpsertBatchSize + ")");
-        }
         boolean dual = pooledWriteOn();
+        String pagesCollection = pagesCollectionName(req.kbName());
         String pooledCollection = PooledQdrant.collectionName(req.kbName());
         for (int i = 0; i < points.size(); i += multivectorUpsertBatchSize) {
             int end = Math.min(i + multivectorUpsertBatchSize, points.size());
@@ -341,13 +401,39 @@ public class ColPaliPipeline {
             }
         }
 
-        LOG.infof("ingest visual kb=%s doc=%s file=%s pages=%d dim=%d "
-                        + "render=%dms probe+store=%dms embed=%dms upsert=%dms",
-                req.kbName(), docId, file.filename(), rendered.size(), vectorDim,
-                ms(t0, tRender), ms(tRender, tStore), ms(tStore, tEmbed),
-                ms(tEmbed, System.nanoTime()));
+        times.upsert += System.nanoTime() - tEmbed;
+        return vectorDim;
+    }
 
-        return new PagesIngestResult(pagesCollection, docId, rendered.size(), vectorDim);
+    /** Every page of the document must be in each instance that the ingest writes. */
+    private void verifyPageCount(String kbName, String docId, int expected) {
+        String collection = pagesCollectionName(kbName);
+        requireCount(collection, qdrant.countByDocId(collection, docId), docId, expected);
+        if (pooledWriteOn()) {
+            String pooledCollection = PooledQdrant.collectionName(kbName);
+            requireCount(pooledCollection, pooled.client().countByDocId(pooledCollection, docId), docId, expected);
+        }
+    }
+
+    private static void requireCount(String collection, long got, String docId, int expected) {
+        if (got != expected) {
+            throw new IngestException("Collection '" + collection + "' has " + got
+                    + " pages of doc " + docId + "; expected " + expected);
+        }
+    }
+
+    /**
+     * Windows are stored one by one, so a failure can leave the first part of a document.
+     * Remove it: a failed document must not look like a complete one in search. Best effort,
+     * because the retry also deletes the document before it starts.
+     */
+    private void discardPartial(String kbName, String docId, RuntimeException cause) {
+        try {
+            deleteDoc(kbName, docId);
+        } catch (RuntimeException e) {
+            LOG.warnf("Could not remove the partial pages of doc=%s kb=%s: %s", docId, kbName, e.getMessage());
+            cause.addSuppressed(e);
+        }
     }
 
     /**

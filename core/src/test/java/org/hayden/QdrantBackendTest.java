@@ -506,6 +506,8 @@ class QdrantBackendTest {
                     .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
             mock.stubFor(put(urlPathEqualTo("/collections/v-kb_pages/points"))
                     .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+            mock.stubFor(post(urlPathEqualTo("/collections/v-kb_pages/points/count"))
+                    .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":1}}")));
 
             byte[] pdfBytes = makeTinyPdf(1);
             java.nio.file.Path tmpPdf = java.nio.file.Files.createTempFile("qb-visual-", ".pdf");
@@ -791,6 +793,8 @@ class QdrantBackendTest {
                     .willReturn(aResponse().withStatus(200).withBody("{\"result\":true}")));
             mock.stubFor(put(urlPathEqualTo("/collections/v-kb_pages/points"))
                     .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+            mock.stubFor(post(urlPathEqualTo("/collections/v-kb_pages/points/count"))
+                    .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":1}}")));
 
             String b64 = Base64.getEncoder().encodeToString(makeTinyPdf(1));
             IngestRequest req = new IngestRequest(
@@ -847,6 +851,8 @@ class QdrantBackendTest {
                     .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
             mock.stubFor(put(urlPathEqualTo("/collections/v-kb_pages/points"))
                     .willReturn(aResponse().withStatus(200).withBody("{\"result\":{}}")));
+            mock.stubFor(post(urlPathEqualTo("/collections/v-kb_pages/points/count"))
+                    .willReturn(aResponse().withStatus(200).withBody("{\"result\":{\"count\":1}}")));
 
             String b64 = Base64.getEncoder().encodeToString(makeTinyPdf(1));
             IngestRequest req = new IngestRequest(
