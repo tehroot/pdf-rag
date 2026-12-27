@@ -146,6 +146,16 @@ def embed_query_inference(handle: ModelHandle, req: EmbedQueryRequest) -> EmbedQ
     return EmbedQueryResponse(vectors=vectors)
 
 
+def embed_query_bytes(handle: ModelHandle, req: EmbedQueryRequest) -> bytes:
+    """The /embed_query response body: same JSON shape as ``EmbedQueryResponse``,
+    serialized straight from float32 numpy via orjson (no tolist() or Pydantic float validation)."""
+    embed_array = getattr(handle, "embed_query_array", None)
+    if embed_array is not None:
+        arr = np.asarray(embed_array(req.query), dtype=np.float32)
+        return orjson.dumps({"vectors": arr}, option=orjson.OPT_SERIALIZE_NUMPY)
+    return orjson.dumps({"vectors": handle.embed_query(req.query)})
+
+
 def _decode_image(image_b64: str) -> "Image":
     """Decode a base64-encoded PNG into a PIL Image."""
     from PIL import Image

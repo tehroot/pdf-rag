@@ -1,0 +1,61 @@
+# Dedicated RTX A4500 query-embedding sidecar on big-dumb (GPU 1).
+#
+# Architecture (2026-12-27, docs/improvements/colpali-a4500-fast-query.md):
+# Serves /embed_query exclusively on GPU 1 (NVIDIA RTX A4500, 20 GB GDDR6) using
+# Hybrid Fused-QKV + separate Gate/Up + Triton + FlashAttention-2 + right-padded
+# static CUDA Graphs (buckets 16..256) in FP16 with orjson numpy serialization.
+#
+# Measured impact vs pdf-rag-colpali-server:e1 (34 ms BF16 eager, 8,726 MiB VRAM):
+#   - End-to-end HTTP /embed_query: 34.0 ms -> 15.74 ms median (2.16x, p95 16.29 ms)
+#   - GPU forward pass: 31.37 ms -> 14.16 ms (90.3% of A4500's 568.8 GB/s copy BW)
+#   - Accuracy vs true FP32: 0.999984 mean / 0.9976 min / 0 tokens < 0.99
+#   - VRAM: 8,166 MiB (-560 MiB; unused vision tower stripped before CUDA load)
+#
+# Deploy on big-dumb:
+#   docker compose -p colpali-query-a4500 \
+#     -f /srv_big/pdf-rag-sidecar/docker-compose.query-a4500.yml up -d
+#
+# Rollback to :e1 (BF16 eager):
+#   Change image to pdf-rag-colpali-server:e1, set COLPALI_DTYPE=bfloat16,
+#   remove COLPALI_FAST_QUERY and COLPALI_QUERY_ONLY, and re-run `up -d`.
+
+services:
+  colpali-q-a4500:
+    image: pdf-rag-colpali-server:a4500-opt
+    container_name: colpali-q-a4500
+    restart: unless-stopped
+    ports:
+      - "10.250.0.2:8120:8090"
+    environment:
+      COLPALI_MODEL: TomoroAI/tomoro-colqwen3-embed-4b
+      COLPALI_MODEL_REVISION: bf790bd8780b098b86453444632a184bb770be1a
+      COLPALI_DEVICE: cuda
+      COLPALI_DTYPE: float16
+      COLPALI_ATTN_IMPL: sdpa
+      COLPALI_FAST_QUERY: cudagraph
+      COLPALI_QUERY_ONLY: "true"
+      COLPALI_QUERY_CONCURRENCY: "2"
+      COLPALI_MAX_BATCH_SIZE: "4"
+      COLPALI_MAX_VISUAL_TOKENS: "1280"
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - /srv_big/pdf-rag-sidecar/hf-cache:/root/.cache/huggingface
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request,sys,json; d=json.loads(urllib.request.urlopen('http://localhost:8090/healthz',timeout=4).read()); sys.exit(0 if d.get('ready') else 1)\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["GPU-b674f71d-17e7-f721-424c-ef445b4775a1"]
+              capabilities: [gpu]

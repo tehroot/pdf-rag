@@ -140,6 +140,8 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
                 encodings=list(ENCODINGS),
                 compile=getattr(handle, "compile_mode", "off"),
                 fast_attn=getattr(handle, "fast_attn_mode", "off"),
+                fast_query=getattr(handle, "fast_query_mode", "off"),
+                query_only=bool(getattr(handle, "query_only", False)),
             )
         # Pre-load fallback: report configured values; vector_dim is a guess.
         return InfoResponse(
@@ -154,6 +156,11 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
     @app.post("/embed_pages", responses={200: {"model": EmbedPagesResponse}})
     async def embed_pages(req: EmbedPagesRequest) -> Response:
         handle = get_model_handle()
+        if getattr(handle, "query_only", False):
+            raise HTTPException(
+                status_code=501,
+                detail="This sidecar is running with COLPALI_QUERY_ONLY=true and does not serve /embed_pages",
+            )
         if len(req.pages) > cfg.max_batch_size:
             raise HTTPException(
                 status_code=400,
@@ -173,18 +180,18 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         body = await loop.run_in_executor(_page_pool(cfg), embed_pages_bytes, handle, req, cfg)
         return Response(content=body, media_type="application/json")
 
-    @app.post("/embed_query", response_model=EmbedQueryResponse)
-    async def embed_query(req: EmbedQueryRequest) -> EmbedQueryResponse:
+    @app.post("/embed_query", responses={200: {"model": EmbedQueryResponse}})
+    async def embed_query(req: EmbedQueryRequest) -> Response:
         handle = get_model_handle()
         if not req.query or not req.query.strip():
             raise HTTPException(status_code=400, detail="query must be non-empty")
 
-        from .inference import embed_query_inference
+        from .inference import embed_query_bytes
 
-        # The inference blocks for about 0.5 s on CPU. Run it in the bounded pool, not on the
-        # event loop: before, one blocking call stopped every other request of the process.
+        # Run off the event loop in the bounded pool; serialize float32 numpy directly via orjson.
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(_query_pool(cfg), embed_query_inference, handle, req)
+        body = await loop.run_in_executor(_query_pool(cfg), embed_query_bytes, handle, req)
+        return Response(content=body, media_type="application/json")
 
     return app
 

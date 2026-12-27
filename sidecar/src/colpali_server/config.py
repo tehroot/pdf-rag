@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     # Optional persistent disk cache for torch.compile Inductor artifacts so replica
     # restarts skip recompilation (sets TORCHINDUCTOR_CACHE_DIR + FX_GRAPH_CACHE=1).
     compile_cache_dir: str = ""
+    # "cudagraph": fused Triton + FlashAttention-2 + right-padded static CUDA Graphs for
+    # /embed_query on tomoro models on CUDA (~2.1x faster on RTX A4500, 90% of GDDR6 BW).
+    fast_query: Literal["off", "cudagraph"] = "off"
+    # True on dedicated query-only hosts: skips moving the vision tower to GPU (~0.7 GB
+    # VRAM saved) and disables /embed_pages.
+    query_only: bool = False
 
     # HTTP server bind
     host: str = "0.0.0.0"
