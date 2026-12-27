@@ -49,14 +49,17 @@ either form per field, so sidecar and ingest service roll independently.
   expose `embed_images_array`: one device-to-host copy that returns a
   `(batch, tokens, dim)` float32 numpy array. The list-returning
   `embed_images` remains for fakes and older handles.
+- `tomoro.TomoroColQwen3Handle` also exposes `embed_query_array` and an opt-in
+  CUDA Graph + Triton fast path (`COLPALI_FAST_QUERY=cudagraph`,
+  `query_fast_path.py`) for single-query embedding.
 - Pooling runs vectorized in `pooling_np.py`. `pooling.py` (pure Python) is
   the reference; `tests/test_pooling_np.py` holds the numpy twins to it
   within float32 rounding.
-- `inference.embed_pages_bytes` builds the response as orjson bytes straight
-  from the arrays; the `/embed_pages` handler returns those bytes. The
-  pydantic `EmbedPagesResponse` is documentation for that endpoint.
-  `inference.embed_pages_inference` is the pydantic view of the same result,
-  for tests and in-process callers.
+- `inference.embed_pages_bytes` and `inference.embed_query_bytes` build HTTP
+  responses as orjson bytes straight from float32 numpy arrays; the
+  `/embed_pages` and `/embed_query` handlers return those bytes. The pydantic
+  response models remain as OpenAPI documentation and for in-process callers
+  (`embed_pages_inference`, `embed_query_inference`).
 - `numpy` and `orjson` are core dependencies (not part of the `[ml]` extra).
 
 ## Concurrency
@@ -90,7 +93,7 @@ Tests (no torch needed; a fake model handle is injected):
 
 ```bash
 .venv/bin/python -m pytest -q tests
-# 67 passed
+# 93 passed
 ```
 
 ## Configuration
@@ -110,7 +113,10 @@ All via environment variables:
 | `COLPALI_FAST_ATTN` | `off` | `varlen` = zero-dependency packed varlen FlashAttention-2 (`aten._flash_attention_forward`) + bit-exact non-FMA Triton vision QKV/RoPE (tomoro models on CUDA only). Eliminates mixed-batch `fmha_cutlassF` fallback and vision split loops; `/info` reports the real state. |
 | `COLPALI_COMPILE` | `off` | `text` = compiled text decoder layers (`all` = also vision blocks, for new indexes only). Best paired with `COLPALI_FAST_ATTN=varlen` (+40 % GPU speed, 1.000 mixed top-10 agreement on an A100). `/info` shows the real state. |
 | `COLPALI_COMPILE_CACHE_DIR` | (empty) | Optional persistent directory for PyTorch Inductor cache (`TORCHINDUCTOR_CACHE_DIR`) so restarts skip recompilation. |
+| `COLPALI_FAST_QUERY` | `off` | `cudagraph` = zero-dependency Hybrid Fused-QKV + Triton + FlashAttention-2 + right-padded static CUDA Graphs (`16..256` buckets + dynamic `>256` fallback) for `/embed_query` on tomoro models on CUDA. Cuts RTX A4500 HTTP latency from `34 ms -> 15.7 ms` (2.16x) at 90.3 % of GDDR6 copy BW (`docs/improvements/colpali-a4500-fast-query.md`). `/info` reports the real state. |
+| `COLPALI_QUERY_ONLY` | `false` | `true` on dedicated query-only hosts (e.g. `colpali-q-a4500`): strips `vlm.model.visual` before CUDA load (`-560 MiB` VRAM), frees duplicate CPU weights when paired with `COLPALI_FAST_QUERY=cudagraph`, and returns HTTP `501` on `/embed_pages`. |
 | `COLPALI_PAGE_CONCURRENCY` | `1` | Bounded thread-pool size for `/embed_pages` off the event loop (keeps `/healthz` responsive; `2` overlaps CPU image prep/postprocessing with the GPU forward). |
+| `COLPALI_QUERY_CONCURRENCY` | `1` | Bounded thread-pool size for `/embed_query` off the event loop (`2` overlaps CPU tokenization and HTTP/orjson serialization with the GPU lock on CUDA). |
 | `COLPALI_HOST` | `0.0.0.0` | Bind host. |
 | `COLPALI_PORT` | `8090` | Bind port. |
 

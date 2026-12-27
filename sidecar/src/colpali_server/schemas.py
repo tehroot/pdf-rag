@@ -33,6 +33,10 @@ class InfoResponse(BaseModel):
     compile: str = "off"
     # Active fast-attention path for page batches: "varlen" or "off".
     fast_attn: str = "off"
+    # Active fast query path: "cudagraph" or "off".
+    fast_query: str = "off"
+    # True when running in query-only mode (vision tower not loaded on GPU).
+    query_only: bool = False
 
 
 # ---- /healthz ---------------------------------------------------------------

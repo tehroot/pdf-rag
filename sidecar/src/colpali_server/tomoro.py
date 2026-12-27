@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from .config import Settings
 from .page_compile import PageCompile
+from .query_fast_path import QueryFastPath
 from .tomoro_kernels import VarlenFastPath
 
 log = logging.getLogger("colpali_server")
@@ -55,6 +56,7 @@ class TomoroColQwen3Handle:
         self._cfg = cfg
         self._device = _select_device(cfg.device)
         self._dtype = _select_dtype(cfg.dtype, self._device)
+        self._query_only = bool(cfg.query_only)
 
         from transformers import AutoModel, AutoProcessor  # lazy: needs ml extras
 
@@ -68,13 +70,14 @@ class TomoroColQwen3Handle:
             trust_remote_code=True,
             max_num_visual_tokens=cfg.max_visual_tokens,
         )
+        load_on_cpu_first = self._query_only and self._device.startswith("cuda")
         self._model = AutoModel.from_pretrained(
             cfg.model,
             revision=revision,
             dtype=self._dtype,
             attn_implementation=cfg.attn_impl,
             trust_remote_code=True,
-            device_map=self._device,
+            device_map="cpu" if load_on_cpu_first else self._device,
         ).eval()
         # Retrieval never generates text; disabling the KV cache is bit-identical and
         # avoids allocating ~0.9-3.3 GB of transient cache tensors per batch.
@@ -86,12 +89,34 @@ class TomoroColQwen3Handle:
         # concurrent /embed_pages + /embed_query on a shared GPU handle).
         self._gpu_lock = threading.Lock()
         self._fast_attn: VarlenFastPath | None = None
+        self._fast_query: QueryFastPath | None = None
         self._compile: PageCompile | None = None
         self._active_compile_kind: str = "off"
-        if cfg.fast_attn == "varlen":
-            self._enable_varlen_fast_attn()
-        elif cfg.compile != "off":
-            self._compile_text_layers()
+
+        if self._query_only and self._device.startswith("cuda"):
+            import gc
+
+            # Strip unused vision tower before touching CUDA VRAM (~0.7 GB saved).
+            if getattr(getattr(self._model, "vlm", None), "model", None) is not None:
+                self._model.vlm.model.visual = None
+            gc.collect()
+            if cfg.fast_query == "cudagraph":
+                self._enable_fast_query(detach_source_weights=True)
+                if self._fast_query is not None and self._fast_query.enabled:
+                    # QueryFastPath owns the GPU weights directly; free CPU copy to save RAM.
+                    self._model = None
+                    gc.collect()
+                else:
+                    self._model = self._model.to(self._device)
+            else:
+                self._model = self._model.to(self._device)
+        else:
+            if cfg.fast_attn == "varlen":
+                self._enable_varlen_fast_attn()
+            elif cfg.compile != "off":
+                self._compile_text_layers()
+            if cfg.fast_query == "cudagraph":
+                self._enable_fast_query(detach_source_weights=False)
 
     @property
     def model_name(self) -> str:
@@ -120,6 +145,45 @@ class TomoroColQwen3Handle:
         if self._fast_attn is not None and self._fast_attn.enabled:
             return "varlen"
         return "off"
+
+    @property
+    def fast_query_mode(self) -> str:
+        """Active fast query path: "cudagraph" or "off"."""
+        if self._fast_query is not None and self._fast_query.enabled:
+            return "cudagraph"
+        return "off"
+
+    @property
+    def query_only(self) -> bool:
+        return self._query_only
+
+    def _enable_fast_query(self, *, detach_source_weights: bool) -> None:
+        import torch
+
+        if not self._device.startswith("cuda"):
+            log.warning("COLPALI_FAST_QUERY=cudagraph needs CUDA; device is %s, eager code continues", self._device)
+            return
+        if self._dtype not in (torch.bfloat16, torch.float16):
+            log.warning("COLPALI_FAST_QUERY=cudagraph needs fp16/bf16; dtype is %s, eager code continues", self._dtype)
+            return
+        if not hasattr(torch.ops.aten, "_flash_attention_forward"):
+            log.warning("PyTorch lacks aten._flash_attention_forward; eager code continues")
+            return
+        tok = getattr(self._processor, "tokenizer", None)
+        pad_id = getattr(tok, "pad_token_id", None)
+        if pad_id is None:
+            pad_id = 151643
+        try:
+            self._fast_query = QueryFastPath(
+                self._model,
+                device=self._device,
+                dtype=self._dtype,
+                pad_token_id=pad_id,
+                detach_source_weights=detach_source_weights,
+            )
+        except Exception as e:
+            log.error("query fast path init failed, falling back to eager: %s", e)
+            self._fast_query = None
 
     def _configure_inductor_cache(self) -> None:
         if self._cfg.compile_cache_dir:
@@ -234,25 +298,41 @@ class TomoroColQwen3Handle:
             return np.zeros((0, 0, 0), dtype=np.float32)
         return self._page_embeddings(images).numpy()
 
-    def embed_query(self, query: str) -> list[list[float]]:
+    def embed_query_array(self, query: str) -> Any:
+        """``(tokens, dim)`` float32 numpy array for a single query (zero ``tolist()``)."""
         import torch
 
         # The tokenizer is not safe for parallel use (fast tokenizers: "Already borrowed").
-        # On CPU, parallel query forwards scale across cores (query_concurrency > 1); on GPU,
-        # serialize the forward with _gpu_lock so concurrent pages/queries do not race on
-        # shared model state (e.g. Qwen3VLModel.rope_deltas) or GPU memory.
         with _TOKENIZER_LOCK:
             batch = self._processor.process_texts(texts=[query])
         if self._device.startswith("cuda") or self._device == "mps":
             with self._gpu_lock:
+                fq = self._fast_query
+                if fq is not None and fq.enabled:
+                    ids_1d = batch["input_ids"][0]
+                    attn_mask = batch.get("attention_mask")
+                    if attn_mask is None or bool(attn_mask.all().item()):
+                        try:
+                            return fq.embed_ids(ids_1d)
+                        except torch.OutOfMemoryError:
+                            raise
+                        except Exception as e:
+                            if self._model is None:
+                                raise
+                            fq.disable(f"{type(e).__name__}: {str(e)[:300]}")
+                if self._model is None:
+                    raise RuntimeError("Eager fallback model unavailable in query_only fast_query mode")
                 batch = batch.to(self._device)
                 with torch.no_grad():
                     out = self._model(**batch)
-                return _embeddings_of(out).detach().to("cpu").float().tolist()[0]
+                return _embeddings_of(out).detach().to("cpu").float().numpy()[0]
         batch = batch.to(self._device)
         with torch.no_grad():
             out = self._model(**batch)
-        return _embeddings_of(out).detach().to("cpu").float().tolist()[0]
+        return _embeddings_of(out).detach().to("cpu").float().numpy()[0]
+
+    def embed_query(self, query: str) -> list[list[float]]:
+        return self.embed_query_array(query).tolist()
 
 
 def _embeddings_of(out: Any) -> Any:
