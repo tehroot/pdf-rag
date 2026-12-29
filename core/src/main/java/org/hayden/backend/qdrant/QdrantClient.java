@@ -245,9 +245,38 @@ public class QdrantClient {
 
     private static final int DOC_COUNT_FACET_LIMIT = 10_000;
 
+    /** Configuration for one named sparse vector (e.g. {@code text_bm25}). */
+    public record SparseIndexConfig(boolean idf, boolean onDisk, Integer fullScanThreshold) {
+    }
+
     public void createCollection(String name, int dim) {
-        Map<String, Object> vectors = Map.of("size", dim, "distance", distance);
-        Map<String, Object> body = Map.of("vectors", vectors);
+        createCollection(name, dim, null, null, null);
+    }
+
+    public void createCollection(String name, int dim, String sparseName, SparseIndexConfig sparse) {
+        createCollection(name, dim, sparseName, sparse, null);
+    }
+
+    public void createCollection(String name, int dim, String sparseName, SparseIndexConfig sparse,
+                                 Map<String, Object> extraConfig) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("vectors", Map.of("size", dim, "distance", distance));
+        if (sparseName != null && !sparseName.isBlank() && sparse != null) {
+            Map<String, Object> cfg = new LinkedHashMap<>();
+            if (sparse.idf()) {
+                cfg.put("modifier", "idf");
+            }
+            Map<String, Object> index = new LinkedHashMap<>();
+            index.put("on_disk", sparse.onDisk());
+            if (sparse.fullScanThreshold() != null && sparse.fullScanThreshold() > 0) {
+                index.put("full_scan_threshold", sparse.fullScanThreshold());
+            }
+            cfg.put("index", index);
+            body.put("sparse_vectors", Map.of(sparseName, cfg));
+        }
+        if (extraConfig != null && !extraConfig.isEmpty()) {
+            body.putAll(extraConfig);
+        }
         HttpRequest req = builder("/collections/" + encode(name))
                 .header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
@@ -297,15 +326,48 @@ public class QdrantClient {
     }
 
     public void ensureCollection(String name, int dim) {
+        ensureCollection(name, dim, null, null);
+    }
+
+    /**
+     * Ensure {@code name} exists with unnamed dense dim {@code dim} and, when
+     * newly created with {@code sparseName != null}, the given sparse vector config.
+     *
+     * <p>If the collection already exists:
+     * <ul>
+     *   <li>Dense dim mismatch throws {@link IngestException}.
+     *   <li>If {@code sparseName != null} and the collection already has a
+     *       <em>different</em> sparse vector name, throws {@link IngestException}
+     *       (a KB is bound to its lexical encoder).
+     *   <li>If {@code sparseName != null} and the collection is dense-only, does
+     *       <em>not</em> throw — returns the existing {@link CollectionInfo} so the
+     *       caller can warn and write dense-only until backfilled.
+     * </ul>
+     */
+    public CollectionInfo ensureCollection(String name, int dim,
+                                           String sparseName, SparseIndexConfig sparse) {
         CollectionInfo existing = getCollection(name);
         if (existing == null) {
             try {
-                createCollection(name, dim);
-                return;
+                createCollection(name, dim, sparseName, sparse);
+                CollectionInfo created = getCollection(name);
+                if (created != null) {
+                    return created;
+                }
+                CollectionInfo synth = new CollectionInfo();
+                synth.config = new CollectionInfo.Config();
+                synth.config.params = new CollectionInfo.Params();
+                synth.config.params.vectors = new CollectionInfo.VectorParams();
+                synth.config.params.vectors.size = dim;
+                synth.config.params.vectors.distance = distance;
+                if (sparseName != null && !sparseName.isBlank() && sparse != null) {
+                    synth.config.params.sparse_vectors = Map.of(sparseName, Map.of());
+                }
+                return synth;
             } catch (IngestException e) {
                 // Concurrent ingests race here: both GET null, both PUT create,
                 // the loser gets a conflict. If the collection now exists, fall
-                // through to the dim check below instead of failing the ingest.
+                // through to the dim/sparse checks below instead of failing the ingest.
                 existing = getCollection(name);
                 if (existing == null) {
                     throw e;
@@ -318,6 +380,14 @@ public class QdrantClient {
                     + " but embeddings produced dim=" + dim
                     + ". Either delete the collection or change the embedding model.");
         }
+        if (sparseName != null && !sparseName.isBlank()
+                && existing.hasSparseVectors()
+                && !existing.sparseVectorNames().contains(sparseName)) {
+            throw new IngestException("Collection '" + name + "' is bound to sparse vector(s) "
+                    + existing.sparseVectorNames() + " which does not match active encoder '"
+                    + sparseName + "'.");
+        }
+        return existing;
     }
 
     // ---- multivector collections (ColPali / late interaction) ---------------
@@ -779,10 +849,25 @@ public class QdrantClient {
 
     // ---- points -------------------------------------------------------------
 
-    public record Point(String id, float[] vector, Map<String, Object> payload) {
+    public record Point(String id, float[] vector, SparseVector sparse, Map<String, Object> payload) {
+        /** Back-compat: dense-only point. */
+        public Point(String id, float[] vector, Map<String, Object> payload) {
+            this(id, vector, null, payload);
+        }
     }
 
     public void upsertPoints(String collection, List<Point> points) {
+        upsertPoints(collection, points, null);
+    }
+
+    /**
+     * Upsert chunk points. When {@code sparseName != null} and a point carries a
+     * non-empty {@link SparseVector}, emits Qdrant's map vector form with {@code ""}
+     * addressing the unnamed dense vector and {@code sparseName} addressing the
+     * sparse vector; otherwise emits the bare dense array form (byte-identical to
+     * dense-only upserts).
+     */
+    public void upsertPoints(String collection, List<Point> points, String sparseName) {
         if (points.isEmpty()) {
             return;
         }
@@ -790,7 +875,18 @@ public class QdrantClient {
         for (Point p : points) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", p.id());
-            m.put("vector", p.vector());
+            if (sparseName != null && !sparseName.isBlank()
+                    && p.sparse() != null && !p.sparse().isEmpty()) {
+                Map<String, Object> vecMap = new LinkedHashMap<>();
+                vecMap.put("", p.vector());
+                Map<String, Object> sv = new LinkedHashMap<>();
+                sv.put("indices", p.sparse().indices());
+                sv.put("values", p.sparse().values());
+                vecMap.put(sparseName, sv);
+                m.put("vector", vecMap);
+            } else {
+                m.put("vector", p.vector());
+            }
             m.put("payload", p.payload() == null ? Map.of() : p.payload());
             rendered.add(m);
         }
@@ -803,6 +899,147 @@ public class QdrantClient {
     }
 
     public record SearchHitRaw(String id, double score, Map<String, Object> payload) {
+    }
+
+    /**
+     * Server-side hybrid query ({@code POST /collections/{name}/points/query})
+     * fusing the unnamed dense vector prefetch and the named sparse vector
+     * prefetch via {@code fusion} ({@code "rrf"} or {@code "dbsf"}).
+     */
+    public List<SearchHitRaw> queryHybrid(String collection, float[] dense, SparseVector sparse,
+                                          String sparseName, int prefetchLimit, int topK,
+                                          String fusion, Map<String, Object> filter) {
+        Map<String, Object> densePrefetch = new LinkedHashMap<>();
+        densePrefetch.put("query", dense);
+        densePrefetch.put("limit", prefetchLimit);
+
+        Map<String, Object> sparseQuery = new LinkedHashMap<>();
+        sparseQuery.put("indices", sparse.indices());
+        sparseQuery.put("values", sparse.values());
+
+        Map<String, Object> sparsePrefetch = new LinkedHashMap<>();
+        sparsePrefetch.put("query", sparseQuery);
+        sparsePrefetch.put("using", sparseName);
+        sparsePrefetch.put("limit", prefetchLimit);
+
+        String effectiveFusion = (fusion == null || fusion.isBlank()) ? "rrf" : fusion.trim().toLowerCase();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("prefetch", List.of(densePrefetch, sparsePrefetch));
+        body.put("query", Map.of("fusion", effectiveFusion));
+        body.put("limit", topK);
+        body.put("with_payload", true);
+        if (filter != null && !filter.isEmpty()) {
+            body.put("filter", toQdrantFilter(filter));
+        }
+
+        HttpRequest req = builder("/collections/" + encode(collection) + "/points/query")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        QueryResponse parsed = sendForJson(req, new TypeReference<QueryResponse>() {
+        });
+        if (parsed == null || parsed.result == null || parsed.result.points == null) {
+            return List.of();
+        }
+        List<SearchHitRaw> out = new ArrayList<>(parsed.result.points.size());
+        for (RawHit h : parsed.result.points) {
+            out.add(new SearchHitRaw(String.valueOf(h.id), h.score, h.payload));
+        }
+        return out;
+    }
+
+    /** One page from {@link #scroll}. {@code nextOffset} is null when no more points follow. */
+    public record ScrollPage(List<Point> points, String nextOffset) {
+    }
+
+    /**
+     * Scroll points in ascending point-ID order ({@code POST /collections/{name}/points/scroll}).
+     * Supports dense-only (bare vector array) and hybrid (map with {@code ""}) collections.
+     */
+    public ScrollPage scroll(String collection, int limit, String offset,
+                             boolean withVector, boolean withPayload) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("limit", limit);
+        body.put("with_vector", withVector);
+        body.put("with_payload", withPayload);
+        if (offset != null && !offset.isBlank()) {
+            body.put("offset", offset);
+        }
+        HttpRequest req = builder("/collections/" + encode(collection) + "/points/scroll")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        JsonNode root = sendForJson(req, new TypeReference<JsonNode>() {
+        });
+        JsonNode result = root == null ? null : root.get("result");
+        if (result == null) {
+            return new ScrollPage(List.of(), null);
+        }
+        JsonNode ptsNode = result.get("points");
+        List<Point> points = new ArrayList<>();
+        if (ptsNode != null && ptsNode.isArray()) {
+            for (JsonNode p : ptsNode) {
+                String id = p.path("id").asText();
+                float[] vec = null;
+                if (withVector && p.hasNonNull("vector")) {
+                    JsonNode vn = p.get("vector");
+                    JsonNode arr = vn.isArray() ? vn : vn.get("");
+                    if (arr != null && arr.isArray()) {
+                        vec = new float[arr.size()];
+                        for (int i = 0; i < arr.size(); i++) {
+                            vec[i] = (float) arr.get(i).asDouble();
+                        }
+                    }
+                }
+                Map<String, Object> payload = (withPayload && p.hasNonNull("payload"))
+                        ? objectMapper.convertValue(p.get("payload"), new TypeReference<Map<String, Object>>() {
+                        })
+                        : Map.of();
+                points.add(new Point(id, vec, payload));
+            }
+        }
+        JsonNode nextNode = result.get("next_page_offset");
+        String nextOffset = (nextNode == null || nextNode.isNull()) ? null : nextNode.asText();
+        return new ScrollPage(points, nextOffset);
+    }
+
+    /** Exact total point count in {@code collection}. */
+    public long countExact(String collection) {
+        Map<String, Object> body = Map.of("exact", true);
+        HttpRequest req = builder("/collections/" + encode(collection) + "/points/count")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        CountResponse parsed = sendForJson(req, new TypeReference<CountResponse>() {
+        });
+        if (parsed == null || parsed.result == null) {
+            throw new IngestException("Qdrant exact count for " + collection + " returned no result");
+        }
+        return parsed.result.count;
+    }
+
+    /** Create a collection snapshot synchronously; returns the snapshot filename. */
+    public String createSnapshot(String collection) {
+        HttpRequest req = builder("/collections/" + encode(collection) + "/snapshots?wait=true")
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+        JsonNode root = sendForJson(req, new TypeReference<JsonNode>() {
+        });
+        String name = root == null ? null : root.path("result").path("name").asText(null);
+        if (name == null || name.isBlank()) {
+            throw new IngestException("Qdrant snapshot for " + collection + " returned no snapshot name");
+        }
+        return name;
+    }
+
+    /** Recover {@code targetCollection} from a snapshot {@code location} synchronously. */
+    public void recoverSnapshot(String targetCollection, String location) {
+        Map<String, Object> body = Map.of("location", location);
+        HttpRequest req = builder("/collections/" + encode(targetCollection) + "/snapshots/recover?wait=true")
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        sendExpectingSuccess(req);
     }
 
     public List<SearchHitRaw> search(String collection, float[] vector, int topK,
@@ -980,6 +1217,7 @@ public class QdrantClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class CollectionInfo {
+        public String status;
         public long points_count;
         public long vectors_count;
         public Config config;
@@ -997,6 +1235,19 @@ public class QdrantClient {
             return null;
         }
 
+        /** True when this collection defines at least one sparse vector field. */
+        public boolean hasSparseVectors() {
+            return !sparseVectorNames().isEmpty();
+        }
+
+        /** Names of sparse vector fields configured on this collection (empty on dense-only KBs). */
+        public Set<String> sparseVectorNames() {
+            if (config != null && config.params != null && config.params.sparse_vectors != null) {
+                return config.params.sparse_vectors.keySet();
+            }
+            return Set.of();
+        }
+
         @JsonIgnoreProperties(ignoreUnknown = true)
         public static class Config {
             public Params params;
@@ -1005,6 +1256,7 @@ public class QdrantClient {
         @JsonIgnoreProperties(ignoreUnknown = true)
         public static class Params {
             public VectorParams vectors;
+            public Map<String, Object> sparse_vectors;
         }
 
         @JsonIgnoreProperties(ignoreUnknown = true)

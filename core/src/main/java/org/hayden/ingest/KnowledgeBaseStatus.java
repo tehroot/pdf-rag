@@ -21,11 +21,12 @@ public record KnowledgeBaseStatus(
         Long vectors,
         Integer dim,
         Boolean visualIndexEnabled,
-        Long visualIndexPages) {
+        Long visualIndexPages,
+        Boolean lexicalIndexEnabled) {
 
     public static KnowledgeBaseStatus of(KnowledgeBaseSummary s, Long documentCount) {
         return new KnowledgeBaseStatus(
                 s.backend(), s.name(), documentCount, s.vectors(), s.dim(),
-                s.visualIndexEnabled(), s.visualIndexPages());
+                s.visualIndexEnabled(), s.visualIndexPages(), s.lexicalIndexEnabled());
     }
 }

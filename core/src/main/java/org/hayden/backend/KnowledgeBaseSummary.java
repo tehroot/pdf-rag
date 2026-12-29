@@ -15,15 +15,28 @@ public record KnowledgeBaseSummary(
         Long vectors,
         Integer dim,
         Boolean visualIndexEnabled,
-        Long visualIndexPages) {
+        Long visualIndexPages,
+        Boolean lexicalIndexEnabled) {
 
-    /** Back-compat: chunk-only summary, no visual info. */
+    /** Back-compat: chunk-only summary, no visual or lexical info. */
     public KnowledgeBaseSummary(String backend, String id, String name, Long vectors, Integer dim) {
-        this(backend, id, name, vectors, dim, false, null);
+        this(backend, id, name, vectors, dim, false, null, false);
     }
 
-    /** Convenience: rebuild this summary with visual-index info attached. */
+    /** Back-compat: 7-arg ctor without lexical flag. */
+    public KnowledgeBaseSummary(String backend, String id, String name, Long vectors, Integer dim,
+                                Boolean visualIndexEnabled, Long visualIndexPages) {
+        this(backend, id, name, vectors, dim, visualIndexEnabled, visualIndexPages, false);
+    }
+
+    /** Convenience: rebuild this summary with visual-index info attached (preserving lexical flag). */
     public KnowledgeBaseSummary withVisualIndex(boolean enabled, Long pages) {
-        return new KnowledgeBaseSummary(backend, id, name, vectors, dim, enabled, pages);
+        return new KnowledgeBaseSummary(backend, id, name, vectors, dim, enabled, pages, lexicalIndexEnabled);
+    }
+
+    /** Convenience: rebuild this summary with lexical-index info attached. */
+    public KnowledgeBaseSummary withLexicalIndex(boolean enabled) {
+        return new KnowledgeBaseSummary(backend, id, name, vectors, dim,
+                visualIndexEnabled, visualIndexPages, enabled);
     }
 }

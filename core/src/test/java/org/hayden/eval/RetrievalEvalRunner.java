@@ -2,6 +2,7 @@ package org.hayden.eval;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.hayden.backend.qdrant.Bm25SparseEncoder;
 import org.hayden.backend.qdrant.ChunkPipeline;
 import org.hayden.backend.qdrant.ColPaliClient;
 import org.hayden.backend.qdrant.ColPaliPipeline;
@@ -47,6 +48,7 @@ class RetrievalEvalRunner {
         Path queriesPath = Path.of(env("EVAL_QUERIES", "../eval/queries.json"));
         int topK = Integer.parseInt(env("EVAL_TOP_K", "5"));
         String mode = env("EVAL_RETRIEVAL_MODE", "auto");
+        boolean useLexical = Boolean.parseBoolean(env("EVAL_USE_LEXICAL", "true"));
 
         List<EvalQuery> queries = new ObjectMapper().readValue(
                 Files.readAllBytes(queriesPath), new TypeReference<List<EvalQuery>>() {
@@ -59,7 +61,7 @@ class RetrievalEvalRunner {
         System.out.printf("%n%-50s %6s %8s%n", "query", "rank", "verdict");
         for (EvalQuery q : queries) {
             SearchResponse resp = engine.search(
-                    new SearchRequest("qdrant", kb, q.query(), topK, null, mode, null),
+                    new SearchRequest("qdrant", kb, q.query(), topK, null, mode, null, useLexical),
                     "qdrant");
             int rank = firstCorrectRank(resp.hits(), q);
             if (rank == 1) hitAt1++;
@@ -73,9 +75,9 @@ class RetrievalEvalRunner {
         }
         int n = queries.size();
         System.out.printf(Locale.ROOT,
-                "%nkb=%s mode=%s topK=%d queries=%d%n"
+                "%nkb=%s mode=%s use_lexical=%s topK=%d queries=%d%n"
                         + "hit@1 = %.3f%nhit@%d = %.3f%nMRR   = %.3f%n",
-                kb, mode, topK, n,
+                kb, mode, useLexical, topK, n,
                 n == 0 ? 0 : (double) hitAt1 / n,
                 topK, n == 0 ? 0 : (double) hitAtK / n,
                 n == 0 ? 0 : mrrSum / n);
@@ -130,6 +132,10 @@ class RetrievalEvalRunner {
         set(chunks, "embedder", embedder);
         set(chunks, "qdrant", qdrant);
         set(chunks, "upsertBatchSize", 128);
+        set(chunks, "sparse", new Bm25SparseEncoder(false, "text_bm25", 1.5, 0.75, 90.0, 2));
+        set(chunks, "sparseFusion", env("INGEST_SPARSE_FUSION", "rrf"));
+        set(chunks, "sparsePrefetchMultiplier", Integer.parseInt(env("INGEST_SPARSE_PREFETCH_MULT", "5")));
+        set(chunks, "sparsePrefetchMax", Integer.parseInt(env("INGEST_SPARSE_PREFETCH_MAX", "0")));
 
         ColPaliPipeline pages = new ColPaliPipeline();
         set(pages, "sidecar", sidecar);

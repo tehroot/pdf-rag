@@ -24,11 +24,19 @@ public record SearchRequest(
         int topK,
         Map<String, Object> filter,
         String retrievalMode,
-        String fusionStrategy) {
+        String fusionStrategy,
+        boolean useLexical) {
 
-    /** Back-compat: no retrieval-mode or fusion-strategy override. */
+    /** Back-compat: no retrieval-mode or fusion-strategy override; lexical enabled. */
     public SearchRequest(String backend, String kbName, String query, int topK,
                          Map<String, Object> filter) {
-        this(backend, kbName, query, topK, filter, null, null);
+        this(backend, kbName, query, topK, filter, null, null, true);
+    }
+
+    /** Back-compat: 7-arg ctor; lexical enabled by default. */
+    public SearchRequest(String backend, String kbName, String query, int topK,
+                         Map<String, Object> filter, String retrievalMode,
+                         String fusionStrategy) {
+        this(backend, kbName, query, topK, filter, retrievalMode, fusionStrategy, true);
     }
 }

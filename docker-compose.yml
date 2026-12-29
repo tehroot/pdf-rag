@@ -42,6 +42,10 @@ services:
       # named volume. Migrate existing data before switching (see
       # docs/deployment.md).
       - ${QDRANT_DATA_DIR:-qdrant-data}:/qdrant/storage
+    environment:
+      # Store collection snapshots inside the mounted /qdrant/storage volume
+      # rather than the container overlay rootfs (Revision 3 R17).
+      QDRANT__STORAGE__SNAPSHOTS_PATH: /qdrant/storage/snapshots
     # Bulk ingests fan RocksDB out across many segment files; the docker
     # default nofile limit (often 1024 soft) dies with "too many open files"
     # mid-upsert. 65536 is comfortable headroom for large KBs.
@@ -288,6 +292,21 @@ services:
 
       # Fusion config
       FUSION_STRATEGY: ${FUSION_STRATEGY:-rrf}
+
+      # Lexical (BM25 sparse) channel
+      INGEST_SPARSE_ENABLED: ${INGEST_SPARSE_ENABLED:-false}
+      INGEST_SPARSE_MODE: ${INGEST_SPARSE_MODE:-bm25}
+      INGEST_SPARSE_FUSION: ${INGEST_SPARSE_FUSION:-rrf}
+      INGEST_SPARSE_PREFETCH_MULT: ${INGEST_SPARSE_PREFETCH_MULT:-5}
+      INGEST_SPARSE_PREFETCH_MAX: ${INGEST_SPARSE_PREFETCH_MAX:-0}
+      INGEST_SPARSE_INDEX_ON_DISK: ${INGEST_SPARSE_INDEX_ON_DISK:-false}
+      INGEST_SPARSE_FULL_SCAN_THRESHOLD: ${INGEST_SPARSE_FULL_SCAN_THRESHOLD:-5000}
+      INGEST_SPARSE_BACKFILL_PAGE: ${INGEST_SPARSE_BACKFILL_PAGE:-1000}
+      INGEST_SPARSE_BACKFILL_WORKERS: ${INGEST_SPARSE_BACKFILL_WORKERS:-4}
+      INGEST_SPARSE_BM25_K1: ${INGEST_SPARSE_BM25_K1:-1.5}
+      INGEST_SPARSE_BM25_B: ${INGEST_SPARSE_BM25_B:-0.75}
+      INGEST_SPARSE_BM25_AVGLEN: ${INGEST_SPARSE_BM25_AVGLEN:-90.0}
+      INGEST_SPARSE_BM25_MINLEN: ${INGEST_SPARSE_BM25_MINLEN:-2}
 
       # Auth — pass through to the container as (possibly empty) strings. The
       # ${VAR:-} compose form substitutes empty if the host env var is unset,

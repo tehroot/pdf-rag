@@ -428,6 +428,6 @@ public class FusionEngine {
 
     private static SearchRequest withTopK(SearchRequest req, int newTopK) {
         return new SearchRequest(req.backend(), req.kbName(), req.query(), newTopK,
-                req.filter(), req.retrievalMode(), req.fusionStrategy());
+                req.filter(), req.retrievalMode(), req.fusionStrategy(), req.useLexical());
     }
 }

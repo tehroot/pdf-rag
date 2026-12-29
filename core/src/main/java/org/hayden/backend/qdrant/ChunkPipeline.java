@@ -49,6 +49,26 @@ public class ChunkPipeline {
     @ConfigProperty(name = "ingest.qdrant.upsert-batch-size", defaultValue = "128")
     int upsertBatchSize;
 
+    /** Server-side fusion for hybrid dense+sparse text search ({@code rrf} or {@code dbsf}). */
+    @ConfigProperty(name = "ingest.sparse.fusion", defaultValue = "rrf")
+    String sparseFusion = "rrf";
+
+    /** Prefetch multiplier per leg (dense and sparse) on hybrid text search. */
+    @ConfigProperty(name = "ingest.sparse.prefetch-multiplier", defaultValue = "5")
+    int sparsePrefetchMultiplier = 5;
+
+    /** Hard cap on per-leg hybrid prefetch candidates (0 = uncapped; server-search sets 400). */
+    @ConfigProperty(name = "ingest.sparse.prefetch-max", defaultValue = "0")
+    int sparsePrefetchMax = 0;
+
+    /** Whether new hybrid collections keep their sparse inverted index on disk. */
+    @ConfigProperty(name = "ingest.sparse.index.on-disk", defaultValue = "false")
+    boolean sparseIndexOnDisk = false;
+
+    /** Full-scan threshold for new sparse indexes. */
+    @ConfigProperty(name = "ingest.sparse.index.full-scan-threshold", defaultValue = "5000")
+    int sparseFullScanThreshold = 5000;
+
     /**
      * "sliding" (default) = flat per-page extraction + sliding-window chunker.
      * "structural" = block extraction (headings/lists/tables) + structural
@@ -75,6 +95,9 @@ public class ChunkPipeline {
 
     @Inject
     QdrantClient qdrant;
+
+    @Inject
+    SparseEncoder sparse;
 
     /** Convenience overload that generates a fresh doc id internally. */
     public IngestResult ingestChunks(IngestRequest req, FetchedFile file) {
@@ -129,10 +152,34 @@ public class ChunkPipeline {
         }
         int dim = vectors.get(0).length;
 
-        qdrant.ensureCollection(req.kbName(), dim);
+        boolean sparseRequested = sparse != null && sparse.enabled();
+        boolean writeSparse = false;
+        String sparseName = null;
+        if (sparseRequested) {
+            sparseName = sparse.vectorName();
+            QdrantClient.CollectionInfo info = qdrant.ensureCollection(
+                    req.kbName(), dim, sparseName, sparseIndexConfig());
+            writeSparse = info != null && info.sparseVectorNames().contains(sparseName);
+            if (!writeSparse) {
+                LOG.warnf("ingest text kb=%s: ingest.sparse.enabled=true but collection has no "
+                        + "sparse vector '%s'; writing dense-only. Run POST /kb/%s/lexical/backfill "
+                        + "to migrate this KB to hybrid.", req.kbName(), sparseName, req.kbName());
+            }
+        } else {
+            qdrant.ensureCollection(req.kbName(), dim);
+        }
         qdrant.ensurePayloadIndexes(req.kbName(), INDEXED_PAYLOAD_FIELDS);
 
         Map<String, Object> userMeta = req.metadata() == null ? Map.of() : req.metadata();
+
+        List<SparseVector> sparseVectors = null;
+        if (writeSparse) {
+            List<String> cleanTexts = new ArrayList<>(chunks.size());
+            for (Chunk c : chunks) {
+                cleanTexts.add(TextSanitizer.stripUnpairedSurrogates(c.text()));
+            }
+            sparseVectors = sparse.encodeDocuments(cleanTexts);
+        }
 
         String embedModel = embedder.model();
         List<QdrantClient.Point> points = new ArrayList<>(chunks.size());
@@ -140,7 +187,8 @@ public class ChunkPipeline {
             Chunk c = chunks.get(i);
             Map<String, Object> payload = buildPayload(req, file, docId, c, userMeta, embedModel);
             String pointId = UuidV5.forChunk(docId, i);
-            points.add(new QdrantClient.Point(pointId, vectors.get(i), payload));
+            SparseVector sv = writeSparse ? sparseVectors.get(i) : null;
+            points.add(new QdrantClient.Point(pointId, vectors.get(i), sv, payload));
         }
 
         if (upsertBatchSize <= 0) {
@@ -149,7 +197,7 @@ public class ChunkPipeline {
         }
         for (int i = 0; i < points.size(); i += upsertBatchSize) {
             int end = Math.min(i + upsertBatchSize, points.size());
-            qdrant.upsertPoints(req.kbName(), points.subList(i, end));
+            qdrant.upsertPoints(req.kbName(), points.subList(i, end), writeSparse ? sparseName : null);
         }
         long tUpsert = System.nanoTime();
 
@@ -190,14 +238,58 @@ public class ChunkPipeline {
 
     /**
      * Search the chunk collection with a query vector that the caller already
-     * computed ({@link #embedQuery}). Read only: one Qdrant search call.
+     * computed ({@link #embedQuery}). Read only: one Qdrant search call (or
+     * one collection capability check + one hybrid {@code /points/query} call
+     * when the KB has a matching sparse vector and {@code req.useLexical()} is true).
      */
     public SearchResponse searchChunks(SearchRequest req, float[] qv) {
         validateSearch(req);
         int topK = req.topK() <= 0 ? 5 : req.topK();
-        List<QdrantClient.SearchHitRaw> raw = qdrant.search(req.kbName(), qv, topK, req.filter());
+        List<QdrantClient.SearchHitRaw> raw = null;
+        boolean usedHybrid = false;
+
+        if (sparse != null && req.useLexical()) {
+            QdrantClient.CollectionInfo info = qdrant.getCollection(req.kbName());
+            if (info != null && info.hasSparseVectors()) {
+                String sparseName = sparse.vectorName();
+                if (info.sparseVectorNames().contains(sparseName)) {
+                    SparseVector sv = sparse.encodeQuery(req.query());
+                    if (!sv.isEmpty()) {
+                        int mult = sparsePrefetchMultiplier > 0 ? sparsePrefetchMultiplier : 5;
+                        int prefetch = topK * mult;
+                        if (sparsePrefetchMax > 0) {
+                            prefetch = Math.min(prefetch, sparsePrefetchMax);
+                        }
+                        prefetch = Math.max(prefetch, topK);
+                        raw = qdrant.queryHybrid(req.kbName(), qv, sv, sparseName,
+                                prefetch, topK, sparseFusion, req.filter());
+                        usedHybrid = true;
+                    }
+                } else {
+                    LOG.warnf("search text kb=%s: collection sparse vector(s) %s do not match "
+                            + "active encoder '%s'; searching dense-only.",
+                            req.kbName(), info.sparseVectorNames(), sparseName);
+                }
+            }
+        }
+        if (raw == null) {
+            raw = qdrant.search(req.kbName(), qv, topK, req.filter());
+        }
+        double normDiv = 1.0;
+        if (usedHybrid) {
+            double maxScore = 0.0;
+            for (QdrantClient.SearchHitRaw r : raw) {
+                if (r.score() > maxScore) {
+                    maxScore = r.score();
+                }
+            }
+            normDiv = maxScore > 0.0 ? maxScore : 0.0;
+        }
         List<SearchHit> hits = new ArrayList<>(raw.size());
         for (QdrantClient.SearchHitRaw r : raw) {
+            double score = usedHybrid
+                    ? (normDiv > 0.0 ? r.score() / normDiv : 0.0)
+                    : r.score();
             Map<String, Object> p = r.payload() == null ? Map.of() : r.payload();
             int pageStart = asInt(p.get("page_start"));
             int pageEnd = asInt(p.get("page_end"));
@@ -206,7 +298,7 @@ public class ChunkPipeline {
             if (pageStart < 1) pageStart = 1;
             if (pageEnd < pageStart) pageEnd = pageStart;
             hits.add(new SearchHit(
-                    r.score(),
+                    score,
                     asString(p.get("text")),
                     asString(p.get("source")),
                     asString(p.get("filename")),
@@ -214,12 +306,24 @@ public class ChunkPipeline {
                     asInt(p.get("chunk_index")),
                     pageStart,
                     pageEnd,
-                    r.score(),    // textScore = raw cosine
+                    score,        // textScore = raw cosine (dense) or ÷max-normalized fused score (hybrid)
                     null,         // pageScore filled by fusion (if it runs)
                     null,         // confidence filled by ConfidenceCalculator
                     p));
         }
         return new SearchResponse(BACKEND_NAME, req.kbName(), hits);
+    }
+
+    /** Sparse index config used when creating hybrid chunk collections (ingest & backfill). */
+    public QdrantClient.SparseIndexConfig sparseIndexConfig() {
+        boolean idf = sparse == null || sparse.usesIdfModifier();
+        Integer threshold = sparseFullScanThreshold > 0 ? sparseFullScanThreshold : null;
+        return new QdrantClient.SparseIndexConfig(idf, sparseIndexOnDisk, threshold);
+    }
+
+    /** Standard payload index schemas for chunk collections (shared with backfill). */
+    public static Map<String, String> indexedPayloadFieldsMap() {
+        return INDEXED_PAYLOAD_FIELDS;
     }
 
     private static void validateSearch(SearchRequest req) {
@@ -291,7 +395,9 @@ public class ChunkPipeline {
             // are single-vector, so points == chunks == vectors.
             Long vectors = info == null ? null : info.points_count;
             Integer dim = info == null ? null : info.dim();
-            out.add(new KnowledgeBaseSummary(BACKEND_NAME, cs.name(), cs.name(), vectors, dim));
+            boolean lexical = info != null && info.hasSparseVectors();
+            out.add(new KnowledgeBaseSummary(BACKEND_NAME, cs.name(), cs.name(), vectors, dim)
+                    .withLexicalIndex(lexical));
         }
         return out;
     }

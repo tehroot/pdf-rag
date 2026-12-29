@@ -94,7 +94,8 @@ public class IngestTools {
             @ToolArg(description = "Backend to use. Defaults to the server-configured backend.", required = false) String backend,
             @ToolArg(description = "Optional metadata filter, e.g. {\"source\":\"https://...\"} or {\"filename\":\"x.pdf\"}.", required = false) Map<String, Object> filter,
             @ToolArg(description = "Retrieval mode: 'auto' (fusion when visual index exists, else text_only), 'fusion', 'text_only', or 'colpali_only'. Defaults to the server-configured RETRIEVAL_MODE.", required = false) String retrieval_mode,
-            @ToolArg(description = "Operator override for fusion strategy: 'rrf' or 'weighted'. Defaults to the server-configured FUSION_STRATEGY.", required = false) String fusion_strategy) {
+            @ToolArg(description = "Operator override for fusion strategy: 'rrf' or 'weighted'. Defaults to the server-configured FUSION_STRATEGY.", required = false) String fusion_strategy,
+            @ToolArg(description = "When false, forces dense-only text retrieval even on a hybrid lexical KB (A/B toggle). Defaults to true.", required = false) Boolean use_lexical) {
 
         SearchRequest req = new SearchRequest(
                 backend,
@@ -103,7 +104,8 @@ public class IngestTools {
                 top_k == null ? 5 : top_k,
                 filter,
                 retrieval_mode,
-                fusion_strategy);
+                fusion_strategy,
+                use_lexical == null || use_lexical);
         return ingestService.search(req);
     }
 

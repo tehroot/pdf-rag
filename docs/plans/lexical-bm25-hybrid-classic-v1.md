@@ -1,17 +1,34 @@
-# Plan: Lexical hybrid — "Classic" (client-side BM25 + Qdrant IDF) (v1, revision 2)
+# Plan: Lexical hybrid — "Classic" (client-side BM25 + Qdrant IDF) (v1, revision 3)
 
-Status: design revised 2026-09-22 against the September deployment; awaiting go-ahead
-Author drafted: 2026-07-06 · Revision 2: 2026-09-22
+Status: **revision 3 verified against C240 production (2026-12-29); awaiting go-ahead**
+Author drafted: 2026-07-06 · Revision 2: 2026-09-22 · Revision 3: 2026-12-29
 Companion: [lexical-bm25-hybrid-neu-v1.md](lexical-bm25-hybrid-neu-v1.md) — learned-sparse variant that reuses this plan's spine
 
-## Revision 2 — what changed since July, and why the plan changed
+## Revision 3 — verified against C240 production (2026-12-29)
 
-Revision 1 was written against a small, fresh-KB deployment. Since then the R530 holds
+Revision 2 targeted the old R530 (188 GB RAM, Qdrant 1.13.4, 2.01M chunks, no auth, no public
+REST search service). All of those changed in December 2026. Live inspection of C240 (`vector-store`)
+and the current `main` codebase surfaced the following concrete deltas that must be reflected before
+implementation:
+
+| # | Revision 2 assumed | Current reality (2026-12-29, verified) | Consequence |
+|---|---|---|---|
+| R11 | R530 host (`188 GB` RAM, ~`35 GB` headroom); sparse `on_disk` anxiety. | **C240 (`vector-store`)**: `377 GiB` RAM (**`224 GiB` available**, `0 B` swap), 48-core Xeon, `tank/qdrant` `3.3 TB` free. | `index.on_disk: false` (RAM-resident sparse inverted index, ~6–9 GiB) is safe by default with >200 GiB headroom. |
+| R12 | `dtic_archive`: `12,167` PDFs, `2,012,201` chunks (`~5 GB`), guessed `avg-len=150` and `~100` unique terms/chunk. | **`64,251` PDFs, `11,613,626` chunks (`29 GB` on disk, `8` segments), `4,905,369` pages (`5.8×` scale)**. Sampled `116,137` chunks (1% of `dtic_archive`): `mean_chars=603.0`, **`mean_toks=86.1`** (`p50=89`), **`mean_uniq=61.4`** (`p95=83`). | Set default `ingest.sparse.bm25.avg-len=90` (not `150`, which was `1.74×` too high). Sparse postings are `~39%` smaller per chunk than Rev 2 assumed; total RAM index ~6–9 GiB. |
+| R13 | Qdrant `1.13.4`, no API keys. | **Qdrant `1.19.2`** with API key auth (`docker-compose.auth.yml`: `QDRANT_API_KEY` full key on `pdf-rag-http`, `SEARCH_QDRANT_API_KEY` read-only key on `pdf-rag-server-search`). | `QdrantClient` already attaches `api-key`; `GET /collections/{name}` and `POST /points/query` work under the read-only key. Re-probe sparse create/query/snapshot wire shapes on a scratch `v1.19.2` collection before coding. |
+| R14 | "No REST search surface exists" (R9). | **`server-search` (`pdf-rag-server-search`, `127.0.0.1:8085`)** is the live public search service (`PublicSearchService`, `docker-compose.public.yml`), called by `pdf-rag-search-worker` → AWS Lambda → CloudFront, with `top_k` up to `100`. | 1. Exclude `LexicalBackfillService` in `server-search` `quarkus.arc.exclude-types` (read-only guard). 2. Keep `SparseEncoder` / `Bm25SparseEncoder` included in `server-search`. 3. Forward `INGEST_SPARSE_*` read/scoring envs in `docker-compose.public.yml`. 4. Add `ingest.sparse.prefetch-max` (`400` in `server-search`, matching `COLPALI_PREFETCH_MAX`) so `top_k=100` (`400` chunks) does not fan out to `2,000` prefetch candidates per leg. 5. `INGEST_SPARSE_ENABLED` gates *ingest/create* only; search auto-enables hybrid from collection schema so `server-search` needs no OpenAPI/broker/web change. |
+| R15 | Hybrid search wired inside 1-arg `ChunkPipeline.searchChunks(req)` calling `embedder.embedOne`. | `FusionEngine.searchTraced` calls `chunks.embedQuery` once (capturing `t.text` for S3 query logs), then calls **2-arg `ChunkPipeline.searchChunks(req, float[] qv)`**. | Hybrid branch **must** live in the 2-arg `searchChunks(req, float[] qv)` so `qv` is reused without double-embedding. Also add the encoder-identity check (`info.sparseVectorNames().contains(sparse.vectorName())`) in `searchChunks`. |
+| R16 | Single-threaded sequential backfill ("hours"). | At `11.61M` chunks (`5.8×` larger), single-threaded HTTP scroll+upsert (~1k pts/s) takes >3 hrs. | `LexicalBackfillService` partitions UUID space `[00..ff]` across `ingest.sparse.backfill.workers` (default `4`, tunable to `8`) parallel threads using the same Java `Bm25SparseEncoder` → ~25–45 min on C240. |
+| R17 | Snapshot path assumed on Qdrant data volume. | `pdf-rag-qdrant` currently mounts **only** `/tank/qdrant -> /qdrant/storage`; `/qdrant/snapshots` is unmounted (container overlay rootfs on boot SSD `sda`). | Before Phase 3 swap, set `QDRANT__STORAGE__SNAPSHOTS_PATH=/qdrant/storage/snapshots` (or mount `/tank/qdrant-snapshots:/qdrant/snapshots`) so the ~75–80 GB of rollback + staging snapshots stay on `tank` (`3.3 TB` free), not boot SSD overlayfs. |
+| R18 | Text warming / swap-window coordination not present in Rev 2. | `qdrant-warm.timer` runs every 5 min on C240 (`deploy/qdrant-warm/qdrant-warm.sh`) to keep `dtic_archive` mmap files warm; `pdf-rag-search-worker.service` polls DynamoDB live; broker caches keyed by `SEARCH_INDEX_GENERATION`. | Pause `pdf-rag-search-worker.service` during the ~2 min delete+recover swap; verify `qdrant-warm` reports `>=98%` resident after swap; bump `SEARCH_INDEX_GENERATION` (e.g. `dtic_archive-2026-12-29-lex`) and recreate `pdf-rag-server-search`. Also remove the duplicate `INGEST_CHUNK_SIZE_CHARS` line in C240 `/srv/pdf-rag/.env`. |
+
+## Revision 2 — historical context (2026-09-22, R530 / Qdrant 1.13.4)
+
+Revision 1 was written against a small, fresh-KB deployment. Since then the R530 held
 `dtic_archive`: 12,167 PDFs, 2,012,201 chunks in a dense-only, unnamed-vector collection, joined by
-doc id to `dtic_archive_pages` (934,834 pages, 18 consolidated segments that took days of NVMe
-round-trips to build). "Lexical is a fresh-KB capability" is now a migration problem, not a footnote.
-Six probes were run against a scratch `qdrant/qdrant:v1.13.4` (the deployed version) on 2026-09-22.
-Every claim below marked **(probed)** was observed on that container.
+doc id to `dtic_archive_pages` (934,834 pages, 18 consolidated segments). Six probes were run against
+a scratch `qdrant/qdrant:v1.13.4` on 2026-09-22. Every claim below marked **(probed)** was observed
+on that container (re-verify on `v1.19.2` in step 0 below).
 
 | # | Revision 1 said | Reality on 1.13.4 | Consequence |
 |---|---|---|---|
@@ -210,22 +227,33 @@ endpoint. The `getCollection` call here is the one `ensureCollection` already ma
 (breadcrumb-prefixed). This is also what the backfill reads from `payload.text`, so both paths encode
 the same string. `ingest.sparse.include-breadcrumbs` stays a deferred flag.
 
-**Search** (`searchChunks`):
+**Search** (`searchChunks(SearchRequest req, float[] qv)` — the 2-arg overload called by both
+`searchChunks(req)` and `FusionEngine.searchTraced`):
 ```java
 CollectionInfo info = qdrant.getCollection(req.kbName());
-boolean hybrid = info != null && info.hasSparseVectors() && req.useLexical();
+boolean hybrid = info != null
+        && info.sparseVectorNames().contains(sparse.vectorName())
+        && req.useLexical();
 if (hybrid) {
-    float[] dv = embedder.embedOne(req.query());
     SparseVector sv = sparse.encodeQuery(req.query());
-    List<SearchHitRaw> raw = qdrant.queryHybrid(req.kbName(), dv, sv, sparse.vectorName(),
-                                                topK * prefetchMultiplier, topK, fusionMode, req.filter());
-    // ÷max normalise (see §4), then the SAME SearchHit mapping as the dense branch
+    if (!sv.isEmpty()) {
+        int prefetch = topK * prefetchMultiplier;
+        if (prefetchMax > 0) prefetch = Math.min(prefetch, prefetchMax);
+        prefetch = Math.max(prefetch, topK);
+        List<SearchHitRaw> raw = qdrant.queryHybrid(req.kbName(), qv, sv, sparse.vectorName(),
+                                                    prefetch, topK, fusionMode, req.filter());
+        // ÷max normalise (see §4), then the SAME SearchHit mapping as the dense branch
+    }
+    // else: empty sparse query (e.g. only 1-char punctuation) falls through to dense branch
 } else {
     // existing dense branch: byte-for-byte unchanged
 }
 ```
-`FusionEngine` already calls `pages.isEnabledFor(kb)` once per search (one `GET /collections/<kb>_pages`);
-this adds one `GET /collections/<kb>`. A short-TTL capability cache remains a fast-follow.
+Notice three Revision 3 fixes here:
+1. Reuses the caller's already-embedded `qv` (no double `embedder.embedOne` call under `FusionEngine.searchTraced`).
+2. Checks `info.sparseVectorNames().contains(sparse.vectorName())` (encoder-identity guard from the Neu plan; a foreign sparse vector name logs a warning and degrades to dense rather than failing search).
+3. Does **not** gate search on `ingest.sparse.enabled` — `ingest.sparse.enabled` gates new-KB creation and sparse writes only, so read-only `server-search` automatically uses `text_bm25` once `dtic_archive` has it.
+4. `FusionEngine` already calls `pages.isEnabledFor(kb)` once per search (`GET /collections/<kb>_pages`); this adds one `GET /collections/<kb>`. A short-TTL capability cache remains a fast-follow.
 
 ### 4. Score normalisation (corrected rationale)
 
@@ -236,28 +264,40 @@ lexically (0.5) would read as medium-confidence text. **Divide each fused score 
 top hit → 1.0, tail proportional, ranking order unchanged, both consumers stay in range with no floor
 retune. Guard: `maxFused <= 0` → all 0. With `dbsf` the range differs; the same ÷max applies.
 
-### 5. `use_lexical` A/B toggle
+### 5. `use_lexical` A/B toggle & `server-search` integration
 
 - `SearchRequest`: add `boolean useLexical` as the last component, default true in the 5-arg
-  convenience ctor; add a 7-arg compat ctor. Call sites that build the full record today:
-  `IngestTools.searchDocuments`, `FusionEngine.withTopK` (must pass it through), `RetrievalEvalRunner`,
-  tests.
+  convenience ctor and in a 7-arg compat ctor. Call sites that build the full record today:
+  `IngestTools.searchDocuments`, `FusionEngine.withTopK` (must pass it through),
+  `PublicSearchService.search` (`server-search`, uses 7-arg compat ctor → `useLexical=true`),
+  `RetrievalEvalRunner`, tests.
 - `IngestTools.search_documents`: optional `@ToolArg Boolean use_lexical` (null → true).
 - `RetrievalEvalRunner`: `EVAL_USE_LEXICAL` env (default true), so the A/B is two runs of the same
   test against the **same** KB: `EVAL_USE_LEXICAL=false` then `true`.
-- No REST search surface exists; nothing to add there.
+- **`server-search` (`pdf-rag-server-search`, `127.0.0.1:8085`):**
+  - No public OpenAPI / broker / `web/` contract changes needed — public `/v1/search` always uses
+    `useLexical=true` and automatically upgrades to hybrid once `dtic_archive` carries `text_bm25`.
+  - Add `org.hayden.backend.qdrant.LexicalBackfillService` to `quarkus.arc.exclude-types` in
+    `server-search/src/main/resources/application.properties` so the public search service stays
+    strictly read-only.
+  - Set `ingest.sparse.prefetch-max=${INGEST_SPARSE_PREFETCH_MAX:400}` in
+    `server-search/src/main/resources/application.properties` (matching `COLPALI_PREFETCH_MAX=400`)
+    and forward `INGEST_SPARSE_MODE`, `INGEST_SPARSE_FUSION`, `INGEST_SPARSE_PREFETCH_MULT`,
+    `INGEST_SPARSE_PREFETCH_MAX`, and `INGEST_SPARSE_BM25_*` in `docker-compose.public.yml`.
 
 ---
 
-## 6. Classic encoder — `Bm25SparseEncoder` (unchanged from revision 1)
+## 6. Classic encoder — `Bm25SparseEncoder` (updated `avg-len` in revision 3)
 
 `@ApplicationScoped`, pure CPU, no `@PostConstruct`. Tokenise: lowercase (`Locale.ROOT`), split on
 `[^\p{L}\p{N}]+`, drop tokens shorter than `min-term-length`, no stopword list (IDF handles them).
 Term id: `token.hashCode() & 0x7fffffff` (deterministic across JVMs; collisions sum, accepted).
 Document value: `f·(k1+1) / (f + k1·(1 − b + b·docLen/avgLen))`. Query value: 1.0 per distinct term.
-Defaults `k1=1.5`, `b=0.75`, `avg-len=150` tokens (tracks the R530's 700-char chunks; rule of thumb
-`chars/5`), `min-term-length=2`. Edge cases and their tests are as in revision 1: empty → dense-only
-point, unicode, long chunk damped by `b`, collisions collapsed, unseen query term contributes nothing.
+Defaults `k1=1.5`, `b=0.75`, **`avg-len=90` tokens** (measured 2026-12-29 across 116,137 sampled
+chunks of `dtic_archive`: `mean_chars=603.0`, `mean_toks=86.1`, `p50_toks=89`, `mean_uniq=61.4`,
+`p95_uniq=83`; replaces Rev 2's guessed `150`), `min-term-length=2`. Edge cases and their tests are
+as in revision 1: empty → dense-only point, unicode, long chunk damped by `b`, collisions collapsed,
+unseen query term contributes nothing.
 
 **Determinism is now a migration invariant.** The backfill and every future ingest must produce the
 same `(indices, values)` for the same text, or IDF statistics and query matching split across the
@@ -273,78 +313,93 @@ drifts, the mitigation is an optimizer rebuild, not code.
 
 ---
 
-## 7. Backfill an existing dense-only KB (new)
+## 7. Backfill an existing dense-only KB (updated for 11.61M chunks on C240)
 
-**Why not re-ingest.** A text-only directory re-ingest into a new KB would re-run Tika on 12,167 PDFs
-and re-embed 2 M chunks (hours on the GPU embedder), and — decisive — `UuidV5.forSource(kbName, path)`
-would mint new doc ids, orphaning every page in `dtic_archive_pages`. The chunk text and the dense
-vector already sit in the payload and vector of each point. Copy them.
+**Why not re-ingest.** A text-only directory re-ingest into a new KB would re-run Tika on 64,251 PDFs
+and re-embed 11.61M chunks, and — decisive — `UuidV5.forSource(kbName, path)` would mint new doc ids,
+orphaning all 4,905,369 pages in `dtic_archive_pages` and `dtic_archive_pages_pooled`. The chunk text
+and the dense vector already sit in the payload and vector of each point. Copy them.
 
-**Why a copy at all.** Sparse vectors cannot be added to an existing collection on 1.13.4 **(probed)**.
+**Why a copy at all.** Sparse vectors cannot be added to an existing collection via `PATCH` (probed
+on 1.13.4; re-verify on 1.19.2 in step 0).
 
-**Mechanism.** A Java admin service in `core` (`LexicalBackfillService`) driven by a REST endpoint in
-`server-http` (the directory-ingest pattern):
+**Mechanism.** A Java admin service in `core` (`LexicalBackfillService`, excluded from `server-search`
+via `quarkus.arc.exclude-types`) driven by a REST endpoint in `server-http` (the directory-ingest
+pattern):
 
 ```
 POST   /kb/{name}/lexical/backfill        → starts a background task, 409 if one is running
-GET    /kb/{name}/lexical/backfill        → { phase, pointsRead, pointsWritten, nextOffset, error }
+GET    /kb/{name}/lexical/backfill        → { phase, workers, pointsRead, pointsWritten, error }
 ```
 
 Phases:
 
-1. **Stage.** Create `<name>__lex` with the source's dim and the active encoder's sparse config
-   (`ensureCollection` + `ensurePayloadIndexes`). Scroll `<name>` in pages of
-   `ingest.sparse.backfill.page-size` (1000) with vectors and payload; for each page,
-   `encodeDocuments(payload.text)` and `upsertPoints(<name>__lex, ...)` in the normal batch size.
-   Point ids, payloads and dense vectors are copied verbatim, so the chunk↔page join and the payload
-   indexes are unchanged. Restart = rerun from the start; upserts are idempotent by id. Points with
-   empty `text` (none expected after `TextSanitizer`, but the `NoTextLayerException` path writes zero
-   chunks, not empty ones) get a dense-only point.
-2. **Verify.** Exact counts equal (`points/count` with `exact: true`; the collection-info counter is
-   approximate). `sparseVectorNames()` on the staging collection is `[text_bm25]`. Run the sparse-only
-   and hybrid probe queries and record the sparse index size (§ sizing).
-3. **Swap** (operator-driven, documented, not automated in v1): snapshot `<name>` (rollback copy) →
-   snapshot `<name>__lex` → delete `<name>` → recover `<name>` from the staging snapshot → exact count
-   again → delete `<name>__lex` and the staging snapshot. Text search on the KB is unavailable between
-   the delete and the recover; the page collection and queued visual jobs are untouched. Snapshots
-   need temp space on the Qdrant data volume (see the segments doc, section 7.x on temp-space bounds).
+1. **Stage (parallel UUID-partitioned).** Create `<name>__lex` with the source's dim (`384`),
+   `on_disk_payload: true`, `hnsw_config` matching `dtic_archive` (`m=16`, `ef_construct=100`,
+   `on_disk=false`), `optimizers_config.indexing_threshold=200000`, and the active encoder's sparse
+   config (`ensureCollection` + `ensurePayloadIndexes`). Partition the UUIDv5 key space `[00..ff]`
+   into `ingest.sparse.backfill.workers` (default `4`, power of 2, tunable to `8`) disjoint half-open
+   intervals `[lo, hi)`. Each worker scrolls `<name>` in pages of `ingest.sparse.backfill.page-size`
+   (1000) with vectors and payload, encodes `payload.text` via the exact Java `Bm25SparseEncoder`,
+   and upserts into `<name>__lex` in batches of `ingest.qdrant.upsert-batch-size`. Point ids, payloads
+   and dense vectors are copied verbatim, so the chunk↔page join and payload indexes are unchanged.
+   Restart = rerun from the start; upserts are idempotent by id. Points with empty `text` get a
+   dense-only point.
+2. **Verify.** Wait for `<name>__lex` `status == "green"` and `update_queue.length == 0`. Exact
+   counts equal (`points/count` with `exact: true`: `11,613,626 == 11,613,626`). `sparseVectorNames()`
+   on the staging collection is `[text_bm25]`. Run sparse-only and hybrid probe queries, verify the
+   IDF-on-delete check on 1.19.2, and record staging disk size and sparse-index RSS.
+3. **Swap (operator-driven, brief ~2 min maintenance window on C240):**
+   - **Pre-req (snapshot path):** ensure `pdf-rag-qdrant` writes snapshots to `tank`
+     (`QDRANT__STORAGE__SNAPSHOTS_PATH=/qdrant/storage/snapshots` or dedicated `/tank/qdrant-snapshots`
+     mount — NOT container overlay rootfs on `sda`).
+   - Pause `pdf-rag-search-worker.service` so public traffic returns clean `home_offline` rather than
+     503 errors mid-swap (confirm no active ingest jobs).
+   - Snapshot `dtic_archive` (rollback copy, ~29 GB) → snapshot `dtic_archive__lex` (~45–50 GB) →
+     delete `dtic_archive` → recover `dtic_archive` from the staging snapshot → verify exact count
+     (`11,613,626`) + `status == "green"` + `sparse_vectors.text_bm25` → run `qdrant-warm` and
+     verify `>=98%` resident → bump `SEARCH_INDEX_GENERATION` (e.g. `dtic_archive-2026-12-29-lex`)
+     and recreate `pdf-rag-server-search` → restart `pdf-rag-search-worker.service` → smoke-test live
+     `/v1/search` → delete `dtic_archive__lex` and snapshots once verified.
+   - `dtic_archive_pages`, `dtic_archive_pages_pooled`, and `/tank/map/g2` are completely untouched.
 
-**Sizing for `dtic_archive` (estimates, to be measured in phase 1):**
+**Sizing for `dtic_archive` on C240 (`11,613,626` chunks, empirically derived 2026-12-29):**
 
 | Item | Estimate | Basis |
 |---|---|---|
-| Dense read + write | 2,012,201 × 1,536 B ≈ 3.1 GB | bge-small, 384 dims, f32 |
-| Payload read + write | ≈ 2.4 GB | ~700 chars text + metadata per point |
-| Sparse payload written | ≈ 1.6 GB | ~100 distinct terms × 8 B per point |
-| Sparse inverted index, RAM | ≈ 1.6–3 GB | 2 × 10⁸ postings × 8 B, plus structure |
-| Wall clock | hours, I/O-bound on the mirrors | not measured; the runner logs points/s |
+| Current `dtic_archive` on disk | **`29 GB`** (measured) | `11,613,626` points, 8 segments, `tank/qdrant` (`3.3 TB` free) |
+| Dense vectors read + write | `11.61M × 1,536 B ≈ 17.8 GB` | bge-small, 384 dims, f32 |
+| Payload read + write | `~11 GB` (`8.10 GB` text in `chunks.jsonl`) | `mean_chars=603.0` + metadata |
+| Sparse BM25 payload written | `~5.7 GB` | `11.61M × 61.4` mean unique terms × `8 B` |
+| Total `dtic_archive__lex` on disk | `~42–48 GB` | ~`75–80 GB` peak snapshot temp space on `tank` during swap |
+| Sparse inverted index, RAM (`on_disk: false`) | **`~6–9 GiB`** | `7.13 × 10⁸` postings × `8 B` + structure; C240 has **`224 GiB` available** |
+| Backfill wall clock (`4–8` workers) | **`~25–45 min`** | Parallel UUID-sharded scroll+encode+upsert (vs ~3.2 hrs single-threaded) |
 
-The RAM figure lands on a host that is already at ~153 GB of 188 GB committed. Two levers exist and
-both were probed: `index.on_disk: true` at create time, and `PATCH` of that flag on the live sparse
-vector later. Decide from the phase-1 measurement, not now.
-
-**Memory and CPU at search time.** The sparse leg is an inverted-index lookup over the query's ~5–15
-terms; cost is small next to the 5.2 core-s of a pooled MaxSim query, but the R530 search path is
-CPU-saturated at 7.7 q/s, so measure hybrid vs dense text latency with `concurrency.py` before the
-default flips.
+**Memory and CPU at search time.** On C240 (48-core Xeon, `224 GiB` RAM available, `qdrant-pooled` on
+NVMe handling visual prefetch in `~580–620 ms`), the RAM-resident BM25 inverted-index lookup over
+~5–15 query terms adds `~20–50 ms` to the text leg (`~100–800 ms` today). Measure hybrid vs dense
+text latency on C240 across cold and warm queries before flipping the default, and ensure `vm.swappiness`
+or a post-backfill `swapoff -a && swapon -a` leaves `0 B` in swap so `qdrant-pooled` stays unswapped.
 
 ---
 
-## Configuration *(`core/src/main/resources/application.properties` + CLAUDE.md table)*
+## Configuration *(`core/src/main/resources/application.properties`, `docker-compose*.yml`, CLAUDE.md)*
 
 ```properties
 # --- Lexical (sparse) channel ------------------------------------------------
-ingest.sparse.enabled=${INGEST_SPARSE_ENABLED:false}            # gates new-KB hybrid creation + sparse writes
+ingest.sparse.enabled=${INGEST_SPARSE_ENABLED:false}            # gates new-KB hybrid creation + sparse writes (NOT search)
 ingest.sparse.mode=${INGEST_SPARSE_MODE:bm25}                   # bm25 | learned (Neu plan)
 ingest.sparse.vector-name=text_bm25
 ingest.sparse.fusion=${INGEST_SPARSE_FUSION:rrf}                # rrf | dbsf  (Qdrant "query": {"fusion": ...})
 ingest.sparse.prefetch-multiplier=${INGEST_SPARSE_PREFETCH_MULT:5}
+ingest.sparse.prefetch-max=${INGEST_SPARSE_PREFETCH_MAX:0}      # 0 = uncapped in core; server-search sets 400
 ingest.sparse.index.on-disk=${INGEST_SPARSE_INDEX_ON_DISK:false}
 ingest.sparse.index.full-scan-threshold=${INGEST_SPARSE_FULL_SCAN_THRESHOLD:5000}
 ingest.sparse.backfill.page-size=${INGEST_SPARSE_BACKFILL_PAGE:1000}
+ingest.sparse.backfill.workers=${INGEST_SPARSE_BACKFILL_WORKERS:4}
 ingest.sparse.bm25.k1=${INGEST_SPARSE_BM25_K1:1.5}
 ingest.sparse.bm25.b=${INGEST_SPARSE_BM25_B:0.75}
-ingest.sparse.bm25.avg-len=${INGEST_SPARSE_BM25_AVGLEN:150}     # tokens/chunk; track INGEST_CHUNK_SIZE_CHARS
+ingest.sparse.bm25.avg-len=${INGEST_SPARSE_BM25_AVGLEN:90}      # measured mean_toks=86.1 on 11.61M DTIC chunks
 ingest.sparse.bm25.min-term-length=${INGEST_SPARSE_BM25_MINLEN:2}
 ```
 
@@ -369,43 +424,67 @@ ingest.sparse.bm25.min-term-length=${INGEST_SPARSE_BM25_MINLEN:2}
 
 ## Verification (end-to-end)
 
-1. `mvn -pl core test` green.
+0. **Qdrant `1.19.2` wire probe:** on a temporary local `qdrant/qdrant:v1.19.2` container (never
+   production), confirm unnamed dense + `sparse_vectors.text_bm25` (`modifier: "idf"`), mixed upsert
+   shapes, `POST /points/query` with `fusion: "rrf"` and `"dbsf"`, read-only key access on hybrid
+   `/points/query`, and `snapshots/recover` under a target name.
+1. `mvn test` green across `core`, `server-http`, and `server-search` (confirming `server-search`
+   builds cleanly with `LexicalBackfillService` excluded and `Bm25SparseEncoder` included).
 2. Local stack (`scripts/up.sh`), `INGEST_SPARSE_ENABLED=true`: ingest an identifier-rich PDF into a
    fresh KB; `GET /collections/<kb>` shows `sparse_vectors.text_bm25`; a scroll with vectors shows both
    vectors on a point. A rare exact-term query with `use_lexical=true` surfaces the chunk that
    `use_lexical=false` misses.
-3. Backfill a small dense-only local KB end to end, including the snapshot swap, and diff exact
-   counts and a sample of point ids/payloads before and after.
-4. **R530, `dtic_archive`:** run phase 1 into `dtic_archive__lex` under `systemd-run` (never a
-   laptop-side loop); record points/s, staging size and sparse-index RSS; run the IDF-on-delete check;
-   run `concurrency.py` hybrid vs dense; then the swap in a quiet window.
-5. Eval: build the gold set **from DTIC** — 20–40 queries with `(filename, page)` answers, weighted
-   toward report numbers, contract numbers, acronyms and part identifiers, the lexical failure mode.
-   Run `RetrievalEvalRunner` twice on the backfilled KB (`EVAL_USE_LEXICAL=false` / `true`). This is
-   the first run of the harness; it also serves the pending chunking A/B once a second KB exists.
+3. Backfill a small dense-only local KB end to end with `workers=4`, including the snapshot swap, and
+   diff exact counts and a sample of point ids/payloads before and after.
+4. **C240 (`vector-store`), `dtic_archive` (`11,613,626` chunks):**
+   - Configure `QDRANT__STORAGE__SNAPSHOTS_PATH=/qdrant/storage/snapshots` (on `tank`) before swap.
+   - Run Phase 1 backfill into `dtic_archive__lex` (4–8 UUID-sharded workers); record points/s,
+     staging disk size, and sparse-index RSS; run the IDF-on-delete check on 1.19.2.
+   - Benchmark hybrid vs dense latency on `dtic_archive__lex` vs `dtic_archive` (cold and warm,
+     `top_k=5`, `10`, `100`).
+   - Pause `pdf-rag-search-worker.service` → snapshot rollback + staging → delete `dtic_archive` →
+     recover from staging snapshot → verify `11,613,626` exact count + `green` → run `qdrant-warm` →
+     bump `SEARCH_INDEX_GENERATION` + recreate `pdf-rag-server-search` → flush swap if needed →
+     resume `pdf-rag-search-worker.service` → verify live `/v1/search`.
+5. Eval: build a 20–40 query DTIC gold set weighted toward report/accession numbers (`AD*`), contract
+   numbers, `MIL-STD-*`, system codes (`AN/*`), acronyms, and rare technical terms (plus queries
+   sampled from S3 `log/`). Run `RetrievalEvalRunner` twice (`EVAL_USE_LEXICAL=false` / `true`).
 
 ## Files to touch
 
 - **New:** `SparseVector`, `SparseEncoder`, `SparseEncoderProducer`, `Bm25SparseEncoder`,
-  `LexicalBackfillService` (core), `LexicalBackfillResource` (server-http), their tests.
+  `LexicalBackfillService` (`core`), `LexicalBackfillResource` (`server-http`), their tests.
 - **Edit:** `QdrantClient` (sparse create/ensure, `Point.sparse`, `queryHybrid`, scroll, snapshot,
-  `CollectionInfo.sparse_vectors`), `ChunkPipeline` (ingest + search branches), `SearchRequest`,
-  `FusionEngine.withTopK`, `IngestTools`, `RetrievalEvalRunner`, `KnowledgeBaseSummary` (add
-  `lexicalIndexEnabled`, surfaced by `list_knowledge_bases` and `GET /kb`), `application.properties`,
-  `CLAUDE.md`, `docs/components/qdrant-client.md`, `docs/architecture.md`, `docs/eval/retrieval-eval.md`.
+  `CollectionInfo.sparse_vectors`), `ChunkPipeline` (ingest + 2-arg `searchChunks(req, qv)` hybrid
+  branch), `SearchRequest`, `FusionEngine.withTopK`, `PublicSearchService` (verify 7-arg compat ctor),
+  `IngestTools`, `RetrievalEvalRunner`, `KnowledgeBaseSummary` (add `lexicalIndexEnabled`, surfaced
+  by `list_knowledge_bases` and `GET /kb`), `core/src/main/resources/application.properties`,
+  `server-search/src/main/resources/application.properties` (`exclude-types` + `prefetch-max=400`),
+  `docker-compose.yml` (forward `INGEST_SPARSE_*` + `QDRANT__STORAGE__SNAPSHOTS_PATH`),
+  `docker-compose.public.yml` (forward `INGEST_SPARSE_*` read/scoring envs), `CLAUDE.md`,
+  `docs/components/qdrant-client.md`, `docs/architecture.md`, `docs/eval/retrieval-eval.md`.
 
 ## Rollout sequencing
 
-1. Spine + Classic encoder + `use_lexical` + tests. Shippable, no new infra, default off.
-2. Backfill service + local end-to-end swap rehearsal.
-3. R530: stage `dtic_archive__lex`, measure, swap. `dtic_archive_pages` untouched throughout.
+0. Wire-probe `qdrant/qdrant:v1.19.2` locally (confirm sparse + auth + snapshot-recover).
+1. Spine + Classic encoder (`avg-len=90`) + `use_lexical` + `server-search` wiring + tests. Shippable,
+   no new infra, default `INGEST_SPARSE_ENABLED=false`.
+2. Parallel UUID-sharded `LexicalBackfillService` + local end-to-end swap rehearsal.
+3. C240: deploy updated `pdf-rag-http` + `pdf-rag-server-search`, stage `dtic_archive__lex`, measure
+   size/RSS/latency, swap during brief worker pause. `dtic_archive_pages`, `dtic_archive_pages_pooled`,
+   and `/tank/map/g2` stay untouched throughout.
 4. DTIC gold set → eval A/B → tune `k1`/`b`/`avg-len`, decide `rrf` vs `dbsf`.
 5. Flip `INGEST_SPARSE_ENABLED=true` by default once lift is shown. New KBs are hybrid from creation.
-6. Only if BM25 recall proves insufficient → the Neu plan (encoder swap, same spine).
+6. Fast-follow (separate plans): parallelize `FusionEngine` text + visual Qdrant calls, add a
+   US-origin cross-encoder reranker (`nvidia/llama-nemotron-rerank-1b-v2` or
+   `llama-nemotron-rerank-vl-1b-v2`) on `big-dumb`, and only revisit the Neu plan (learned sparse) if
+   BM25 + reranker recall still leaves gaps.
 
 ## Open questions / deferred decisions
 
-- **Sparse index residency on the R530.** `on_disk` vs pinned; decided from the phase-1 measurement.
+- **Qdrant `1.20+` native full-text payload BM25:** if we upgrade Qdrant past `1.19.2` first, check
+  whether native BM25 on a `text` payload index meets recall/scoring needs without a collection copy;
+  otherwise proceed with the `1.19.2` sparse-vector backfill above (proven, zero Qdrant upgrade risk).
 - **Breadcrumbs in lexical text.** Default clean `text`; `include-breadcrumbs` if heading-term recall lags.
 - **Capability cache.** One extra `GET /collections/<kb>` per search; cache only if latency shows it.
 - **Automate the swap?** v1 documents it as an operator procedure; a `POST .../lexical/swap` follows if

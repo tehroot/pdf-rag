@@ -477,6 +477,14 @@ Env vars (consumed via `@ConfigProperty`, see
 | `INGEST_SEARCH_VISUAL_MAX_PAGES` | result depth (P5 5b): the most pages the visual side ranks on the split path; 0 = no cap (server-search sets 200) | `0` |
 | `INGEST_SEARCH_VISUAL_MAX_PAGES_SINGLE` | the same on the single-instance path, the split fallback and the open breaker (server-search sets 20) | `0` |
 | `COLPALI_PREFETCH_MAX` | the most prefetch candidates per pooled vector after the multiplier; 0 = no cap (server-search sets 400) | `0` |
+| `INGEST_SPARSE_ENABLED` | create new KBs with `text_bm25` sparse vectors and write sparse vectors on ingest (does not gate search) | `false` |
+| `INGEST_SPARSE_MODE` | active `SparseEncoder` implementation (`bm25`) | `bm25` |
+| `INGEST_SPARSE_FUSION` | server-side Qdrant fusion for hybrid dense+BM25 text search (`rrf` or `dbsf`) | `rrf` |
+| `INGEST_SPARSE_PREFETCH_MULT` | per-leg prefetch multiplier for hybrid text search | `5` |
+| `INGEST_SPARSE_PREFETCH_MAX` | per-leg prefetch cap for hybrid text search; 0 = no cap (server-search sets 400) | `0` |
+| `INGEST_SPARSE_INDEX_ON_DISK` | store new sparse inverted indexes on disk (`false` = RAM-resident) | `false` |
+| `INGEST_SPARSE_BACKFILL_WORKERS` | UUID-sharded parallel workers for `POST /kb/{name}/lexical/backfill` (`1, 2, 4, 8, 16`) | `4` |
+| `INGEST_SPARSE_BM25_K1` / `_B` / `_AVGLEN` | client-side BM25 parameters (`avg-len` measured at 86.1 on 11.61M DTIC chunks) | `1.5` / `0.75` / `90.0` |
 | `INGEST_COLPALI_SPLIT_FALLBACK_HOLD_SECONDS` | circuit breaker: after a pooled instance fault (I/O, timeout, 5xx) skip the split for N s, then one probe; 0 = no hold | `30` |
 | `INGEST_SEARCH_DEBUG_CANDIDATES` | log candidate lists + scores at INFO | `false` |
 | `INGEST_SEARCH_DEDUP` | collapse overlapping chunks in results | `true` |
