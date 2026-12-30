@@ -19,9 +19,12 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Set;
 
 /**
@@ -676,11 +679,16 @@ public class QdrantClient {
             throw new IngestException("rerankQuery vectors are required for multistage query");
         }
 
+        Map<String, Object> qf = (filter != null && !filter.isEmpty()) ? toQdrantFilter(filter) : Map.of();
         Map<String, Object> body = new LinkedHashMap<>();
         if (prefetches != null && !prefetches.isEmpty()) {
             List<Map<String, Object>> prefetchList = new ArrayList<>(prefetches.size());
             for (PrefetchSpec p : prefetches) {
-                prefetchList.add(renderStage(p));
+                Map<String, Object> stage = renderStage(p);
+                if (!qf.isEmpty()) {
+                    stage.put("filter", qf);
+                }
+                prefetchList.add(stage);
             }
             body.put("prefetch", prefetchList);
         }
@@ -693,8 +701,8 @@ public class QdrantClient {
             body.put("params", Map.of("quantization", Map.of("rescore", rerankRescore)));
         }
         body.put("with_payload", true);
-        if (filter != null && !filter.isEmpty()) {
-            body.put("filter", toQdrantFilter(filter));
+        if (!qf.isEmpty()) {
+            body.put("filter", qf);
         }
 
         HttpRequest req = builder("/collections/" + encode(collection) + "/points/query")
@@ -758,13 +766,14 @@ public class QdrantClient {
         if (searches == null || searches.isEmpty()) {
             return List.of();
         }
+        Map<String, Object> qf = (filter != null && !filter.isEmpty()) ? toQdrantFilter(filter) : Map.of();
         List<Map<String, Object>> rendered = new ArrayList<>(searches.size());
         for (PrefetchSpec p : searches) {
             Map<String, Object> search = renderStage(p);
             search.put("with_payload", false);
             search.put("with_vector", false);
-            if (filter != null && !filter.isEmpty()) {
-                search.put("filter", toQdrantFilter(filter));
+            if (!qf.isEmpty()) {
+                search.put("filter", qf);
             }
             rendered.add(search);
         }
@@ -816,12 +825,17 @@ public class QdrantClient {
         }
         List<Object> must = new ArrayList<>();
         must.add(Map.of("has_id", new ArrayList<>(ids)));
+        Map<String, Object> combinedFilter = new LinkedHashMap<>();
         if (filter != null && !filter.isEmpty()) {
-            Object requestMust = toQdrantFilter(filter).get("must");
-            if (requestMust instanceof List<?> l) {
+            Map<String, Object> qf = toQdrantFilter(filter);
+            if (qf.get("must") instanceof List<?> l) {
                 must.addAll(l);
             }
+            if (qf.get("must_not") instanceof List<?> mn && !mn.isEmpty()) {
+                combinedFilter.put("must_not", mn);
+            }
         }
+        combinedFilter.put("must", must);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("query", query);
         body.put("using", using);
@@ -830,7 +844,7 @@ public class QdrantClient {
             body.put("params", Map.of("quantization", Map.of("rescore", rescore)));
         }
         body.put("with_payload", true);
-        body.put("filter", Map.of("must", must));
+        body.put("filter", combinedFilter);
         HttpRequest req = builder("/collections/" + encode(collection) + "/points/query")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
@@ -909,9 +923,14 @@ public class QdrantClient {
     public List<SearchHitRaw> queryHybrid(String collection, float[] dense, SparseVector sparse,
                                           String sparseName, int prefetchLimit, int topK,
                                           String fusion, Map<String, Object> filter) {
+        Map<String, Object> qf = (filter != null && !filter.isEmpty()) ? toQdrantFilter(filter) : Map.of();
+
         Map<String, Object> densePrefetch = new LinkedHashMap<>();
         densePrefetch.put("query", dense);
         densePrefetch.put("limit", prefetchLimit);
+        if (!qf.isEmpty()) {
+            densePrefetch.put("filter", qf);
+        }
 
         Map<String, Object> sparseQuery = new LinkedHashMap<>();
         sparseQuery.put("indices", sparse.indices());
@@ -921,6 +940,9 @@ public class QdrantClient {
         sparsePrefetch.put("query", sparseQuery);
         sparsePrefetch.put("using", sparseName);
         sparsePrefetch.put("limit", prefetchLimit);
+        if (!qf.isEmpty()) {
+            sparsePrefetch.put("filter", qf);
+        }
 
         String effectiveFusion = (fusion == null || fusion.isBlank()) ? "rrf" : fusion.trim().toLowerCase();
         Map<String, Object> body = new LinkedHashMap<>();
@@ -928,8 +950,8 @@ public class QdrantClient {
         body.put("query", Map.of("fusion", effectiveFusion));
         body.put("limit", topK);
         body.put("with_payload", true);
-        if (filter != null && !filter.isEmpty()) {
-            body.put("filter", toQdrantFilter(filter));
+        if (!qf.isEmpty()) {
+            body.put("filter", qf);
         }
 
         HttpRequest req = builder("/collections/" + encode(collection) + "/points/query")
@@ -1049,7 +1071,10 @@ public class QdrantClient {
         body.put("limit", topK);
         body.put("with_payload", true);
         if (filter != null && !filter.isEmpty()) {
-            body.put("filter", toQdrantFilter(filter));
+            Map<String, Object> qf = toQdrantFilter(filter);
+            if (!qf.isEmpty()) {
+                body.put("filter", qf);
+            }
         }
         HttpRequest req = builder("/collections/" + encode(collection) + "/points/search")
                 .header("Content-Type", "application/json")
@@ -1130,15 +1155,102 @@ public class QdrantClient {
         return new RetrievedPoint(String.valueOf(point.path("id").asText()), rows, payload);
     }
 
-    /** Convert a flat {key: value} map into Qdrant's {must: [{key, match: {value}}]} shape. */
-    static Map<String, Object> toQdrantFilter(Map<String, Object> filter) {
-        List<Map<String, Object>> must = new ArrayList<>();
-        for (Map.Entry<String, Object> e : filter.entrySet()) {
-            must.add(Map.of(
-                    "key", e.getKey(),
-                    "match", Map.of("value", e.getValue())));
+    /** Reserved key inside a flat request filter map carrying {@code must_not} exclusions. */
+    public static final String MUST_NOT_KEY = "$must_not";
+
+    /** Build a filter map carrying only {@code must_not} exclusions, or {@code null} when empty. */
+    public static Map<String, Object> mustNotFilter(Map<String, Object> exclusions) {
+        if (exclusions == null || exclusions.isEmpty()) {
+            return null;
         }
-        return Map.of("must", must);
+        Map<String, Object> clean = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : exclusions.entrySet()) {
+            Object v = e.getValue();
+            if (v instanceof Collection<?> c) {
+                if (!c.isEmpty()) {
+                    clean.put(e.getKey(), new ArrayList<>(c));
+                }
+            } else if (v != null) {
+                clean.put(e.getKey(), v);
+            }
+        }
+        return clean.isEmpty() ? null : Map.of(MUST_NOT_KEY, clean);
+    }
+
+    /**
+     * Exact distinct values of keyword payload field {@code key} matching {@code filter}
+     * ({@code POST /collections/{name}/facet}). Read-only.
+     */
+    public Set<String> facetValues(String collection, String key, Map<String, Object> filter, int limit) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("key", key);
+        body.put("limit", limit);
+        body.put("exact", true);
+        if (filter != null && !filter.isEmpty()) {
+            Map<String, Object> qf = toQdrantFilter(filter);
+            if (!qf.isEmpty()) {
+                body.put("filter", qf);
+            }
+        }
+        HttpRequest req = builder("/collections/" + encode(collection) + "/facet")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(writeJson(body)))
+                .build();
+        JsonNode root = sendForJson(req, new TypeReference<JsonNode>() {
+        });
+        JsonNode hits = root == null ? null : root.path("result").path("hits");
+        Set<String> out = new LinkedHashSet<>();
+        if (hits != null && hits.isArray()) {
+            for (JsonNode h : hits) {
+                JsonNode val = h.get("value");
+                if (val != null && !val.isNull()) {
+                    out.add(val.asText());
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Convert a request filter map into Qdrant's {@code {must: [...], must_not: [...]}} shape.
+     * Regular entries map to {@code must} ({@code match.any} for collections, {@code match.value}
+     * for scalars). A nested map under {@link #MUST_NOT_KEY} maps to {@code must_not}.
+     */
+    public static Map<String, Object> toQdrantFilter(Map<String, Object> filter) {
+        List<Map<String, Object>> must = new ArrayList<>();
+        List<Map<String, Object>> mustNot = new ArrayList<>();
+        for (Map.Entry<String, Object> e : filter.entrySet()) {
+            if (MUST_NOT_KEY.equals(e.getKey())) {
+                if (e.getValue() instanceof Map<?, ?> excl) {
+                    for (Map.Entry<?, ?> me : excl.entrySet()) {
+                        addMatchClause(mustNot, String.valueOf(me.getKey()), me.getValue());
+                    }
+                }
+            } else {
+                addMatchClause(must, e.getKey(), e.getValue());
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (!must.isEmpty()) {
+            out.put("must", must);
+        }
+        if (!mustNot.isEmpty()) {
+            out.put("must_not", mustNot);
+        }
+        return out;
+    }
+
+    private static void addMatchClause(List<Map<String, Object>> clauses, String key, Object value) {
+        if (value == null) {
+            return;
+        }
+        if (value instanceof Collection<?> col) {
+            if (!col.isEmpty()) {
+                clauses.add(Map.of("key", key, "match", Map.of("any", new ArrayList<>(col))));
+            }
+        } else {
+            clauses.add(Map.of("key", key, "match", Map.of("value", value)));
+        }
     }
 
     // ---- plumbing -----------------------------------------------------------

@@ -24,7 +24,11 @@ public final class RequestLimits {
     public static final List<String> MODES = List.of("auto", "text_only");
 
     /** A request that passed every static limit. */
-    public record Validated(String requestId, String query, String kb, int topK, String mode, Long deadlineMs) {
+    public record Validated(String requestId, String query, String kb, int topK, String mode, Long deadlineMs,
+                            String accessTier) {
+        public Validated(String requestId, String query, String kb, int topK, String mode, Long deadlineMs) {
+            this(requestId, query, kb, topK, mode, deadlineMs, AccessPolicy.TIER_PUBLIC);
+        }
     }
 
     private final List<String> allowedKbs;
@@ -68,7 +72,17 @@ public final class RequestLimits {
         if (r.deadlineMs() != null && r.deadlineMs() <= 0) {
             throw new ApiException(ErrorCode.BAD_REQUEST, "deadline_ms");
         }
-        return new Validated(r.requestId(), q, kb, topK, mode, r.deadlineMs());
+        String tier;
+        if (r.accessTier() == null || r.accessTier().isBlank()) {
+            tier = AccessPolicy.TIER_PUBLIC;
+        } else {
+            String t = r.accessTier().trim().toLowerCase(java.util.Locale.ROOT);
+            if (!AccessPolicy.KNOWN_TIERS.contains(t)) {
+                throw new ApiException(ErrorCode.BAD_REQUEST, "access_tier");
+            }
+            tier = t;
+        }
+        return new Validated(r.requestId(), q, kb, topK, mode, r.deadlineMs(), tier);
     }
 
     public String defaultKb() {

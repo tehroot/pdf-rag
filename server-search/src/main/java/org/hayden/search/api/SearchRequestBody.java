@@ -9,5 +9,10 @@ public record SearchRequestBody(
         @JsonProperty("kb") String kb,
         @JsonProperty("top_k") Integer topK,
         @JsonProperty("mode") String mode,
-        @JsonProperty("deadline_ms") Long deadlineMs) {
+        @JsonProperty("deadline_ms") Long deadlineMs,
+        @JsonProperty("access_tier") String accessTier) {
+
+    public SearchRequestBody(String requestId, String query, String kb, Integer topK, String mode, Long deadlineMs) {
+        this(requestId, query, kb, topK, mode, deadlineMs, null);
+    }
 }

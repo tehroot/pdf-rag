@@ -3,6 +3,7 @@ package org.hayden.search.rest;
 import io.smallrye.common.annotation.Blocking;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -22,7 +23,8 @@ public class OverlayResource {
     @Produces(MediaType.APPLICATION_JSON)
     public OverlayBody overlay(@PathParam("request_id") String requestId,
                                @PathParam("doc_id") String docId,
-                               @PathParam("page") String page) {
-        return service.overlay(requestId, docId, Params.page(page));
+                               @PathParam("page") String page,
+                               @HeaderParam("X-Access-Tier") String accessTier) {
+        return service.overlay(requestId, docId, Params.page(page), accessTier);
     }
 }

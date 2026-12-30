@@ -38,6 +38,9 @@ public class PageService {
     @Inject
     SearchState state;
 
+    @Inject
+    AccessPolicy accessPolicy;
+
     @ConfigProperty(name = "search.public.kbs")
     List<String> publicKbs;
 
@@ -58,16 +61,24 @@ public class PageService {
     }
 
     public PageResult page(String docId, int page, Integer width) {
-        return page(docId, page, width, null);
+        return page(docId, page, width, null, AccessPolicy.TIER_PUBLIC);
+    }
+
+    public PageResult page(String docId, int page, Integer width, Long deadlineMs) {
+        return page(docId, page, width, deadlineMs, AccessPolicy.TIER_PUBLIC);
     }
 
     /**
      * @param deadlineMs absolute deadline (epoch ms) or null. The slot wait counts against it:
      *        the wait is min(slot-wait-ms, deadline − now); a passed deadline answers 504.
      *        The page route has no deadline today (public-search P5 may add one).
+     * @param accessTier trusted caller tier ({@code public} or {@code authenticated}); null/unknown fails closed to public.
      */
-    public PageResult page(String docId, int page, Integer width, Long deadlineMs) {
+    public PageResult page(String docId, int page, Integer width, Long deadlineMs, String accessTier) {
         if (docId == null || !RequestLimits.UUID_ANY.matcher(docId).matches() || page < 1) {
+            throw new ApiException(ErrorCode.NOT_FOUND);
+        }
+        if (accessPolicy != null && accessPolicy.isDocBlocked(kb, docId, accessTier)) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
         int w = width == null ? DEFAULT_WIDTH : width;

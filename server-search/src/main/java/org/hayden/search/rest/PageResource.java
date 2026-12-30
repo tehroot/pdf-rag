@@ -25,8 +25,9 @@ public class PageResource {
     public Response page(@PathParam("doc_id") String docId,
                          @PathParam("page") String page,
                          @QueryParam("w") String w,
-                         @HeaderParam(HttpHeaders.IF_NONE_MATCH) String ifNoneMatch) {
-        PageService.PageResult r = service.page(docId, Params.page(page), Params.optionalInt(w));
+                         @HeaderParam(HttpHeaders.IF_NONE_MATCH) String ifNoneMatch,
+                         @HeaderParam("X-Access-Tier") String accessTier) {
+        PageService.PageResult r = service.page(docId, Params.page(page), Params.optionalInt(w), null, accessTier);
         if (r.etag().equals(ifNoneMatch)) {
             return Response.notModified().header(HttpHeaders.ETAG, r.etag()).build();
         }

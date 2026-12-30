@@ -50,6 +50,9 @@ public class PublicSearchService {
     @Inject
     ColPaliPipeline pages;
 
+    @Inject
+    AccessPolicy accessPolicy;
+
     @ConfigProperty(name = "search.public.kbs")
     List<String> publicKbs;
 
@@ -91,10 +94,12 @@ public class PublicSearchService {
         if (!state.searchSlots().tryAcquire()) throw new ApiException(ErrorCode.BUSY);
         try {
             checkDeadline(v);   // again: the slot wait is short, but the clock moved
+            java.util.Map<String, Object> accessFilter =
+                    accessPolicy == null ? null : accessPolicy.searchFilter(v.kb(), v.accessTier());
             SearchTrace t;
             try {
                 t = fusion.searchTraced(
-                        new SearchRequest("qdrant", v.kb(), v.query(), v.topK(), null, v.mode(), null),
+                        new SearchRequest("qdrant", v.kb(), v.query(), v.topK(), accessFilter, v.mode(), null),
                         "qdrant",
                         qv -> {
                             if (qv.length > colpaliMaxRows) throw new ApiException(ErrorCode.QUERY_TOO_MANY_ROWS);
@@ -107,6 +112,11 @@ public class PublicSearchService {
             MapLookup map = maps.current();
             List<Hit> hits = PublicHitMapper.map(t.response().hits(), map,
                     state.visualIndex(v.kb(), () -> pages.isEnabledFor(v.kb())));
+            if (accessPolicy != null) {
+                hits = hits.stream()
+                        .filter(h -> !accessPolicy.isDocBlocked(v.kb(), h.docId(), v.accessTier()))
+                        .toList();
+            }
 
             Set<QueryVectorCache.PageKey> pages = new LinkedHashSet<>();
             for (Hit h : hits) pages.add(new QueryVectorCache.PageKey(h.docId(), h.page()));

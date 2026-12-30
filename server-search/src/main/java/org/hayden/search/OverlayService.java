@@ -41,6 +41,9 @@ public class OverlayService {
     @Inject
     ColPaliPipeline pages;
 
+    @Inject
+    AccessPolicy accessPolicy;
+
     @ConfigProperty(name = "search.overlay.query-aug-rows", defaultValue = "10")
     int augRows;
 
@@ -54,6 +57,10 @@ public class OverlayService {
     double scaleMax;
 
     public OverlayBody overlay(String requestId, String docId, int page) {
+        return overlay(requestId, docId, page, AccessPolicy.TIER_PUBLIC);
+    }
+
+    public OverlayBody overlay(String requestId, String docId, int page, String accessTier) {
         if (requestId == null || !RequestLimits.UUID_V7.matcher(requestId).matches()
                 || docId == null || !RequestLimits.UUID_ANY.matcher(docId).matches() || page < 1) {
             throw new ApiException(ErrorCode.NOT_FOUND);
@@ -62,6 +69,9 @@ public class OverlayService {
             throw new ApiException(ErrorCode.QUERY_EXPIRED);
         }
         QueryVectorCache.Entry e = found.entry();
+        if (accessPolicy != null && accessPolicy.isDocBlocked(e.kb(), docId, accessTier)) {
+            throw new ApiException(ErrorCode.NOT_FOUND);
+        }
         if (e.visual() == null || !e.hitPages().contains(new QueryVectorCache.PageKey(docId, page))) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }

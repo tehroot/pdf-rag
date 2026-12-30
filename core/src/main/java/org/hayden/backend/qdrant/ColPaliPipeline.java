@@ -621,8 +621,25 @@ public class ColPaliPipeline {
         return splitQuery && pooledConfigured();
     }
 
-    static boolean filterFitsPooled(Map<String, Object> filter) {
-        return filter == null || POOLED_PAYLOAD_FIELDS.containsAll(filter.keySet());
+    public static boolean filterFitsPooled(Map<String, Object> filter) {
+        if (filter == null || filter.isEmpty()) {
+            return true;
+        }
+        for (Map.Entry<String, Object> e : filter.entrySet()) {
+            if (QdrantClient.MUST_NOT_KEY.equals(e.getKey())) {
+                if (!(e.getValue() instanceof Map<?, ?> nested)) {
+                    return false;
+                }
+                for (Object k : nested.keySet()) {
+                    if (!(k instanceof String s) || !POOLED_PAYLOAD_FIELDS.contains(s)) {
+                        return false;
+                    }
+                }
+            } else if (!POOLED_PAYLOAD_FIELDS.contains(e.getKey())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<PageHit> toPageHits(List<QdrantClient.SearchHitRaw> raw) {
