@@ -35,6 +35,8 @@ services:
       OPEN_WEBUI_API_KEY: " "
       EMBED_BASE_URL: http://llama-server:8081/v1
       EMBED_MODEL: ${EMBED_MODEL:-bge-small-en-v1.5}
+      EMBED_QUERY_PREFIX: ${EMBED_QUERY_PREFIX:-}
+      EMBED_MATRYOSHKA_DIM: ${EMBED_MATRYOSHKA_DIM:-0}
       COLPALI_SIDECAR_URL: http://colpali-server:8090
       INGEST_PAGE_STORE_ROOT: /var/lib/pdf-rag-ingest/page-images
       SEARCH_MAP_ROOT: /tank/map

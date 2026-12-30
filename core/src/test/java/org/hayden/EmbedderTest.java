@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -181,6 +182,42 @@ class EmbedderTest {
                 .isInstanceOf(IngestException.class)
                 .hasMessageContaining("HTTP 500");
         server.verify(1, postRequestedFor(urlEqualTo("/v1/embeddings")));
+    }
+
+    @Test
+    void embedQueryAndDocuments_prependConfiguredPrefixes() throws Exception {
+        setField(embedder, "queryPrefix", Optional.of("task: search result | query: "));
+        setField(embedder, "documentPrefix", Optional.of("title: none | text: "));
+
+        server.stubFor(post(urlEqualTo("/v1/embeddings"))
+                .withRequestBody(matchingJsonPath("$.input[0]", equalTo("task: search result | query: S-200 radar")))
+                .willReturn(aResponse().withStatus(200)
+                        .withBody("{\"data\":[{\"embedding\":[1.0, 0.0]}]}")));
+        server.stubFor(post(urlEqualTo("/v1/embeddings"))
+                .withRequestBody(matchingJsonPath("$.input[0]", equalTo("title: none | text: chunk one")))
+                .withRequestBody(matchingJsonPath("$.input[1]", equalTo("title: none | text: chunk two")))
+                .willReturn(aResponse().withStatus(200)
+                        .withBody("{\"data\":[{\"embedding\":[0.5, 0.5]},{\"embedding\":[0.2, 0.8]}]}")));
+
+        float[] qv = embedder.embedQuery("S-200 radar");
+        List<float[]> dvs = embedder.embedDocuments(List.of("chunk one", "chunk two"));
+
+        assertThat(qv).containsExactly(1.0f, 0.0f);
+        assertThat(dvs).hasSize(2);
+    }
+
+    @Test
+    void matryoshkaDim_truncatesAndL2Normalizes() throws Exception {
+        setField(embedder, "matryoshkaDim", 2);
+        server.stubFor(post(urlEqualTo("/v1/embeddings"))
+                .willReturn(aResponse().withStatus(200)
+                        .withBody("{\"data\":[{\"embedding\":[3.0, 4.0, 99.0, -50.0]}]}")));
+
+        float[] v = embedder.embedQuery("hello");
+
+        assertThat(v).hasSize(2);
+        assertThat(v[0]).isCloseTo(0.6f, org.assertj.core.data.Offset.offset(1e-5f));
+        assertThat(v[1]).isCloseTo(0.8f, org.assertj.core.data.Offset.offset(1e-5f));
     }
 
     private static Embedder newEmbedder(String baseUrl, String model, int batchSize, String apiKey)

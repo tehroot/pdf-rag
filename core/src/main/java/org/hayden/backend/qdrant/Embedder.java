@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * OpenAI-compatible embeddings client. The project default backend is
@@ -56,6 +57,18 @@ public class Embedder {
     @ConfigProperty(name = "ingest.embed.request-timeout-seconds", defaultValue = "120")
     long requestTimeoutSeconds;
 
+    /** Optional prefix prepended to search queries (e.g. {@code "task: search result | query: "} for EmbeddingGemma 2). */
+    @ConfigProperty(name = "ingest.embed.query-prefix")
+    Optional<String> queryPrefix = Optional.empty();
+
+    /** Optional prefix prepended to document chunks on ingest (e.g. {@code "title: none | text: "} for EmbeddingGemma 2). */
+    @ConfigProperty(name = "ingest.embed.document-prefix")
+    Optional<String> documentPrefix = Optional.empty();
+
+    /** Optional Matryoshka (MRL) truncation dimension ({@code 0} = keep full model dimension). Truncated vectors are L2-normalized. */
+    @ConfigProperty(name = "ingest.embed.matryoshka-dim", defaultValue = "0")
+    int matryoshkaDim;
+
     @Inject
     ObjectMapper objectMapper;
 
@@ -72,6 +85,28 @@ public class Embedder {
     public float[] embedOne(String input) {
         List<float[]> out = embed(List.of(input));
         return out.get(0);
+    }
+
+    /** Embed a search query, prepending {@code ingest.embed.query-prefix} when configured. */
+    public float[] embedQuery(String query) {
+        String pfx = queryPrefix == null ? "" : queryPrefix.orElse("");
+        return embedOne(pfx.isEmpty() ? query : pfx + query);
+    }
+
+    /** Embed document chunks, prepending {@code ingest.embed.document-prefix} when configured. */
+    public List<float[]> embedDocuments(List<String> inputs) {
+        if (inputs == null || inputs.isEmpty()) {
+            return List.of();
+        }
+        String pfx = documentPrefix == null ? "" : documentPrefix.orElse("");
+        if (pfx.isEmpty()) {
+            return embed(inputs);
+        }
+        List<String> prefixed = new ArrayList<>(inputs.size());
+        for (String input : inputs) {
+            prefixed.add(pfx + (input == null ? "" : input));
+        }
+        return embed(prefixed);
     }
 
     public List<float[]> embed(List<String> inputs) {
@@ -214,13 +249,26 @@ public class Embedder {
         return model;
     }
 
-    private static float[] toFloatArray(List<Double> in) {
+    private float[] toFloatArray(List<Double> in) {
         if (in == null) {
             throw new IngestException("Embedding response had a null vector");
         }
-        float[] out = new float[in.size()];
-        for (int i = 0; i < in.size(); i++) {
-            out[i] = in.get(i).floatValue();
+        int targetLen = (matryoshkaDim > 0 && in.size() > matryoshkaDim) ? matryoshkaDim : in.size();
+        float[] out = new float[targetLen];
+        if (targetLen < in.size()) {
+            double normSq = 0.0;
+            for (int i = 0; i < targetLen; i++) {
+                double v = in.get(i);
+                normSq += v * v;
+            }
+            double invNorm = normSq > 0.0 ? 1.0 / Math.sqrt(normSq) : 1.0;
+            for (int i = 0; i < targetLen; i++) {
+                out[i] = (float) (in.get(i) * invNorm);
+            }
+        } else {
+            for (int i = 0; i < targetLen; i++) {
+                out[i] = in.get(i).floatValue();
+            }
         }
         return out;
     }

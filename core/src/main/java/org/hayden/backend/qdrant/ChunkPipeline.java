@@ -144,7 +144,7 @@ public class ChunkPipeline {
         for (Chunk c : chunks) {
             chunkTexts.add(c.embeddingText());
         }
-        List<float[]> vectors = embedder.embed(chunkTexts);
+        List<float[]> vectors = embedder.embedDocuments(chunkTexts);
         long tEmbed = System.nanoTime();
         if (vectors.size() != chunks.size()) {
             throw new IngestException("Embedder returned " + vectors.size()
@@ -228,7 +228,7 @@ public class ChunkPipeline {
         if (query == null || query.isBlank()) {
             throw new IngestException("query is required for search");
         }
-        return embedder.embedOne(query);
+        return embedder.embedQuery(query);
     }
 
     /** Text name of the embedding model (for provenance in search responses). */
