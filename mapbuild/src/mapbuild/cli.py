@@ -33,6 +33,9 @@ def main(argv=None):
     if argv and argv[0] == "export-chunks":
         from .export_chunks import main as m
         return m(argv[1:])
+    if argv and argv[0] in ("scroll-eg2", "build-g4-export"):
+        from .export_semantic import main as m
+        return m(argv)
     if argv and argv[0] in ("edges", "topic-graph", "doc-graph", "docpaths", "positions", "m7-report", "relations"):
         return _m7(argv)
     if argv and argv[0] in ("pagetype-addon", "pagetype-relations"):

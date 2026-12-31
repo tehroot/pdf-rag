@@ -99,6 +99,9 @@ public class ChunkPipeline {
     @Inject
     SparseEncoder sparse;
 
+    @Inject
+    NuisancePageFilter nuisanceFilter;
+
     /** Convenience overload that generates a fresh doc id internally. */
     public IngestResult ingestChunks(IngestRequest req, FetchedFile file) {
         return ingestChunks(req, file, UUID.randomUUID().toString());
@@ -128,10 +131,27 @@ public class ChunkPipeline {
                         file.filename(), e.getMessage());
             }
         }
+        int skippedNuisance = 0;
         if (chunks == null) {
             List<PageText> pages = extractor.extractPerPage(file);
-            chunks = chunker.chunkPerPage(pages);
             pageCount = pages.size();
+            if (nuisanceFilter != null && nuisanceFilter.enabled()) {
+                List<PageText> kept = new ArrayList<>(pages.size());
+                for (PageText pt : pages) {
+                    if (nuisanceFilter.classifyText(pt.text()).isNuisance()) {
+                        skippedNuisance++;
+                    } else {
+                        kept.add(pt);
+                    }
+                }
+                // Guardrail: never drop every text-bearing page of a document.
+                if (kept.stream().anyMatch(p -> !p.text().isBlank())) {
+                    pages = kept;
+                } else {
+                    skippedNuisance = 0;
+                }
+            }
+            chunks = chunker.chunkPerPage(pages);
         } else {
             pageCount = chunks.stream().mapToInt(Chunk::pageEnd).max().orElse(1);
         }
@@ -201,9 +221,9 @@ public class ChunkPipeline {
         }
         long tUpsert = System.nanoTime();
 
-        LOG.infof("ingest text kb=%s doc=%s file=%s strategy=%s pages=%d chunks=%d "
+        LOG.infof("ingest text kb=%s doc=%s file=%s strategy=%s pages=%d skipped_nuisance=%d chunks=%d "
                         + "extract+chunk=%dms embed=%dms upsert=%dms",
-                req.kbName(), docId, file.filename(), chunkStrategy, pageCount, chunks.size(),
+                req.kbName(), docId, file.filename(), chunkStrategy, pageCount, skippedNuisance, chunks.size(),
                 ms(t0, tChunk), ms(tChunk, tEmbed), ms(tEmbed, tUpsert));
 
         return new IngestResult(BACKEND_NAME, req.kbName(), req.kbName(), docId,

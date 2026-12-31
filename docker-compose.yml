@@ -296,6 +296,10 @@ services:
       # Fusion config
       FUSION_STRATEGY: ${FUSION_STRATEGY:-rrf}
 
+      # Nuisance page filter at ingest (off | blank_only | blank_and_admin)
+      INGEST_NUISANCE_FILTER_MODE: ${INGEST_NUISANCE_FILTER_MODE:-blank_and_admin}
+      INGEST_NUISANCE_STORE_SKIPPED_IMAGE: ${INGEST_NUISANCE_STORE_SKIPPED_IMAGE:-true}
+
       # Lexical (BM25 sparse) channel
       INGEST_SPARSE_ENABLED: ${INGEST_SPARSE_ENABLED:-false}
       INGEST_SPARSE_MODE: ${INGEST_SPARSE_MODE:-bm25}

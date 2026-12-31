@@ -59,7 +59,8 @@ class Export:
         self.manifest = _load_json(os.path.join(d, "manifest.json"))
         n = self.manifest["rows"]
         self.n = n
-        self.summaries = np.memmap(os.path.join(d, "summaries.f32"), "<f4", "r", shape=(n, DIM))
+        self.dim = int(self.manifest.get("dim", DIM))
+        self.summaries = np.memmap(os.path.join(d, "summaries.f32"), "<f4", "r", shape=(n, self.dim))
         self.keys = np.fromfile(os.path.join(d, "keys.u128"), np.uint8).reshape(n, 16)
         self.docs = np.fromfile(os.path.join(d, "doc.u128"), np.uint8).reshape(n, 16)
         self.pagenos = np.fromfile(os.path.join(d, "pageno.u32"), "<u4")
@@ -521,7 +522,7 @@ def assemble(exp, run, gen_out, generation, cap=8192):
         "source": {"collection": m["collection"], "rows": exp.n,
                    "count_before": m.get("count_before"), "count_after": m.get("count_after"),
                    "export_started": m.get("started"), "export_finished": m.get("finished"),
-                   "summary": "mean of 32 pooled_rows, L2-normalized (M1)"},
+                   "summary": m.get("summary", "mean of 32 pooled_rows, L2-normalized (M1)")},
         "build": {"backend": cj["backend"], "versions": {"cluster": cj["versions"], "layout": lj["versions"]},
                   "seed": cj["seed"], "k1": k1, "k2": len(regions), "kmeans_iters": cj["iters"],
                   "topics_impl": cj["topics"]["impl"], "size_floor": cj["topics"].get("size_floor"),

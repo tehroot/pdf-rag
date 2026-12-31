@@ -124,6 +124,9 @@ public class ColPaliPipeline {
     @Inject
     PageImageStore imageStore;
 
+    @Inject
+    NuisancePageFilter nuisanceFilter;
+
     /** The pooled-vector instance of the split query; null or not configured = off. */
     @Inject
     PooledQdrant pooled;
@@ -267,17 +270,21 @@ public class ColPaliPipeline {
         String pagesCollection = pagesCollectionName(req.kbName());
         StageTimes times = new StageTimes();
         int pageCount;
+        int indexedPages = 0;
+        int skippedNuisance = 0;
         int vectorDim = 0;
         boolean started = false;
         try {
             // Non-PDF inputs throw inside the rasterizer.
             try (PageRasterizer.OpenPdf pdf = rasterizer.open(file)) {
                 pageCount = pdf.pageCount();
-                // Probe text quality per page (drives confidence weighting later).
+                // Probe text quality + per-page text (drives confidence weighting and nuisance filter).
                 long t0 = System.nanoTime();
                 Map<Integer, Integer> qualityByPage = new LinkedHashMap<>();
+                Map<Integer, String> textByPage = new LinkedHashMap<>();
                 for (TextLayerProbe.PageQuality q : textLayerProbe.probe(file)) {
                     qualityByPage.put(q.pageNumber(), q.textQuality());
+                    textByPage.put(q.pageNumber(), q.text());
                 }
                 times.store += System.nanoTime() - t0;
 
@@ -286,11 +293,16 @@ public class ColPaliPipeline {
                     int last = Math.min(first + window - 1, pageCount);
                     // The PNGs and the vectors of a window are garbage when this returns.
                     started = true;
-                    vectorDim = ingestWindow(req, file, docId, pdf, first, last, qualityByPage,
-                            vectorDim, times);
+                    WindowOutcome outcome = ingestWindow(req, file, docId, pdf, first, last,
+                            qualityByPage, textByPage, vectorDim, times);
+                    vectorDim = outcome.vectorDim();
+                    indexedPages += outcome.indexedPages();
+                    skippedNuisance += outcome.skippedNuisance();
                 }
             }
-            verifyPageCount(req.kbName(), docId, pageCount);
+            if (indexedPages > 0) {
+                verifyPageCount(req.kbName(), docId, indexedPages);
+            }
         } catch (RuntimeException e) {
             if (started) {
                 discardPartial(req.kbName(), docId, e);
@@ -298,12 +310,15 @@ public class ColPaliPipeline {
             throw e;
         }
 
-        LOG.infof("ingest visual kb=%s doc=%s file=%s pages=%d dim=%d "
+        LOG.infof("ingest visual kb=%s doc=%s file=%s pages=%d indexed=%d skipped_nuisance=%d dim=%d "
                         + "render=%dms probe+store=%dms embed=%dms upsert=%dms",
-                req.kbName(), docId, file.filename(), pageCount, vectorDim,
+                req.kbName(), docId, file.filename(), pageCount, indexedPages, skippedNuisance, vectorDim,
                 ms(0, times.render), ms(0, times.store), ms(0, times.embed), ms(0, times.upsert));
 
-        return new PagesIngestResult(pagesCollection, docId, pageCount, vectorDim);
+        return new PagesIngestResult(pagesCollection, docId, indexedPages, vectorDim);
+    }
+
+    private record WindowOutcome(int vectorDim, int indexedPages, int skippedNuisance) {
     }
 
     /** Nanoseconds per stage, summed over the windows of one document. */
@@ -315,33 +330,56 @@ public class ColPaliPipeline {
     }
 
     /**
-     * Render, embed and store pages {@code first} to {@code last}. Returns the vector
-     * dimension. {@code knownDim} is 0 for the first window, which makes the collection.
+     * Render, filter nuisance pages, embed and store pages {@code first} to {@code last}.
+     * {@code knownDim} is 0 until the first non-skipped window makes the collection.
      */
-    private int ingestWindow(IngestRequest req, FetchedFile file, String docId,
+    private WindowOutcome ingestWindow(IngestRequest req, FetchedFile file, String docId,
                              PageRasterizer.OpenPdf pdf, int first, int last,
-                             Map<Integer, Integer> qualityByPage, int knownDim, StageTimes times) {
+                             Map<Integer, Integer> qualityByPage, Map<Integer, String> textByPage,
+                             int knownDim, StageTimes times) {
         long t0 = System.nanoTime();
         List<PageRasterizer.RenderedPage> rendered = pdf.render(first, last);
         long tRender = System.nanoTime();
         times.render += tRender - t0;
 
-        // Store PNGs out-of-band via PageImageStore and remember the keys.
+        boolean filterOn = nuisanceFilter != null && nuisanceFilter.enabled();
+        boolean storeSkipped = !filterOn || nuisanceFilter.storeSkippedImage();
+
+        // Filter nuisance pages before sidecar embedding; keep original PDF page_number intact.
+        List<PageRasterizer.RenderedPage> kept = new ArrayList<>(rendered.size());
         List<String> imageKeys = new ArrayList<>(rendered.size());
         List<ColPaliClient.PageInput> sidecarInputs = new ArrayList<>(rendered.size());
+        int skipped = 0;
         for (PageRasterizer.RenderedPage page : rendered) {
+            NuisancePageFilter.Reason reason = filterOn
+                    ? nuisanceFilter.classifyPage(page.inkFraction(), textByPage.getOrDefault(page.pageNumber(), ""))
+                    : NuisancePageFilter.Reason.NONE;
+            if (reason.isNuisance()) {
+                skipped++;
+                if (storeSkipped) {
+                    imageStore.store(req.kbName(), docId, page.pageNumber(), page.pngBytes());
+                }
+                LOG.debugf("ingest visual skip nuisance kb=%s doc=%s page=%d reason=%s ink=%.5f",
+                        req.kbName(), docId, page.pageNumber(), reason, page.inkFraction());
+                continue;
+            }
+            kept.add(page);
             imageKeys.add(imageStore.store(req.kbName(), docId, page.pageNumber(), page.pngBytes()));
             sidecarInputs.add(new ColPaliClient.PageInput(docId + ":" + page.pageNumber(), page.pngBytes()));
         }
         long tStore = System.nanoTime();
         times.store += tStore - tRender;
 
+        if (kept.isEmpty()) {
+            return new WindowOutcome(knownDim, 0, skipped);
+        }
+
         List<ColPaliClient.PageEmbedding> embeddings = sidecar.embedPages(sidecarInputs);
         long tEmbed = System.nanoTime();
         times.embed += tEmbed - tStore;
-        if (embeddings.size() != rendered.size()) {
+        if (embeddings.size() != kept.size()) {
             throw new IngestException("Sidecar returned " + embeddings.size()
-                    + " embeddings for " + rendered.size() + " rendered pages");
+                    + " embeddings for " + kept.size() + " rendered pages");
         }
         int vectorDim = inferVectorDim(embeddings);
         if (knownDim == 0) {
@@ -356,9 +394,9 @@ public class ColPaliPipeline {
         // Build multivector points.
         Map<String, Object> userMeta = req.metadata() == null ? Map.of() : req.metadata();
         String modelName = safeModelName();
-        List<QdrantClient.MultiVectorPoint> points = new ArrayList<>(rendered.size());
-        for (int i = 0; i < rendered.size(); i++) {
-            PageRasterizer.RenderedPage page = rendered.get(i);
+        List<QdrantClient.MultiVectorPoint> points = new ArrayList<>(kept.size());
+        for (int i = 0; i < kept.size(); i++) {
+            PageRasterizer.RenderedPage page = kept.get(i);
             ColPaliClient.PageEmbedding emb = embeddings.get(i);
             Map<String, float[][]> vectors = new LinkedHashMap<>();
             vectors.put("original", emb.original());
@@ -402,7 +440,7 @@ public class ColPaliPipeline {
         }
 
         times.upsert += System.nanoTime() - tEmbed;
-        return vectorDim;
+        return new WindowOutcome(vectorDim, kept.size(), skipped);
     }
 
     /** Every page of the document must be in each instance that the ingest writes. */

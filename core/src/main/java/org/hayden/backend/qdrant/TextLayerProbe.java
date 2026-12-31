@@ -48,7 +48,7 @@ public class TextLayerProbe {
         validateThresholds();
         if (!isPdf(file)) {
             // Non-PDF formats are inherently text-bearing once Tika extracts them.
-            return List.of(new PageQuality(1, file.content() == null ? 0 : file.content().length, 2));
+            return List.of(new PageQuality(1, file.content() == null ? 0 : file.content().length, 2, ""));
         }
         try (PDDocument doc = Loader.loadPDF(file.content())) {
             int pageCount = doc.getNumberOfPages();
@@ -61,8 +61,9 @@ public class TextLayerProbe {
                 stripper.setStartPage(i);
                 stripper.setEndPage(i);
                 String text = stripper.getText(doc);
-                int charCount = text == null ? 0 : text.length();
-                out.add(new PageQuality(i, charCount, classify(charCount)));
+                String safeText = text == null ? "" : text;
+                int charCount = safeText.length();
+                out.add(new PageQuality(i, charCount, classify(charCount), safeText));
             }
             return out;
         } catch (IOException e) {
@@ -104,6 +105,9 @@ public class TextLayerProbe {
      * bucket (0/1/2). Together they let downstream code apply additional
      * heuristics (e.g. weight by charCount as well as bucket).
      */
-    public record PageQuality(int pageNumber, int charCount, int textQuality) {
+    public record PageQuality(int pageNumber, int charCount, int textQuality, String text) {
+        public PageQuality(int pageNumber, int charCount, int textQuality) {
+            this(pageNumber, charCount, textQuality, "");
+        }
     }
 }

@@ -108,8 +108,9 @@ public class PageRasterizer {
             try {
                 for (int n = first; n <= last; n++) {
                     BufferedImage image = renderer.renderImageWithDPI(n - 1, dpi, type);
+                    double inkFraction = NuisancePageFilter.computeInkFraction(image);
                     byte[] png = encodePng(image, filename, n);
-                    out.add(new RenderedPage(n, image.getWidth(), image.getHeight(), png));
+                    out.add(new RenderedPage(n, image.getWidth(), image.getHeight(), png, inkFraction));
                 }
             } catch (IOException e) {
                 throw new IngestException("Failed to rasterize PDF " + filename, e);
@@ -149,8 +150,9 @@ public class PageRasterizer {
             PDFRenderer renderer = new PDFRenderer(doc);
             ImageType type = parseImageType(imageType);
             BufferedImage image = renderer.renderImageWithDPI(pageNumber - 1, dpi, type);
+            double inkFraction = NuisancePageFilter.computeInkFraction(image);
             byte[] png = encodePng(image, file.filename(), pageNumber);
-            return new RenderedPage(pageNumber, image.getWidth(), image.getHeight(), png);
+            return new RenderedPage(pageNumber, image.getWidth(), image.getHeight(), png, inkFraction);
         } catch (IOException e) {
             throw new IngestException("Failed to rasterize page " + pageNumber
                     + " of PDF " + file.filename(), e);
@@ -190,7 +192,10 @@ public class PageRasterizer {
                 && file.filename().toLowerCase().endsWith(".pdf");
     }
 
-    /** A rendered page: PNG bytes plus dimensions and page number. */
-    public record RenderedPage(int pageNumber, int width, int height, byte[] pngBytes) {
+    /** A rendered page: PNG bytes plus dimensions, page number, and interior ink fraction. */
+    public record RenderedPage(int pageNumber, int width, int height, byte[] pngBytes, double inkFraction) {
+        public RenderedPage(int pageNumber, int width, int height, byte[] pngBytes) {
+            this(pageNumber, width, height, pngBytes, 1.0);
+        }
     }
 }
