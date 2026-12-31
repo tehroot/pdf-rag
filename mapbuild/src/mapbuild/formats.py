@@ -136,14 +136,20 @@ def decode_tile(buf):
 
 
 def build_tiles(x, y, topic, page, prio, cap, zmax_limit=16):
-    """Yield (z, tx, ty, tile bytes, count, total) for every non-empty tile, z = 0..zmax.
+    """Yield (z, tx, ty, tile bytes, count, total) for every emitted tile, z = 0..zmax.
 
-    Each tile holds the `cap` highest-priority points of its area. A child tile's points
-    are a subset of the parent's, so a point drawn at z is also drawn at z + 1 (no popping).
-    zmax = the smallest z where no tile has more than `cap` points: it holds all points.
+    Uses a global uniform priority threshold per zoom level z:
+      thresh(z) = max over tiles t with total(t) > cap of the cap-th highest priority in t
+      (or 0 when biggest(z) <= cap).
+    Every tile at zoom z keeps all points with prio >= thresh(z) (capped at `cap`). Because
+    every tile at zoom z shares the same global threshold, spatial sampling density is uniform
+    across tile boundaries (no rectangular density steps). Because child tiles are subsets of
+    parent tiles, thresh(z + 1) <= thresh(z), so every point drawn at z is also drawn at z + 1
+    (no popping). zmax = the smallest z where biggest(z) <= cap: it holds all points.
     """
     # Descending by priority, exact on u64. Priorities are SHA-256 based, so ties do not occur.
     order = np.argsort(prio, kind="stable")[::-1]
+    ps_prio = np.asarray(prio, dtype=np.uint64)[order]
     xs, ys, ts, ps = x[order], y[order], topic[order], page[order]
     for z in range(zmax_limit + 1):
         tx, ty = tile_of(xs, z), tile_of(ys, z)
@@ -152,9 +158,23 @@ def build_tiles(x, y, topic, page, prio, cap, zmax_limit=16):
         tid_s = tid[grp]
         starts = np.flatnonzero(np.r_[True, tid_s[1:] != tid_s[:-1]])
         ends = np.r_[starts[1:], len(tid_s)]
-        biggest = int((ends - starts).max()) if len(starts) else 0
+        counts = ends - starts
+        biggest = int(counts.max()) if len(counts) else 0
+        if biggest <= cap:
+            thresh = None
+        else:
+            over = np.flatnonzero(counts > cap)
+            thresh = ps_prio[grp[starts[over] + cap - 1]].max()
         for s, e in zip(starts, ends):
-            sel = grp[s:min(e, s + cap)]
+            if thresh is None:
+                sel = grp[s:e]
+            else:
+                hi = min(e, s + cap)
+                tile_prios = ps_prio[grp[s:hi]]
+                k_keep = len(tile_prios) - int(np.searchsorted(tile_prios[::-1], thresh, side="left"))
+                if k_keep == 0:
+                    continue
+                sel = grp[s:s + k_keep]
             t = int(tid_s[s])
             ttx, tty = t >> z, t & ((1 << z) - 1)
             yield z, ttx, tty, encode_tile(z, ttx, tty, xs[sel], ys[sel], ts[sel], ps[sel],

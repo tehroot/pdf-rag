@@ -63,12 +63,16 @@ def test_tiles_lod_subset_and_complete():
     prio = F.priority(keys)
     cap = 512
     by_z = {}
+    max_count_by_z = {}
     for z, tx, ty, buf, count, total in F.build_tiles(x, y, topic, pidx, prio, cap):
         t = F.decode_tile(buf)
         assert (t["z"], t["tx"], t["ty"], t["count"], t["total"]) == (z, tx, ty, count, total)
-        assert count == min(total, cap)
+        assert 1 <= count <= min(total, cap)
+        max_count_by_z[z] = max(max_count_by_z.get(z, 0), count)
         by_z.setdefault(z, {})[(tx, ty)] = set(t["records"]["page"].tolist())
     zmax = max(by_z)
+    for z in range(zmax):
+        assert max_count_by_z[z] == cap                       # densest tile hits cap exactly
     deepest = set().union(*by_z[zmax].values())
     assert deepest == set(range(len(x)))                      # all points at zmax
     for z in range(zmax):                                     # no popping
@@ -78,6 +82,26 @@ def test_tiles_lod_subset_and_complete():
                 for dy in (0, 1):
                     child |= by_z[z + 1].get((2 * tx + dx, 2 * ty + dy), set())
             assert pages <= child
+
+
+def test_tiles_uniform_density_across_seams():
+    # 16,000 points in quadrant (0, 0) and 2,000 in quadrant (1, 1): at z=1 with cap=1000,
+    # both quadrants must sample at ~1000/16000 = 6.25% (no rectangular density jump).
+    rng = np.random.default_rng(7)
+    x = np.r_[rng.uniform(0.05, 0.45, 16000), rng.uniform(0.55, 0.95, 2000)]
+    y = np.r_[rng.uniform(0.05, 0.45, 16000), rng.uniform(0.55, 0.95, 2000)]
+    keys = rng.integers(0, 256, size=(len(x), 16), dtype=np.uint8)
+    topic = np.zeros(len(x), dtype=np.uint16)
+    pidx = F.page_index(x, y, keys)
+    prio = F.priority(keys)
+    z1 = {(tx, ty): (count, total)
+          for z, tx, ty, _, count, total in F.build_tiles(x, y, topic, pidx, prio, cap=1000)
+          if z == 1}
+    assert z1[(0, 0)] == (1000, 16000)
+    c_sparse, tot_sparse = z1[(1, 1)]
+    assert tot_sparse == 2000
+    # Expected ~125 points (6.25%), certainly nowhere near 1000 (50%)!
+    assert 80 <= c_sparse <= 180
 
 
 def test_tile_records_round_trip_position():
