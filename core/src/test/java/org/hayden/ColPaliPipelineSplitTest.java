@@ -441,7 +441,7 @@ class ColPaliPipelineSplitTest {
         }
         assertThat(create.path("optimizers_config").path("default_segment_number").asInt()).isEqualTo(18);
         assertThat(create.path("optimizers_config").path("max_segment_size").asLong()).isEqualTo(100_000_000L);
-        pooled.verify(3, putRequestedFor(urlPathEqualTo("/collections/docs_pages_pooled/index")));
+        pooled.verify(4, putRequestedFor(urlPathEqualTo("/collections/docs_pages_pooled/index")));
 
         // The pooled points: same ids as main, the 2 pooled vectors, 3 payload fields.
         JsonNode mainPoints = JSON.readTree(main.findAll(putRequestedFor(urlPathEqualTo("/collections/docs_pages/points")))

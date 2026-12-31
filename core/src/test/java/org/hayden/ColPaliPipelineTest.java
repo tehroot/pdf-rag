@@ -165,8 +165,8 @@ class ColPaliPipelineTest {
         server.verify(0, putRequestedFor(urlEqualTo("/collections/docs_pages")));
         // But the points PUT did happen.
         server.verify(putRequestedFor(urlPathEqualTo("/collections/docs_pages/points")));
-        // Payload schema was empty → all three indexes get created.
-        server.verify(3, putRequestedFor(urlPathEqualTo("/collections/docs_pages/index")));
+        // Payload schema was empty → all four indexes get created (doc_id, filename, page_number, visibility).
+        server.verify(4, putRequestedFor(urlPathEqualTo("/collections/docs_pages/index")));
     }
 
     @Test

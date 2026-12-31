@@ -119,13 +119,10 @@ class QdrantClientFilterTest {
     @Test
     void filterFitsPooled_allowsMustNotOnPooledFieldsAndRejectsCategoryFields() {
         assertThat(org.hayden.backend.qdrant.ColPaliPipeline.filterFitsPooled(
-                QdrantClient.mustNotFilter(Map.of("doc_id", List.of("d1"), "filename", List.of("a.pdf")))))
+                QdrantClient.mustNotFilter(Map.of("doc_id", List.of("d1"), "filename", List.of("a.pdf"), "visibility", List.of("restricted")))))
                 .isTrue();
         assertThat(org.hayden.backend.qdrant.ColPaliPipeline.filterFitsPooled(
                 QdrantClient.mustNotFilter(Map.of("doc_id", List.of("d1"), "source", List.of("soviet-sam")))))
-                .isFalse();
-        assertThat(org.hayden.backend.qdrant.ColPaliPipeline.filterFitsPooled(
-                QdrantClient.mustNotFilter(Map.of("visibility", List.of("restricted")))))
                 .isFalse();
     }
 

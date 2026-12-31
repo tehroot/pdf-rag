@@ -138,7 +138,7 @@ public class ColPaliPipeline {
 
     /** The pooled collection holds only these payload fields; a filter on any other key
      *  cannot run in the split prefetch and takes the single-instance path. */
-    static final Set<String> POOLED_PAYLOAD_FIELDS = Set.of("doc_id", "filename", "page_number");
+    static final Set<String> POOLED_PAYLOAD_FIELDS = Set.of("doc_id", "filename", "page_number", "visibility");
 
     /** Optimizer settings of {@code <kb>_pages_pooled}: the values of {@code dtic_archive_pages}
      *  (18 segments, segment cap 100 GB in KB). TF2 measured the split with 18 segments. */
@@ -670,6 +670,9 @@ public class ColPaliPipeline {
             for (String f : List.of("doc_id", "filename", "page_number")) {
                 payload.put(f, p.payload().get(f));
             }
+            if (p.payload().containsKey("visibility")) {
+                payload.put("visibility", p.payload().get("visibility"));
+            }
             out.add(new QdrantClient.MultiVectorPoint(p.id(), vectors, payload));
         }
         return out;
@@ -851,6 +854,7 @@ public class ColPaliPipeline {
         m.put("doc_id", "keyword");
         m.put("filename", "keyword");
         m.put("page_number", "integer");
+        m.put("visibility", "keyword");
         return m;
     }
 
