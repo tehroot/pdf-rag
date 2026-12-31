@@ -62,9 +62,14 @@ services:
       INGEST_SPARSE_BM25_MINLEN: ${INGEST_SPARSE_BM25_MINLEN:-2}
       SEARCH_ACCESS_POLICY_FILE: ${SEARCH_ACCESS_POLICY_FILE:-}
       SEARCH_ACCESS_POLICY_POLL_SECONDS: ${SEARCH_ACCESS_POLICY_POLL_SECONDS:-30}
+      SEARCH_QUERY_FLAG_POLICY_FILE: ${SEARCH_QUERY_FLAG_POLICY_FILE:-}
+      SEARCH_QUERY_FLAG_POLL_SECONDS: ${SEARCH_QUERY_FLAG_POLL_SECONDS:-30}
+      SEARCH_QUERY_FLAG_AUDIT_LOG: ${SEARCH_QUERY_FLAG_AUDIT_LOG:-}
+      SEARCH_GEO_IP_CSV: ${SEARCH_GEO_IP_CSV:-}
       JAVA_TOOL_OPTIONS: ${SEARCH_JAVA_TOOL_OPTIONS:--Xmx2g}
     volumes:
       - ${PAGE_IMAGES_DIR:-page-images}:/var/lib/pdf-rag-ingest/page-images:ro
       - ${SEARCH_MAP_DIR:-/tank/map}:/tank/map:ro
+      - ${SEARCH_AUDIT_DIR:-/var/log/pdf-rag-search}:/var/log/pdf-rag-search
     mem_limit: ${SEARCH_MEM_LIMIT:-4g}
     restart: unless-stopped

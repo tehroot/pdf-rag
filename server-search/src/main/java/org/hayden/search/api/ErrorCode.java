@@ -13,6 +13,7 @@ public enum ErrorCode {
     KB_NOT_ALLOWED(400, "This knowledge base is not public."),
     MODE_NOT_ALLOWED(400, "mode must be auto or text_only."),
     BODY_TOO_LARGE(413, "The request body is too large."),
+    AUTH_REQUIRED(403, "Sign in is required to search this topic."),
     NOT_FOUND(404, "Not found."),
     QUERY_EXPIRED(404, "The search for this request has expired. Search again."),
     BUSY(503, "The service is busy. Retry later."),

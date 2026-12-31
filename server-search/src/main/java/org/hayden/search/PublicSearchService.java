@@ -53,6 +53,9 @@ public class PublicSearchService {
     @Inject
     AccessPolicy accessPolicy;
 
+    @Inject
+    QueryFlagEngine queryFlagEngine;
+
     @ConfigProperty(name = "search.public.kbs")
     List<String> publicKbs;
 
@@ -87,15 +90,27 @@ public class PublicSearchService {
     }
 
     public SearchResponseBody search(byte[] body) {
+        return search(body, GeoRegionMapper.RawOrigin.EMPTY);
+    }
+
+    public SearchResponseBody search(byte[] body, GeoRegionMapper.RawOrigin headerOrigin) {
         long t0 = System.nanoTime();
         if (body != null && body.length > bodyMaxBytes) throw new ApiException(ErrorCode.BODY_TOO_LARGE);
-        RequestLimits.Validated v = limits.validate(StrictJson.parse(body, SearchRequestBody.class));
+        SearchRequestBody parsed = StrictJson.parse(body, SearchRequestBody.class);
+        RequestLimits.Validated v = limits.validate(parsed);
+        GeoRegionMapper.RawOrigin bodyOrigin = new GeoRegionMapper.RawOrigin(
+                parsed.clientCountry(), parsed.clientRegion(), parsed.clientCity(), parsed.clientIp());
         checkDeadline(v);
         if (!state.searchSlots().tryAcquire()) throw new ApiException(ErrorCode.BUSY);
         try {
             checkDeadline(v);   // again: the slot wait is short, but the clock moved
             java.util.Map<String, Object> accessFilter =
                     accessPolicy == null ? null : accessPolicy.searchFilter(v.kb(), v.accessTier());
+            java.util.function.Consumer<float[]> textCheck =
+                    (queryFlagEngine != null && queryFlagEngine.isActive())
+                            ? qv -> queryFlagEngine.evaluate(v.requestId(), v.kb(), v.query(), qv,
+                                    v.accessTier(), bodyOrigin, headerOrigin)
+                            : null;
             SearchTrace t;
             try {
                 t = fusion.searchTraced(
@@ -103,7 +118,8 @@ public class PublicSearchService {
                         "qdrant",
                         qv -> {
                             if (qv.length > colpaliMaxRows) throw new ApiException(ErrorCode.QUERY_TOO_MANY_ROWS);
-                        });
+                        },
+                        textCheck);
             } catch (IngestException e) {
                 LOG.errorf("search failed request_id=%s: %s", v.requestId(), e.getMessage());
                 throw new ApiException(ErrorCode.BACKEND_UNAVAILABLE, e.getMessage());

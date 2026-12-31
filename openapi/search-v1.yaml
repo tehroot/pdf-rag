@@ -644,6 +644,7 @@ components:
                 - kb_not_allowed
                 - mode_not_allowed
                 - body_too_large
+                - auth_required
                 - not_found
                 - query_expired
                 - busy

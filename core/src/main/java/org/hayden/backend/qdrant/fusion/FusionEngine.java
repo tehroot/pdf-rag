@@ -130,6 +130,18 @@ public class FusionEngine {
      */
     public SearchTrace searchTraced(SearchRequest req, String kbBackend,
                                     Consumer<float[][]> visualQueryCheck) {
+        return searchTraced(req, kbBackend, visualQueryCheck, null);
+    }
+
+    /**
+     * {@link #searchTraced(SearchRequest, String, Consumer)}, plus an optional
+     * {@code textQueryCheck} invoked with the text query embedding vector before
+     * any Qdrant or visual sidecar work begins. When provided, the text query is
+     * embedded once upfront and reused by the text channel.
+     */
+    public SearchTrace searchTraced(SearchRequest req, String kbBackend,
+                                    Consumer<float[][]> visualQueryCheck,
+                                    Consumer<float[]> textQueryCheck) {
         String requested = req.retrievalMode() == null || req.retrievalMode().isBlank()
                 ? defaultMode
                 : req.retrievalMode();
@@ -140,6 +152,12 @@ public class FusionEngine {
         String mode = resolveMode(requested, visualAvailable, warnings);
 
         Trace t = new Trace(visualQueryCheck);
+        if (textQueryCheck != null) {
+            long a = System.nanoTime();
+            t.text = chunks.embedQuery(req.query());
+            t.embedTextMs += ms(a, System.nanoTime());
+            textQueryCheck.accept(t.text);
+        }
         SearchResponse resp = switch (mode) {
             case MODE_TEXT_ONLY -> textOnly(req, topK, mode, warnings, kbBackend, t);
             case MODE_FALLBACK -> textOnly(req, topK, MODE_FALLBACK, warnings, kbBackend, t);
