@@ -35,6 +35,8 @@ export function failureText(error: unknown, kind: CallKind = 'search'): string {
       return 'The search takes longer than usual. Try again later.'
     case 'unauthorized':
       return 'Your sign-in has expired. Sign in again.'
+    case 'auth_required':
+      return 'This query requires a signed-in account. Sign in to search restricted topics.'
     case 'quota_exceeded': {
       const what = kind === 'search' ? 'searches' : 'page views'
       const used =

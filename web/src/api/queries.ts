@@ -86,8 +86,8 @@ export function useHealth(signedIn: boolean) {
   return useQuery({
     queryKey: ['health', signedIn],
     queryFn: ({ signal }) => health(signal),
-    refetchInterval: 60_000,
-    staleTime: 60_000,
+    refetchInterval: (q) => (q.state.data?.status === 'offline' ? 30_000 : 60_000),
+    staleTime: 30_000,
     retry: false,
   })
 }

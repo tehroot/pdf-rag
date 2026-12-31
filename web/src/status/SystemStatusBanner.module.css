@@ -1,0 +1,162 @@
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.info {
+  background: #e8f1fc;
+  color: #0e3a75;
+  border-bottom-color: #b7d2f7;
+}
+
+.warning {
+  background: #fef3c7;
+  color: #78350f;
+  border-bottom-color: #f59e0b;
+}
+
+.error {
+  background: #fde8e8;
+  color: #7f1d1d;
+  border-bottom-color: #dc2626;
+}
+
+@media (prefers-color-scheme: dark) {
+  .info {
+    background: #132642;
+    color: #cde1ff;
+    border-bottom-color: #274c82;
+  }
+
+  .warning {
+    background: #3b2809;
+    color: #fde68a;
+    border-bottom-color: #b45309;
+  }
+
+  .error {
+    background: #3f1518;
+    color: #fecaca;
+    border-bottom-color: #b91c1c;
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+
+.text {
+  flex: 1 1 280px;
+}
+
+.title {
+  font-weight: 600;
+  margin-right: var(--space-2);
+}
+
+.meta {
+  font-size: 13px;
+  opacity: 0.85;
+  margin-left: var(--space-2);
+}
+
+.link {
+  color: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Dismissible alert popup modal */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(10, 12, 16, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.dialog {
+  width: min(500px, 100%);
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-top-width: 4px;
+  border-radius: 8px;
+  padding: var(--space-6);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+
+.dialogInfo {
+  border-top-color: var(--accent);
+}
+
+.dialogWarning {
+  border-top-color: #d97706;
+}
+
+.dialogError {
+  border-top-color: var(--error);
+}
+
+.dialogHeading {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.dialogBody {
+  margin: 0 0 var(--space-4);
+  color: var(--text);
+}
+
+.dialogMeta {
+  margin: 0 0 var(--space-4);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.primaryBtn {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondaryLink {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.secondaryLink:hover {
+  text-decoration: underline;
+}

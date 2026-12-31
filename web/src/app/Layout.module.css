@@ -16,6 +16,32 @@
   color: var(--text);
 }
 
+.navStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dotOnline {
+  background: #16a34a;
+}
+
+.dotWarn {
+  background: #d97706;
+}
+
+.dotError {
+  background: var(--error);
+}
+
 .main {
   /* the full window width: the search page splits it between the results and the map;
      the page view limits its own width for reading */

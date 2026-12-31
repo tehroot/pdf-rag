@@ -254,11 +254,10 @@ def test_no_full_answer_requeues(aws, w, stub, mode, kind):
     assert not aws.s3.list_objects_v2(Bucket=aws.bucket, Prefix="pages/").get("Contents")
 
 
-@pytest.mark.parametrize("health, mode, answers", [((200, True), "ok", True), ((503, False), "ok", True),
-                                                   ((200, False), "ok", True), ((200, True), "slow", False)])
+@pytest.mark.parametrize("health, mode, answers", [((200, True), "ok", True), ((503, False), "ok", False),
+                                                   ((200, False), "ok", False), ((200, True), "slow", False)])
 def test_healthz_any_contract_answer_counts(aws, w, stub, health, mode, answers):
-    """200 ready, 503 not ready (sidecar down: search still works), 200 ready=false: server-search
-    runs. No answer before the timeout: a failed check."""
+    """200 ready=true: healthy. 503 or ready=false (Qdrant/backend down) or timeout: failed check."""
     stub.health, stub.mode = health, mode
     assert w.server.answers() is answers
     w.beat_once()
@@ -274,7 +273,10 @@ def test_two_failed_checks_say_not_ready_and_one_good_check_recovers(aws, w, stu
     assert aws.workers()["stub-test"]["ready"] is False
     w.beat_once()
     assert aws.workers()["stub-test"]["ready"] is False
-    stub.mode, stub.health = "ok", (503, False)               # back, sidecar still down: an answer
+    stub.mode, stub.health = "ok", (503, False)               # backend still not ready
+    w.beat_once()
+    assert aws.workers()["stub-test"]["ready"] is False
+    stub.mode, stub.health = "ok", (200, True)                # recovered
     w.beat_once()
     assert aws.workers()["stub-test"]["ready"] is True and w.health_fails == 0
 

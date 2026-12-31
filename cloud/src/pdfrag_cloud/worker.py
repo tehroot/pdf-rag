@@ -98,15 +98,21 @@ class SearchServer:
             raise Unavailable(type(e).__name__) from None
 
     def answers(self) -> bool:
-        """GET /healthz: True when server-search answers at all, 200 or 503 (contract Health).
-        A 503 (ready=false) means the sidecar or the collection check failed, but search can still
-        work (the visual side falls back to text_only_fallback), so it is not a failed check.
-        False: no connection, a timeout, a cut body, or another status (not server-search)."""
+        """GET /healthz: True only when server-search answers 200 with ready != false.
+        A 503 (ready=false) means Qdrant or a required backend is unavailable, so the worker
+        must report ready=false (letting /api/health flip to status=offline instead of accepting
+        jobs that cannot run)."""
         try:
-            status, _, _ = self._call("GET", "/healthz", None, HEALTH_TIMEOUT_S)
+            status, raw, _ = self._call("GET", "/healthz", None, HEALTH_TIMEOUT_S)
         except Unavailable:
             return False
-        return status in (200, 503)
+        if status != 200:
+            return False
+        try:
+            body = json.loads(raw)
+        except (ValueError, TypeError):
+            return True
+        return not isinstance(body, dict) or body.get("ready") is not False
 
     def call(self, method: str, path: str, body: dict | None = None, timeout: float = 70) -> tuple[bytes, dict]:
         status, raw, headers = self._call(method, path, body, timeout)

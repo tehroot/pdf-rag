@@ -5,6 +5,7 @@ import { AuthProvider } from '../auth/AuthProvider'
 import { PageView } from '../overlay/PageView'
 import { SavedPage } from '../saved/SavedPage'
 import { SearchPage } from '../search/SearchPage'
+import { StatusPage } from '../status/StatusPage'
 import { TermsPage } from '../terms/TermsPage'
 import { Layout } from './Layout'
 
@@ -33,6 +34,7 @@ export function AppRoutes() {
           />
         )}
         <Route path="/saved" element={<SavedPage />} />
+        <Route path="/status" element={<StatusPage />} />
         <Route path="*" element={<p>Page not found.</p>} />
       </Routes>
     </Layout>

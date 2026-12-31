@@ -24,7 +24,7 @@ function renderAt(path: string, fetchImpl: (url: string, init?: RequestInit) => 
   // No map files here: jsdom has no WebGL; the map has its own unit tests and the e2e.
   // Page images load through fetch (pageSlots): an image body; jsdom gives no final URL.
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
-    url.startsWith('/map/') || url === '/api/health'
+    url.startsWith('/map/') || url === '/api/health' || url.startsWith('/pages/_status/')
       ? Promise.resolve(new Response(null, { status: 404 }))
       : url.startsWith('/api/page/')
         ? Promise.resolve(new Response('png', { status: 200 })) // a string body: a jsdom Blob is not readable by Node 22's Response
@@ -130,7 +130,11 @@ describe('page view', () => {
     expect(await screen.findByRole('img', { name: 'Page 2' })).toBeTruthy()
     expect(screen.queryByRole('slider')).toBeNull()
     // the copy first (no copy in this stub: the JSON answer is not an image), then the broker
-    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual([
+    expect(
+      fetchMock.mock.calls
+        .map(([u]) => u)
+        .filter((u) => u !== '/api/health' && !u.startsWith('/pages/_status/')),
+    ).toEqual([
       '/pages/6f1c0c3e-1111-5222-8333-444455556666/2/1024.png',
       '/api/page/6f1c0c3e-1111-5222-8333-444455556666/2?w=1024',
     ])
