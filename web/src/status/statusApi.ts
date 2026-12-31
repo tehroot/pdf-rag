@@ -46,6 +46,21 @@ export interface NodeTelemetry {
   gpus?: GpuTelemetry[]
 }
 
+export interface OwnerQueryStats {
+  generated_at?: string
+  total_logged: number
+  last_24h: number
+  last_7d: number
+  flagged_24h: number
+  blocked_24h: number
+  avg_ms_24h: number | null
+  p50_ms_24h: number | null
+  p95_ms_24h: number | null
+  by_tier_24h: Record<string, number>
+  by_region_24h: { region: string; count: number }[]
+  hourly_24h: { hour: string; count: number }[]
+}
+
 export interface ClusterStats {
   generated_at: string
   overall_status: 'online' | 'degraded' | 'offline'
@@ -61,20 +76,14 @@ export interface ClusterStats {
     collections_total: number | null
     running_optimizations: number | null
   }
-  queries: {
-    total_logged: number
-    last_24h: number
-    last_7d: number
-    flagged_24h: number
-    blocked_24h: number
-    avg_ms_24h: number | null
-    p50_ms_24h: number | null
-    p95_ms_24h: number | null
-    by_tier_24h: Record<string, number>
-    by_region_24h: { region: string; count: number }[]
-    hourly_24h: { hour: string; count: number }[]
-  }
   nodes: NodeTelemetry[]
+}
+
+export function asOwnerQueryStats(x: unknown): OwnerQueryStats | null {
+  if (!x || typeof x !== 'object') return null
+  const o = x as Record<string, unknown>
+  if (typeof o.total_logged !== 'number' || typeof o.last_24h !== 'number') return null
+  return o as unknown as OwnerQueryStats
 }
 
 export const NOTICE_URL = '/pages/_status/notice.json'

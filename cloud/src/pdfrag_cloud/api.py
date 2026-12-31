@@ -365,13 +365,21 @@ def health(who: dict, now: float) -> dict:
     shared = c.counter(jobs.QUEUE_SHARED[0])
     metric("QueueDepth", shared)
     used = {u: c.counter(jobs.quota_key(t, u, who["owner"], now)) for u in ("s", "p")}
-    return resp(200, {"status": "online" if ok else "offline",
-                      "queue": {"jobs": shared, "cap": jobs.QUEUE_SHARED[1]},
-                      "tier": t,
-                      "limits": {"searches": limit(t, "s"), "pages": limit(t, "p")},
-                      "used": {"searches": used["s"], "pages": used["p"]},
-                      "reset_at": jobs.next_reset(now),
-                      "terms_accepted": terms_accepted(c, who)})
+    body = {"status": "online" if ok else "offline",
+            "queue": {"jobs": shared, "cap": jobs.QUEUE_SHARED[1]},
+            "tier": t,
+            "limits": {"searches": limit(t, "s"), "pages": limit(t, "p")},
+            "used": {"searches": used["s"], "pages": used["p"]},
+            "reset_at": jobs.next_reset(now),
+            "terms_accepted": terms_accepted(c, who)}
+    if t == "owner":
+        qs_item = c.get_job("s#query-stats")
+        if isinstance(qs_item, dict) and isinstance(qs_item.get("data"), str):
+            try:
+                body["query_stats"] = json.loads(qs_item["data"])
+            except ValueError:
+                pass
+    return resp(200, body)
 
 
 def terms_accepted(c, who: dict) -> str | None:

@@ -32,7 +32,9 @@ QDRANT_MAIN_URL = os.environ.get("QDRANT_MAIN_URL", "http://127.0.0.1:6333").rst
 QDRANT_POOLED_URL = os.environ.get("QDRANT_POOLED_URL", "http://127.0.0.1:6335").rstrip("/")
 QDRANT_ENV_FILE = pathlib.Path(os.environ.get("QDRANT_ENV_FILE", "/srv/pdf-rag/.env"))
 BUCKET = os.environ.get("PDF_RAG_SITE_BUCKET", "pdf-rag-site-373569318586-us-east-1")
+JOBS_TABLE = os.environ.get("PDF_RAG_JOBS_TABLE", "pdf-rag-jobs")
 STATS_KEY = os.environ.get("STATS_S3_KEY", "pages/_status/stats.json")
+OWNER_QUERY_STATS_ID = "s#query-stats"
 
 # Map internal Prometheus instance labels to public-safe generic roles (never expose hostnames)
 ROLE_LABELS = {
@@ -431,16 +433,20 @@ def collect_services_and_corpus() -> tuple[str, list[dict[str, Any]], dict[str, 
     return overall, services, corpus
 
 
-def build_snapshot() -> dict[str, Any]:
+def build_snapshots() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return (public_cluster_snapshot, owner_only_query_stats)."""
     overall, services, corpus = collect_services_and_corpus()
-    return {
-        "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    public_snap = {
+        "generated_at": now_iso,
         "overall_status": overall,
         "services": services,
         "corpus": corpus,
-        "queries": collect_queries(),
         "nodes": collect_nodes(),
     }
+    query_stats = collect_queries()
+    query_stats["generated_at"] = now_iso
+    return public_snap, query_stats
 
 
 def upload_snapshot(snapshot: dict[str, Any], bucket: str, key: str) -> None:
@@ -462,19 +468,51 @@ def upload_snapshot(snapshot: dict[str, Any], bucket: str, key: str) -> None:
     )
 
 
+def publish_owner_query_stats(query_stats: dict[str, Any], table_name: str) -> None:
+    """Write owner-only query statistics to DynamoDB (never public S3)."""
+    import boto3
+    from botocore.config import Config
+
+    ddb = boto3.client(
+        "dynamodb",
+        region_name=os.environ.get("AWS_REGION", "us-east-1"),
+        config=Config(
+            connect_timeout=5,
+            read_timeout=15,
+            retries={"mode": "standard", "max_attempts": 3},
+            account_id_endpoint_mode="disabled",
+        ),
+    )
+    ddb.update_item(
+        TableName=table_name,
+        Key={"id": {"S": OWNER_QUERY_STATS_ID}},
+        UpdateExpression="SET #d = :d, updated_at = :u",
+        ExpressionAttributeNames={"#d": "data"},
+        ExpressionAttributeValues={
+            ":d": {"S": json.dumps(query_stats, separators=(",", ":"))},
+            ":u": {"S": str(query_stats.get("generated_at", ""))},
+        },
+    )
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Publish cluster & query stats JSON snapshot to S3.")
+    ap = argparse.ArgumentParser(description="Publish cluster & owner-only query stats snapshots.")
     ap.add_argument("--dry-run", action="store_true", help="Print JSON to stdout instead of uploading")
     ap.add_argument("--bucket", default=BUCKET)
     ap.add_argument("--key", default=STATS_KEY)
+    ap.add_argument("--table", default=JOBS_TABLE)
     args = ap.parse_args()
 
-    snap = build_snapshot()
+    public_snap, query_stats = build_snapshots()
     if args.dry_run:
-        print(json.dumps(snap, indent=2))
+        print(json.dumps({"public": public_snap, "owner_only_queries": query_stats}, indent=2))
         return 0
-    upload_snapshot(snap, args.bucket, args.key)
-    print(f"uploaded s3://{args.bucket}/{args.key} overall={snap['overall_status']} nodes={len(snap['nodes'])}")
+    upload_snapshot(public_snap, args.bucket, args.key)
+    publish_owner_query_stats(query_stats, args.table)
+    print(
+        f"uploaded s3://{args.bucket}/{args.key} + ddb://{args.table}/{OWNER_QUERY_STATS_ID} "
+        f"overall={public_snap['overall_status']} nodes={len(public_snap['nodes'])}"
+    )
     return 0
 
 

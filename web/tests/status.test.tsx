@@ -34,6 +34,29 @@ const SAMPLE_NOTICE: SiteNotice = {
   updated_at: '2026-12-31T12:30:00-05:00',
 }
 
+const SAMPLE_OWNER_QUERIES = {
+  total_logged: 420,
+  last_24h: 85,
+  last_7d: 310,
+  flagged_24h: 6,
+  blocked_24h: 4,
+  avg_ms_24h: 412,
+  p50_ms_24h: 290,
+  p95_ms_24h: 1450,
+  by_tier_24h: { public: 72, authenticated: 13 },
+  by_region_24h: [
+    { region: 'North America', count: 68 },
+    { region: 'Europe', count: 17 },
+  ],
+  hourly_24h: [
+    { hour: '16:00', count: 12 },
+    { hour: '17:00', count: 24 },
+  ],
+}
+
+const HEALTH_OWNER = { ...HEALTH_ONLINE, tier: 'owner', query_stats: SAMPLE_OWNER_QUERIES }
+const HEALTH_MEMBER = { ...HEALTH_ONLINE, tier: 'member' }
+
 const SAMPLE_STATS: ClusterStats = {
   generated_at: '2026-12-31T17:30:00Z',
   overall_status: 'degraded',
@@ -51,25 +74,6 @@ const SAMPLE_STATS: ClusterStats = {
     collections_green: 11,
     collections_total: 12,
     running_optimizations: 1,
-  },
-  queries: {
-    total_logged: 420,
-    last_24h: 85,
-    last_7d: 310,
-    flagged_24h: 6,
-    blocked_24h: 4,
-    avg_ms_24h: 412,
-    p50_ms_24h: 290,
-    p95_ms_24h: 1450,
-    by_tier_24h: { public: 72, authenticated: 13 },
-    by_region_24h: [
-      { region: 'North America', count: 68 },
-      { region: 'Europe', count: 17 },
-    ],
-    hourly_24h: [
-      { hour: '16:00', count: 12 },
-      { hour: '17:00', count: 24 },
-    ],
   },
   nodes: [
     {
@@ -171,17 +175,24 @@ describe('system status banner & popup', () => {
 })
 
 describe('cluster & query statistics page (/status)', () => {
-  it('renders services, query stats, corpus inventory, and node/GPU telemetry', async () => {
-    renderApp('/status', { health: HEALTH_OFFLINE, stats: SAMPLE_STATS })
-    expect(await screen.findByTestId('status-page')).toBeTruthy()
+  it('renders cluster telemetry publicly but hides query statistics from non-owners', async () => {
+    renderApp('/status', { health: HEALTH_MEMBER, stats: SAMPLE_STATS })
     expect(await screen.findByText('Primary Vector Index')).toBeTruthy()
     expect(screen.getByText('Visual Pooled Index (NVMe)')).toBeTruthy()
     expect(screen.getByText('12,369,751')).toBeTruthy()
     expect(screen.getByText('64,552 docs')).toBeTruthy()
-    expect(screen.getByText('290 ms')).toBeTruthy()
-    expect(screen.getByText('North America')).toBeTruthy()
     expect(screen.getByText('Search & Vector Node')).toBeTruthy()
     expect(screen.getByText('GPU Compute Node')).toBeTruthy()
     expect(screen.getByText('RTX A4500')).toBeTruthy()
+    expect(screen.queryByTestId('owner-query-stats')).toBeNull()
+    expect(screen.queryByText('North America')).toBeNull()
+  })
+
+  it('renders owner-only query statistics when signed in as owner', async () => {
+    renderApp('/status', { health: HEALTH_OWNER, stats: SAMPLE_STATS })
+    expect(await screen.findByTestId('owner-query-stats')).toBeTruthy()
+    expect(screen.getByText('290 ms')).toBeTruthy()
+    expect(screen.getByText('North America')).toBeTruthy()
+    expect(screen.getByText('85')).toBeTruthy()
   })
 })

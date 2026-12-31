@@ -618,6 +618,10 @@ components:
             Absent from a broker before draft 7.
           type: [string, 'null']
           pattern: '^terms-v[0-9]{1,4}$'
+        query_stats:
+          description: |
+            Owner-only aggregated query statistics (present only when tier is owner).
+          type: [object, 'null']
 
     Error:
       type: object

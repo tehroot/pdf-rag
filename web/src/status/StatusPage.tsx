@@ -1,6 +1,6 @@
 import { useHealth } from '../api/queries'
 import { useAuth } from '../auth/context'
-import { type ServiceState, useClusterStats } from './statusApi'
+import { asOwnerQueryStats, type ServiceState, useClusterStats } from './statusApi'
 import styles from './StatusPage.module.css'
 
 function fmtInt(n: number | null | undefined): string {
@@ -65,7 +65,8 @@ export function StatusPage() {
       ? generated.toLocaleString()
       : 'Waiting for telemetry snapshot'
 
-  const hourly = stats?.queries.hourly_24h ?? []
+  const ownerQueries = health?.tier === 'owner' ? asOwnerQueryStats(health.query_stats) : null
+  const hourly = ownerQueries?.hourly_24h ?? []
   const maxHourly = Math.max(1, ...hourly.map((h) => h.count))
 
   return (
@@ -128,101 +129,101 @@ export function StatusPage() {
         </div>
       </section>
 
-      {stats ? (
-        <>
-          {/* Query Statistics */}
-          <section>
-            <h2 className={styles.sectionTitle}>Query Statistics</h2>
-            <div className={styles.grid}>
-              <div className={styles.card}>
-                <span className={styles.cardLabel}>Queries (24h)</span>
-                <span className={styles.cardValue}>{fmtInt(stats.queries.last_24h)}</span>
-                <span className={styles.cardDetail}>
-                  7d: {fmtInt(stats.queries.last_7d)} · Total: {fmtInt(stats.queries.total_logged)}
-                </span>
-              </div>
-              <div className={styles.card}>
-                <span className={styles.cardLabel}>Median Latency (24h)</span>
-                <span className={styles.cardValue}>{fmtMs(stats.queries.p50_ms_24h)}</span>
-                <span className={styles.cardDetail}>
-                  Avg: {fmtMs(stats.queries.avg_ms_24h)} · p95: {fmtMs(stats.queries.p95_ms_24h)}
-                </span>
-              </div>
-              <div className={styles.card}>
-                <span className={styles.cardLabel}>Access Tiers (24h)</span>
-                <span className={styles.cardValue}>
-                  {fmtInt(stats.queries.by_tier_24h.public ?? 0)} public
-                </span>
-                <span className={styles.cardDetail}>
-                  Authenticated: {fmtInt(stats.queries.by_tier_24h.authenticated ?? 0)}
-                </span>
-              </div>
-              <div className={styles.card}>
-                <span className={styles.cardLabel}>Policy Gating (24h)</span>
-                <span className={styles.cardValue}>{fmtInt(stats.queries.blocked_24h)} gated</span>
-                <span className={styles.cardDetail}>
-                  Flagged (all tiers): {fmtInt(stats.queries.flagged_24h)}
-                </span>
+      {/* Query Statistics (owner-only, gated by Cognito owner JWT in /api/health) */}
+      {ownerQueries && (
+        <section data-testid="owner-query-stats">
+          <h2 className={styles.sectionTitle}>Query Statistics (Owner)</h2>
+          <div className={styles.grid}>
+            <div className={styles.card}>
+              <span className={styles.cardLabel}>Queries (24h)</span>
+              <span className={styles.cardValue}>{fmtInt(ownerQueries.last_24h)}</span>
+              <span className={styles.cardDetail}>
+                7d: {fmtInt(ownerQueries.last_7d)} · Total: {fmtInt(ownerQueries.total_logged)}
+              </span>
+            </div>
+            <div className={styles.card}>
+              <span className={styles.cardLabel}>Median Latency (24h)</span>
+              <span className={styles.cardValue}>{fmtMs(ownerQueries.p50_ms_24h)}</span>
+              <span className={styles.cardDetail}>
+                Avg: {fmtMs(ownerQueries.avg_ms_24h)} · p95: {fmtMs(ownerQueries.p95_ms_24h)}
+              </span>
+            </div>
+            <div className={styles.card}>
+              <span className={styles.cardLabel}>Access Tiers (24h)</span>
+              <span className={styles.cardValue}>{fmtInt(ownerQueries.by_tier_24h.public ?? 0)} public</span>
+              <span className={styles.cardDetail}>
+                Authenticated: {fmtInt(ownerQueries.by_tier_24h.authenticated ?? 0)}
+              </span>
+            </div>
+            <div className={styles.card}>
+              <span className={styles.cardLabel}>Policy Gating (24h)</span>
+              <span className={styles.cardValue}>{fmtInt(ownerQueries.blocked_24h)} gated</span>
+              <span className={styles.cardDetail}>
+                Flagged (all tiers): {fmtInt(ownerQueries.flagged_24h)}
+              </span>
+            </div>
+          </div>
+
+          {hourly.length > 0 && (
+            <div className={styles.chartWrap}>
+              <div className={styles.chartHeading}>Hourly query volume (last 24h, UTC)</div>
+              <svg
+                className={styles.chartSvg}
+                viewBox={`0 0 ${hourly.length * 10} 100`}
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="Hourly query volume over the last 24 hours"
+              >
+                {hourly.map((b, idx) => {
+                  const h = Math.max(2, Math.round((b.count / maxHourly) * 96))
+                  return (
+                    <rect
+                      key={b.hour}
+                      className={styles.chartRect}
+                      x={idx * 10 + 1}
+                      y={100 - h}
+                      width={8}
+                      height={h}
+                      rx={1}
+                    >
+                      <title>{`${b.hour}: ${b.count} queries`}</title>
+                    </rect>
+                  )
+                })}
+              </svg>
+              <div className={styles.chartLegend}>
+                <span>{hourly[0]?.hour}</span>
+                <span>Peak: {fmtInt(maxHourly)} / hr</span>
+                <span>{hourly[hourly.length - 1]?.hour}</span>
               </div>
             </div>
+          )}
 
-            {hourly.length > 0 && (
-              <div className={styles.chartWrap}>
-                <div className={styles.chartHeading}>Hourly query volume (last 24h, UTC)</div>
-                <svg
-                  className={styles.chartSvg}
-                  viewBox={`0 0 ${hourly.length * 10} 100`}
-                  preserveAspectRatio="none"
-                  role="img"
-                  aria-label="Hourly query volume over the last 24 hours"
-                >
-                  {hourly.map((b, idx) => {
-                    const h = Math.max(2, Math.round((b.count / maxHourly) * 96))
-                    return (
-                      <rect
-                        key={b.hour}
-                        className={styles.chartRect}
-                        x={idx * 10 + 1}
-                        y={100 - h}
-                        width={8}
-                        height={h}
-                        rx={1}
-                      >
-                        <title>{`${b.hour}: ${b.count} queries`}</title>
-                      </rect>
-                    )
-                  })}
-                </svg>
-                <div className={styles.chartLegend}>
-                  <span>{hourly[0]?.hour}</span>
-                  <span>Peak: {fmtInt(maxHourly)} / hr</span>
-                  <span>{hourly[hourly.length - 1]?.hour}</span>
-                </div>
-              </div>
-            )}
-
-            {stats.queries.by_region_24h.length > 0 && (
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>Region (24h)</th>
-                      <th className={styles.num}>Queries</th>
+          {ownerQueries.by_region_24h.length > 0 && (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Region (24h)</th>
+                    <th className={styles.num}>Queries</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ownerQueries.by_region_24h.map((r) => (
+                    <tr key={r.region}>
+                      <td>{r.region}</td>
+                      <td className={styles.num}>{fmtInt(r.count)}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {stats.queries.by_region_24h.map((r) => (
-                      <tr key={r.region}>
-                        <td>{r.region}</td>
-                        <td className={styles.num}>{fmtInt(r.count)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
+      {stats ? (
+        <>
           {/* Corpus Inventory */}
           <section>
             <h2 className={styles.sectionTitle}>Corpus &amp; Index Inventory</h2>
