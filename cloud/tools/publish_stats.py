@@ -324,6 +324,25 @@ def collect_services_and_corpus() -> tuple[str, list[dict[str, Any]], dict[str, 
                 elif col == "dtic_archive_pages":
                     visual_pages = r.get("points_count")
         cols_green = green
+    else:
+        # Fallback to last known Prometheus metrics while primary Qdrant is restarting/recovering
+        for expr, target in [
+            ('last_over_time(pdfrag_kb_points{kb="dtic_archive",what="chunks"}[7d])', "text_chunks"),
+            ('last_over_time(pdfrag_kb_points{kb="dtic_archive",what="pages"}[7d])', "visual_pages"),
+            ('last_over_time(collections_total{qdrant="main"}[7d])', "cols_total"),
+        ]:
+            rows = prom_query(expr)
+            if rows:
+                try:
+                    val = int(round(float(rows[0]["value"][1])))
+                    if target == "text_chunks":
+                        text_chunks = val
+                    elif target == "visual_pages":
+                        visual_pages = val
+                    elif target == "cols_total":
+                        cols_total = val
+                except (ValueError, TypeError, KeyError, IndexError):
+                    pass
 
     # Qdrant pooled (:6335)
     p_code, p_info = _http_json(f"{QDRANT_POOLED_URL}/collections/dtic_archive_pages_pooled", headers=q_hdrs, timeout=3.0)
