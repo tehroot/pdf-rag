@@ -39,6 +39,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      # DjvuConverterTest runs the real tools; without them its tests are skipped.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends djvulibre-bin tesseract-ocr tesseract-ocr-rus
       # WireMock only: no Qdrant, sidecar, embedder or Open WebUI.
       - run: mvn -B -ntp test
 

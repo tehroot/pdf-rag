@@ -7,7 +7,7 @@ for minutes.
 | File | Role |
 |------|------|
 | `JobStatus.java` | Enum: `QUEUED` / `IN_PROGRESS` / `COMPLETED` / `FAILED`. |
-| `JobKind.java` | Enum: `VISUAL` (normal since the split) / `FULL` (legacy both-pipelines). |
+| `JobKind.java` | Enum: `VISUAL` (normal since the split) / `FULL` (both pipelines: DjVu documents, see [djvu-converter.md](djvu-converter.md), and old persisted jobs). |
 | `IngestJob.java` | Record: jobId, status, kind, request snapshot, docId, timestamps, result, error, warnings, retryCount. |
 | `IngestQueue.java` | In-memory queue + file-backed persistence. |
 | `IngestWorker.java` | Background thread(s) draining the queue. |

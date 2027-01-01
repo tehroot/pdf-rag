@@ -33,7 +33,7 @@ public record IngestJob(
         int retryCount,
         JobKind kind) {
 
-    /** Build a fresh, queued legacy (text + visual) job from an incoming request. */
+    /** Build a fresh, queued text + visual job (DjVu documents) from an incoming request. */
     public static IngestJob queued(IngestRequest request, String docId) {
         return queued(request, docId, JobKind.FULL);
     }

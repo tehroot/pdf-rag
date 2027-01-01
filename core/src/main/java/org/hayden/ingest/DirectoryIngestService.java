@@ -37,7 +37,8 @@ public class DirectoryIngestService {
     /** Extensions accepted when the request doesn't specify its own filter.
      *  Package-visible: the upload path's ZIP expansion accepts the same set. */
     static final Set<String> DEFAULT_EXTENSIONS = Set.of(
-            "pdf", "txt", "md", "html", "htm", "json", "csv", "docx", "xlsx", "pptx");
+            "pdf", "txt", "md", "html", "htm", "json", "csv", "docx", "xlsx", "pptx",
+            "djvu", "djv");
 
     @Inject
     IngestService ingestService;

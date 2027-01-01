@@ -202,7 +202,7 @@ flowchart TD
 **File selection.** Regular files only; anything under a dot-prefixed segment
 (`.git/…`, `.hidden.pdf`) is skipped. The extension filter is the request's
 `extensions` (leading dots tolerated) or, when omitted, a default document set
-(`pdf txt md html htm json csv docx xlsx pptx`). Results are sorted by path
+(`pdf txt md html htm json csv docx xlsx pptx djvu djv`). Results are sorted by path
 for stable ordering.
 
 **Per-file dispatch.** Each file becomes a `PATH`-source `IngestRequest`

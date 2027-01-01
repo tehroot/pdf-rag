@@ -33,6 +33,11 @@ RUN mvn -B -pl server-http -am package -DskipTests
 FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app
 
+# DjVu conversion (docs/components/djvu-converter.md). tesseract-ocr brings eng and osd.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends djvulibre-bin tesseract-ocr tesseract-ocr-rus \
+    && rm -rf /var/lib/apt/lists/*
+
 # Quarkus fast-jar layout — copy the WHOLE quarkus-app directory; the runner
 # expects lib/, app/, and quarkus/ siblings of quarkus-run.jar.
 COPY --from=build /src/server-http/target/quarkus-app /app

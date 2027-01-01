@@ -86,6 +86,7 @@ agent ──MCP──► IngestTools.search_documents (retrieval_mode arg)
 | Agent-facing | [mcp-tools.md](mcp-tools.md) | `IngestTools` (7 tools: `ingest_document`, `search_documents`, `list_knowledge_bases`, `get_file_status`, `get_ingest_status`, `inspect_page`, `drop_visual_index`) |
 | Routing | [dispatcher.md](dispatcher.md) | `IngestService`, `Backend` interface |
 | Shared input | [file-fetcher.md](file-fetcher.md) | `FileFetcher` |
+| DjVu input | [djvu-converter.md](djvu-converter.md) | `DjvuConverter` |
 | Orchestration | [qdrant-backend.md](qdrant-backend.md) | `QdrantBackend` (mode validation, sync/queue routing, per-doc locks, no-text-layer handling) |
 | Text pipeline | [text-extractor.md](text-extractor.md) | `TextExtractor` (Tika + PDFBox per-page; `NoTextLayerException`) |
 | Text pipeline | [chunker.md](chunker.md) | `Chunker` (page-tagged chunks) |

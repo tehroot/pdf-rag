@@ -9,6 +9,7 @@ import org.hayden.backend.Backend;
 import org.hayden.backend.KnowledgeBaseSummary;
 import org.hayden.backend.qdrant.fusion.FusionEngine;
 import org.hayden.ingest.DeleteResult;
+import org.hayden.ingest.DjvuConverter;
 import org.hayden.ingest.KbDeleteResult;
 import org.hayden.ingest.FetchedFile;
 import org.hayden.ingest.FileFetcher;
@@ -28,7 +29,9 @@ import org.jboss.logging.Logger;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -73,6 +76,9 @@ public class QdrantBackend implements Backend {
 
     @Inject
     JobSourceSnapshots snapshots;
+
+    @Inject
+    DjvuConverter djvu;
 
     /**
      * Serializes writers on one doc id. Deterministic ids mean an upload batch
@@ -148,6 +154,17 @@ public class QdrantBackend implements Backend {
                             + "enable_visual_index=false to skip the visual side.");
         }
 
+        // DjVu: OCR takes minutes, so the worker converts the file and then runs
+        // both sides (a FULL job). With the queue off, convert here instead.
+        if (DjvuConverter.isDjvu(file)) {
+            djvu.requireAvailable();
+            if (syncThresholdPages > 0) {
+                return queueDjvu(req, docId, visualRequested);
+            }
+            DjvuConverter.Converted pdf = djvu.convert(file, null);
+            return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), docId, visualRequested);
+        }
+
         // Async routing: big PDFs whose VLM embedding will take minutes get
         // their visual side queued. The text side still runs synchronously —
         // it's seconds of work, the caller gets a real chunk count, and the
@@ -204,7 +221,36 @@ public class QdrantBackend implements Backend {
                     "Visual index requested for KB '" + req.kbName()
                             + "' but the ColPali sidecar is unreachable.");
         }
+        if (DjvuConverter.isDjvu(file)) {
+            // After the sidecar check above, so an outage does not cost an OCR run.
+            DjvuConverter.Converted pdf = djvu.convert(file, snapshots == null ? null
+                    : snapshots.derivedFile(job.jobId(), "converted.pdf"));
+            return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), job.docId(), visualRequested);
+        }
         return doIngest(req, file, job.docId(), visualRequested);
+    }
+
+    /** Queue a DjVu document as one job for conversion, text and pages. */
+    private IngestResult queueDjvu(IngestRequest req, String docId, boolean visualRequested) {
+        if (visualRequested) {
+            // Same reason as for a queued PDF: this collection marks the KB as visual.
+            pages.ensureCollectionFor(req.kbName());
+        }
+        IngestJob job = IngestJob.queued(req, docId);
+        job = job.withRequest(snapshotRequest(req, job.jobId()));
+        queue.submit(job);
+        return IngestResult.queued(NAME, req.kbName(), docId, job.jobId());
+    }
+
+    /** The caller's own metadata wins over the added facts. */
+    private static IngestRequest withMetadata(IngestRequest req, Map<String, Object> added) {
+        Map<String, Object> all = new LinkedHashMap<>(added);
+        if (req.metadata() != null) {
+            all.putAll(req.metadata());
+        }
+        return new IngestRequest(req.sourceType(), req.sourceValue(), req.filename(), req.kbName(),
+                req.kbDescription(), req.pollTimeoutSeconds(), req.backend(), all,
+                req.enableVisualIndex());
     }
 
     /**

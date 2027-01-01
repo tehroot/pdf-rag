@@ -67,6 +67,15 @@ public class JobSourceSnapshots {
         }
     }
 
+    /**
+     * Where a job keeps a file it derived from its source (the PDF of a DjVu
+     * document). Same lifetime as the snapshot: removed by {@link #release}
+     * and by the startup sweep. The file does not have to exist.
+     */
+    public Path derivedFile(String jobId, String name) {
+        return jobsDir().resolve(jobId).resolve(".derived").resolve(name);
+    }
+
     /** Release the snapshot when a job reaches COMPLETED or terminal FAILED. */
     public void release(String jobId) {
         deleteTreeQuietly(jobsDir().resolve(jobId));

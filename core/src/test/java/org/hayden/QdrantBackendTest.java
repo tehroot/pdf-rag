@@ -715,6 +715,78 @@ class QdrantBackendTest {
     }
 
     @Test
+    void ingest_djvu_queuesAFullJob_andTheWorkerIngestsTextAndPages() throws Exception {
+        DjvuConverterTest.assumeTools();
+        java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-djvu-");
+        try {
+            QdrantBackend visualBackend = newBackendWithVisual(("http://127.0.0.1:" + mock.port()), tmpRoot);
+            setField(visualBackend, "syncThresholdPages", 20);   // the file has 3 pages: queued anyway
+            org.hayden.ingest.DjvuConverter djvu = new org.hayden.ingest.DjvuConverter();
+            setField(djvu, "ocrLang", "eng");
+            setField(visualBackend, "djvu", djvu);
+
+            mock.stubFor(get(urlEqualTo("/healthz"))
+                    .willReturn(aResponse().withStatus(200).withBody("{\"status\":\"ok\",\"ready\":true}")));
+            mock.stubFor(get(urlEqualTo("/info"))
+                    .willReturn(aResponse().withStatus(200).withBody("""
+                            {"model_name":"vidore/colqwen2-v1.0","vector_dim":2,
+                             "supports_pooled":true,"max_batch_size":8,"device":"cpu"}""")));
+            mock.stubFor(get(com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching("/collections/v-kb.*"))
+                    .willReturn(aResponse().withStatus(404)));
+            mock.stubFor(put(com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching("/collections/v-kb.*"))
+                    .willReturn(aResponse().withStatus(200).withBody("{\"result\":true}")));
+
+            byte[] src = DjvuConverterTest.resource("three.djvu");
+            IngestResult r = visualBackend.ingest(new IngestRequest(
+                    SourceType.INLINE, Base64.getEncoder().encodeToString(src), "book.djvu",
+                    "v-kb", null, 0L, "qdrant", java.util.Map.of("topic", "radar"), true));
+
+            assertThat(r.processingStatus()).isEqualTo("queued");
+            assertThat(r.chunkCount()).isZero();
+            mock.verify(putRequestedFor(urlEqualTo("/collections/v-kb_pages")));
+            mock.verify(0, postRequestedFor(urlEqualTo("/v1/embeddings")));
+
+            IngestQueue queue = (IngestQueue) getField(visualBackend, "queue");
+            var job = queue.take(100, java.util.concurrent.TimeUnit.MILLISECONDS).orElseThrow();
+            assertThat(job.effectiveKind()).isEqualTo(org.hayden.jobs.JobKind.FULL);
+
+            // The worker side, with both pipelines replaced by recorders.
+            java.util.List<Object[]> seen = new java.util.ArrayList<>();
+            setField(visualBackend, "chunks", new ChunkPipeline() {
+                @Override public boolean deleteDoc(String kb, String id) { return false; }
+                @Override public boolean collectionExists(String kb) { return false; }
+                @Override public IngestResult ingestChunks(IngestRequest q, org.hayden.ingest.FetchedFile f, String id) {
+                    seen.add(new Object[]{q, f, id});
+                    return new IngestResult("qdrant", "v-kb", "v-kb", id, "completed", 2, true, "ok");
+                }
+            });
+            setField(visualBackend, "pages", new ColPaliPipeline() {
+                @Override public boolean sidecarHealthy() { return true; }
+                @Override public boolean isEnabledFor(String kb) { return true; }
+                @Override public DeleteDocResult deleteDoc(String kb, String id) { return null; }
+                @Override public PagesIngestResult ingestPages(IngestRequest q, org.hayden.ingest.FetchedFile f, String id) {
+                    seen.add(new Object[]{q, f, id});
+                    throw new org.hayden.ingest.SidecarUnavailableException("stop here");
+                }
+            });
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> visualBackend.ingestForWorker(job))
+                    .hasMessageContaining("stop here");
+
+            assertThat(seen).hasSize(2);
+            for (Object[] call : seen) {
+                IngestRequest q = (IngestRequest) call[0];
+                var f = (org.hayden.ingest.FetchedFile) call[1];
+                assertThat(f.contentType()).isEqualTo("application/pdf");
+                assertThat(new String(f.content(), 0, 5, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+                assertThat(call[2]).isEqualTo(r.fileId());
+                assertThat(q.metadata()).containsEntry("topic", "radar").containsEntry("converted_from", "djvu");
+            }
+        } finally {
+            deleteTree(tmpRoot);
+        }
+    }
+
+    @Test
     void ingest_noTextLayerPdf_visualRequested_queuesVisualWithZeroChunks() throws Exception {
         java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory("qb-notext-");
         try {
