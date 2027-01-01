@@ -92,6 +92,10 @@ public class DjvuConverter {
     @ConfigProperty(name = "ingest.djvu.color-dpi", defaultValue = "200")
     int colorDpi = 200;
 
+    /** Maximum allowed converted PDF size in bytes (prevents OOM on huge color DjVu). */
+    @ConfigProperty(name = "ingest.djvu.max-output-bytes", defaultValue = "419430400")
+    long maxOutputBytes = 419_430_400L;
+
     private ExecutorService pool;   // created on first use; guarded by this
 
     /** The PDF plus the facts that go into the payload of its chunks. */
@@ -144,9 +148,15 @@ public class DjvuConverter {
     public Converted convert(FetchedFile file, Path saved) {
         if (saved != null && Files.isRegularFile(saved)) {
             try {
+                long size = Files.size(saved);
+                if (maxOutputBytes > 0 && size > maxOutputBytes) {
+                    throw new IngestException("Converted PDF of " + file.filename() + " is "
+                            + size + " bytes (exceeds ingest.djvu.max-output-bytes=" + maxOutputBytes + ")");
+                }
                 byte[] pdf = Files.readAllBytes(saved);
+                String savedLang = readSavedLang(saved);
                 LOG.infof("DjVu %s: using the PDF of an earlier attempt", file.filename());
-                return converted(file, pdf, null);
+                return converted(file, pdf, savedLang);
             } catch (IOException e) {
                 LOG.warnf("Cannot read %s, converting again: %s", saved, e.getMessage());
             }
@@ -185,7 +195,7 @@ public class DjvuConverter {
                     file.filename(), pages, lang, file.sizeBytes() / 1024, pdf.length / 1024,
                     (System.nanoTime() - t0) / 1_000_000);
             if (saved != null) {
-                save(pdf, saved);
+                save(pdf, lang, saved);
             }
             return converted(file, pdf, lang);
         } catch (IOException e) {
@@ -339,6 +349,10 @@ public class DjvuConverter {
             PDFormXObject form = new LayerUtility(doc).importPageAsForm(text, 0);
             PDRectangle to = page.getMediaBox();
             PDRectangle from = text.getPage(0).getMediaBox();
+            if (from == null || from.getWidth() <= 0f || from.getHeight() <= 0f
+                    || to == null || to.getWidth() <= 0f || to.getHeight() <= 0f) {
+                throw new IOException("degenerate page box while overlaying OCR text");
+            }
             try (PDPageContentStream cs = new PDPageContentStream(doc, page,
                     PDPageContentStream.AppendMode.APPEND, true, true)) {
                 cs.transform(new Matrix(to.getWidth() / from.getWidth(), 0, 0,
@@ -350,7 +364,7 @@ public class DjvuConverter {
         Files.move(out, imagePdf, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private static byte[] merge(List<PageTask> parts, Path dir, int pages, String name) throws IOException {
+    private byte[] merge(List<PageTask> parts, Path dir, int pages, String name) throws IOException {
         Path out = dir.resolve("out.pdf");
         PDFMergerUtility merger = new PDFMergerUtility();
         for (PageTask p : parts) {
@@ -358,6 +372,11 @@ public class DjvuConverter {
         }
         merger.setDestinationFileName(out.toString());
         merger.mergeDocuments(IOUtils.createTempFileOnlyStreamCache());
+        long size = Files.size(out);
+        if (maxOutputBytes > 0 && size > maxOutputBytes) {
+            throw new IOException("converted PDF of " + name + " is " + size
+                    + " bytes (exceeds ingest.djvu.max-output-bytes=" + maxOutputBytes + ")");
+        }
         try (PDDocument check = Loader.loadPDF(out.toFile())) {
             if (check.getNumberOfPages() != pages) {
                 throw new IOException("the PDF of " + name + " has " + check.getNumberOfPages()
@@ -367,14 +386,31 @@ public class DjvuConverter {
         return Files.readAllBytes(out);
     }
 
-    private static void save(byte[] pdf, Path saved) {
+    private static void save(byte[] pdf, String lang, Path saved) {
         Path part = saved.resolveSibling(saved.getFileName() + ".part");
         try {
             Files.createDirectories(saved.getParent());
             Files.write(part, pdf);
             Files.move(part, saved, StandardCopyOption.REPLACE_EXISTING);
+            if (lang != null && !lang.isBlank()) {
+                Path langFile = saved.resolveSibling("ocr_lang.txt");
+                Files.writeString(langFile, lang, StandardCharsets.UTF_8);
+            }
         } catch (IOException e) {
             LOG.warnf("Cannot keep the converted PDF for a retry (%s): %s", saved, e.getMessage());
+        }
+    }
+
+    private static String readSavedLang(Path saved) {
+        Path langFile = saved.resolveSibling("ocr_lang.txt");
+        if (!Files.isRegularFile(langFile)) {
+            return null;
+        }
+        try {
+            String s = Files.readString(langFile, StandardCharsets.UTF_8).trim();
+            return s.isEmpty() ? null : s;
+        } catch (IOException e) {
+            return null;
         }
     }
 
@@ -388,13 +424,33 @@ public class DjvuConverter {
         return pool;
     }
 
-    /** Results in task order. The first failure cancels the other tasks of this document. */
-    private <T> List<T> runAll(List<Callable<T>> tasks) throws IOException, InterruptedException {
+    /** Results in task order. The first failure cancels and awaits all started tasks before returning. */
+    <T> List<T> runAll(List<Callable<T>> tasks) throws IOException, InterruptedException {
         List<Future<T>> futures = new ArrayList<>(tasks.size());
+        final Object runLock = new Object();
+        final boolean[] state = new boolean[1]; // state[0] = cancelled
+        final int[] running = new int[1];
         boolean ok = false;
         try {
             for (Callable<T> t : tasks) {
-                futures.add(pool().submit(t));
+                futures.add(pool().submit(() -> {
+                    synchronized (runLock) {
+                        if (state[0]) {
+                            return null;
+                        }
+                        running[0]++;
+                    }
+                    try {
+                        return t.call();
+                    } finally {
+                        synchronized (runLock) {
+                            running[0]--;
+                            if (running[0] == 0) {
+                                runLock.notifyAll();
+                            }
+                        }
+                    }
+                }));
             }
             List<T> out = new ArrayList<>(tasks.size());
             for (Future<T> f : futures) {
@@ -412,7 +468,23 @@ public class DjvuConverter {
             throw new IOException(e.getCause());
         } finally {
             if (!ok) {
+                synchronized (runLock) {
+                    state[0] = true;
+                }
                 futures.forEach(f -> f.cancel(true));
+                boolean interrupted = false;
+                synchronized (runLock) {
+                    while (running[0] > 0) {
+                        try {
+                            runLock.wait();
+                        } catch (InterruptedException e) {
+                            interrupted = true;
+                        }
+                    }
+                }
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
             }
         }
     }

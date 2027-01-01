@@ -157,6 +157,9 @@ public class QdrantBackend implements Backend {
         // DjVu: OCR takes minutes, so the worker converts the file and then runs
         // both sides (a FULL job). With the queue off, convert here instead.
         if (DjvuConverter.isDjvu(file)) {
+            if (djvu == null) {
+                throw new IngestException("DjVu converter is not configured");
+            }
             djvu.requireAvailable();
             if (syncThresholdPages > 0) {
                 return queueDjvu(req, docId, visualRequested);
@@ -222,6 +225,9 @@ public class QdrantBackend implements Backend {
                             + "' but the ColPali sidecar is unreachable.");
         }
         if (DjvuConverter.isDjvu(file)) {
+            if (djvu == null) {
+                throw new IngestException("DjVu converter is not configured");
+            }
             // After the sidecar check above, so an outage does not cost an OCR run.
             DjvuConverter.Converted pdf = djvu.convert(file, snapshots == null ? null
                     : snapshots.derivedFile(job.jobId(), "converted.pdf"));

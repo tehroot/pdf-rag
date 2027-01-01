@@ -140,6 +140,78 @@ class DjvuConverterTest {
                 .hasMessageContaining("ingest.djvu.enabled");
     }
 
+    @Test
+    void savedPdfRetry_preservesOcrLangAndEnforcesMaxOutputBytes(@TempDir Path dir) throws Exception {
+        Path saved = dir.resolve("job/.derived/converted.pdf");
+        Files.createDirectories(saved.getParent());
+        byte[] fakePdf = "%PDF-1.7 fake converted payload bytes".getBytes(StandardCharsets.US_ASCII);
+        Files.write(saved, fakePdf);
+        Files.writeString(saved.resolveSibling("ocr_lang.txt"), "rus", StandardCharsets.UTF_8);
+
+        FetchedFile src = new FetchedFile("book.djvu", null, resource("three.djvu"));
+        DjvuConverter c = converter("auto");
+        DjvuConverter.Converted res = c.convert(src, saved);
+        assertThat(res.file().content()).isEqualTo(fakePdf);
+        assertThat(res.metadata()).containsEntry("ocr_lang", "rus")
+                .containsEntry("converted_from", "djvu");
+
+        set(c, "maxOutputBytes", 10L);
+        assertThatThrownBy(() -> c.convert(src, saved))
+                .isInstanceOf(IngestException.class)
+                .hasMessageContaining("max-output-bytes");
+    }
+
+    @Test
+    void runAll_waitsForCancelledTasksToExitBeforeReturning() throws Exception {
+        DjvuConverter c = converter("eng");
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean cleanedUp = new java.util.concurrent.atomic.AtomicBoolean(false);
+        List<java.util.concurrent.Callable<String>> tasks = List.of(
+                () -> {
+                    started.await(5, TimeUnit.SECONDS);
+                    throw new IOException("page 1 failed");
+                },
+                () -> {
+                    started.countDown();
+                    try {
+                        Thread.sleep(5_000);
+                    } catch (InterruptedException e) {
+                        // Simulate subprocess destroyForcibly cleanup before exit
+                        Thread.sleep(80);
+                    } finally {
+                        cleanedUp.set(true);
+                    }
+                    return "ok";
+                }
+        );
+        Method runAll = DjvuConverter.class.getDeclaredMethod("runAll", List.class);
+        runAll.setAccessible(true);
+        assertThatThrownBy(() -> runAll.invoke(c, tasks))
+                .hasCauseInstanceOf(IOException.class);
+        // Must NOT return before the cancelled sibling task has run its finally cleanup
+        assertThat(cleanedUp.get()).isTrue();
+    }
+
+    @Test
+    void addText_rejectsZeroDimensionBox(@TempDir Path dir) throws Exception {
+        Path imgPdf = dir.resolve("img.pdf");
+        Path txtPdf = dir.resolve("txt.pdf");
+        try (PDDocument d1 = new PDDocument()) {
+            d1.addPage(new org.apache.pdfbox.pdmodel.PDPage(org.apache.pdfbox.pdmodel.common.PDRectangle.LETTER));
+            d1.save(imgPdf.toFile());
+        }
+        try (PDDocument d2 = new PDDocument()) {
+            org.apache.pdfbox.pdmodel.PDPage bad = new org.apache.pdfbox.pdmodel.PDPage(
+                    new org.apache.pdfbox.pdmodel.common.PDRectangle(0, 0, 0, 0));
+            d2.addPage(bad);
+            d2.save(txtPdf.toFile());
+        }
+        Method addText = DjvuConverter.class.getDeclaredMethod("addText", Path.class, Path.class);
+        addText.setAccessible(true);
+        assertThatThrownBy(() -> addText.invoke(null, imgPdf, txtPdf))
+                .hasCauseInstanceOf(IOException.class);
+    }
+
     // --- helpers ------------------------------------------------------------
 
     static byte[] resource(String name) throws IOException {

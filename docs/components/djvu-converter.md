@@ -40,6 +40,7 @@ doIngest: text chunks + page images (no change)
 | `INGEST_DJVU_PAGE_TIMEOUT_SECONDS` | `240` | For each tool call |
 | `INGEST_DJVU_MAX_PAGES` | `5000` | Larger documents fail |
 | `INGEST_DJVU_COLOR_DPI` | `200` | Color pages become a JPEG of at most this resolution. Bitonal pages keep theirs. |
+| `INGEST_DJVU_MAX_OUTPUT_BYTES` | `419430400` | Maximum converted PDF size (bytes) before loading into heap. |
 
 The compose file passes the first three. Tools: `djvulibre-bin`, `tesseract-ocr`,
 `tesseract-ocr-rus` (the `server-http` image installs them; 89 MB). Other languages need
@@ -57,7 +58,7 @@ their own package. `server-stdio` uses the tools of the machine that it runs on.
   until the job ends.
 - **Payload.** `filename` and `source` stay the DjVu file. `content_type` is
   `application/pdf`. New keys: `converted_from=djvu`, `text_layer=tesseract`, `ocr_lang`
-  (absent when a retry uses the kept PDF).
+  (preserved across retries via sibling `ocr_lang.txt`).
 - **The text layer of the DjVu file is not used.** The OCR is always new.
 - **Directory scans now accept `.djvu` and `.djv` by default.** A scan of a folder that
   holds a DjVu file and a PDF of the same document ingests both.
