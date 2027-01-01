@@ -112,11 +112,15 @@ public class OcrEngine {
         }
         Map<Integer, String> texts = readAll(new ArrayList<>(sample), sampler);
         Set<String> langs = langsOf(texts).values().stream().collect(Collectors.toSet());
-        if (langs.isEmpty()) {
-            return new LangPlan(langFor(String.join("\n", texts.values())), Map.of());
-        }
         if (langs.size() == 1) {
             return new LangPlan(langs.iterator().next(), Map.of());
+        }
+        // Only classify every page individually when the samples show both pure alphabets
+        // (e.g. a translation bound with its original). A single diagram/formula page that
+        // scores rus+eng inside an otherwise Russian (or English) book must not double-OCR
+        // the entire document.
+        if (!langs.contains(CYRILLIC_LANG) || !langs.contains(LATIN_LANG)) {
+            return new LangPlan(langFor(String.join("\n", texts.values())), Map.of());
         }
         List<Integer> rest = pages.stream().filter(p -> !sample.contains(p)).toList();
         texts.putAll(readAll(rest, sampler));
@@ -190,7 +194,6 @@ public class OcrEngine {
         Path out = imagePdf.resolveSibling(imagePdf.getFileName() + ".tmp");
         try (PDDocument doc = Loader.loadPDF(imagePdf.toFile());
              PDDocument text = Loader.loadPDF(textPdf.toFile())) {
-            PDPage page = doc.getPage(0);
             overlay(doc, doc.getPage(0), text);
             doc.save(out.toFile());
         }

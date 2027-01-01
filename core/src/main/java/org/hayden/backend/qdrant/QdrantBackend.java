@@ -246,7 +246,7 @@ public class QdrantBackend implements Backend {
                     : snapshots.derivedFile(job.jobId(), "converted.pdf"));
             return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), job.docId(), visualRequested);
         }
-        if (pdfOcr != null && isPdf(file) && pdfOcr.needed(file)) {
+        if (pdfOcr != null && isPdf(file)) {
             DjvuConverter.Converted pdf = pdfOcr.addTextLayer(file, snapshots == null ? null
                     : snapshots.derivedFile(job.jobId(), "converted.pdf"));
             return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), job.docId(), visualRequested);

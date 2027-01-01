@@ -32,10 +32,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -60,6 +62,11 @@ public class ScannedPdfOcr {
     private static final int SAMPLE_DPI = 200;
     /** A very large page (a folded drawing) is rendered at a lower resolution. */
     private static final double MAX_PIXELS = 40_000_000;
+
+    static {
+        // Avoid writing temporary disk cache files on every page PNG encode.
+        ImageIO.setUseCache(false);
+    }
 
     @ConfigProperty(name = "ingest.pdf-ocr.enabled", defaultValue = "true")
     boolean enabled = true;
@@ -98,7 +105,7 @@ public class ScannedPdfOcr {
             return false;
         }
         try (PDDocument doc = Loader.loadPDF(file.content())) {
-            return doc.getNumberOfPages() <= maxPages && !scannedPages(doc).isEmpty();
+            return doc.getNumberOfPages() <= maxPages && !scannedPages(doc, true).isEmpty();
         } catch (IOException | RuntimeException e) {
             LOG.debugf("Cannot look for scanned pages in %s: %s", file.filename(), e.getMessage());
             return false;   // the normal path reports an unreadable PDF
@@ -110,6 +117,15 @@ public class ScannedPdfOcr {
      * it has none. {@code saved} works as in {@link DjvuConverter#convert}.
      */
     public DjvuConverter.Converted addTextLayer(FetchedFile file, Path saved) {
+        if (!enabled) {
+            return new DjvuConverter.Converted(file, Map.of());
+        }
+        if (!OcrEngine.onPath("tesseract")) {
+            if (warned.compareAndSet(false, true)) {
+                LOG.warn("No 'tesseract' on the PATH: scanned PDFs get page images and no text");
+            }
+            return new DjvuConverter.Converted(file, Map.of());
+        }
         long t0 = System.nanoTime();
         Path dir = null;
         try {
@@ -118,13 +134,21 @@ public class ScannedPdfOcr {
             String layer;
             try (PDDocument doc = Loader.loadPDF(file.content())) {
                 pages = doc.getNumberOfPages();
-                scanned = scannedPages(doc);
-                layer = hasOwnText(doc, scanned) ? "mixed" : "tesseract";
-            }
-            if (scanned.isEmpty()) {
-                return new DjvuConverter.Converted(file, Map.of());
+                if (pages > maxPages) {
+                    return new DjvuConverter.Converted(file, Map.of());
+                }
+                scanned = scannedPages(doc, false);
+                if (scanned.isEmpty()) {
+                    return new DjvuConverter.Converted(file, Map.of());
+                }
+                layer = hasOwnText(doc, new HashSet<>(scanned)) ? "mixed" : "tesseract";
             }
             if (saved != null && Files.isRegularFile(saved)) {
+                long size = Files.size(saved);
+                if (maxOutputBytes > 0 && size > maxOutputBytes) {
+                    throw new IOException("cached OCR PDF is " + size
+                            + " bytes (exceeds ingest.pdf-ocr.max-output-bytes=" + maxOutputBytes + ")");
+                }
                 LOG.infof("OCR %s: using the PDF of an earlier attempt", file.filename());
                 return result(file, Files.readAllBytes(saved), layer, OcrEngine.readSavedLang(saved));
             }
@@ -174,9 +198,17 @@ public class ScannedPdfOcr {
      * document: then it is typed or went through OCR before, and these are its
      * blank pages and photographs.
      */
-    private List<Integer> scannedPages(PDDocument doc) {
+    private List<Integer> scannedPages(PDDocument doc, boolean stopEarly) {
+        int total = doc.getNumberOfPages();
+        if (total <= 0) {
+            return List.of();
+        }
+        double threshold = minMissingShare * total;
         List<Integer> out = new ArrayList<>();
-        for (int i = 1; i <= doc.getNumberOfPages(); i++) {
+        for (int i = 1; i <= total; i++) {
+            if (stopEarly && out.size() + (total - i + 1) < threshold) {
+                return List.of();
+            }
             try {
                 if (imageShare(doc.getPage(i - 1)) < minImageShare) {
                     continue;   // the cheap test first: no text is read on a normal page
@@ -185,22 +217,29 @@ public class ScannedPdfOcr {
                 text.getText(doc);
                 if (text.visible < minChars && !text.ocrLayer) {
                     out.add(i);
+                    if (stopEarly && out.size() >= threshold) {
+                        return out;
+                    }
                 }
             } catch (IOException | RuntimeException e) {
                 LOG.debugf("Cannot examine page %d: %s", i, e.getMessage());   // must not stop the document
             }
         }
-        return out.size() < minMissingShare * doc.getNumberOfPages() ? List.of() : out;
+        return out.size() < threshold ? List.of() : out;
     }
 
     /** True when a page outside {@code scanned} has a text of its own. */
-    private boolean hasOwnText(PDDocument doc, List<Integer> scanned) throws IOException {
+    private boolean hasOwnText(PDDocument doc, Set<Integer> scanned) {
         for (int i = 1; i <= doc.getNumberOfPages(); i++) {
             if (!scanned.contains(i)) {
-                PageTextCheck text = new PageTextCheck(i);
-                text.getText(doc);
-                if (text.visible >= minChars || text.ocrLayer) {
-                    return true;
+                try {
+                    PageTextCheck text = new PageTextCheck(i);
+                    text.getText(doc);
+                    if (text.visible >= minChars || text.ocrLayer) {
+                        return true;
+                    }
+                } catch (IOException | RuntimeException e) {
+                    LOG.debugf("Cannot examine non-scanned page %d: %s", i, e.getMessage());
                 }
             }
         }
@@ -220,7 +259,8 @@ public class ScannedPdfOcr {
 
         @Override
         protected void processTextPosition(TextPosition t) {
-            if (!t.getUnicode().isBlank()) {
+            String unicode = t.getUnicode();
+            if (unicode != null && !unicode.isBlank()) {
                 if (getGraphicsState().getTextState().getRenderingMode() == RenderingMode.NEITHER) {
                     ocrLayer = true;
                 } else {

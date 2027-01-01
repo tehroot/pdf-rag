@@ -200,6 +200,12 @@ class ScannedPdfOcrTest {
         DjvuConverter.Converted again = ocr("no-such-language").addTextLayer(file, saved);
         assertThat(again.file().content()).isEqualTo(first);
         assertThat(again.metadata()).containsEntry("ocr_lang", "eng");
+
+        ScannedPdfOcr tight = ocr("eng");
+        set(tight, "maxOutputBytes", 10L);
+        assertThatThrownBy(() -> tight.addTextLayer(file, saved))
+                .isInstanceOf(IngestException.class)
+                .hasMessageContaining("max-output-bytes");
     }
 
     // --- helpers ------------------------------------------------------------
