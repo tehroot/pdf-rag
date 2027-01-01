@@ -253,10 +253,11 @@ services:
       COLPALI_RENDER_THREADS: ${COLPALI_RENDER_THREADS:-0}
       COLPALI_RENDER_PER_JOB: ${COLPALI_RENDER_PER_JOB:-8}
       COLPALI_RENDER_BUDGET_MB: ${COLPALI_RENDER_BUDGET_MB:-8192}
-      # DjVu -> PDF with OCR, inside the ingest worker (docs/components/djvu-converter.md).
+      # OCR of DjVu files and scanned PDFs, inside the ingest worker (docs/components/ocr.md).
+      INGEST_OCR_THREADS: ${INGEST_OCR_THREADS:-${INGEST_DJVU_OCR_THREADS:-16}}
+      INGEST_OCR_LANG: ${INGEST_OCR_LANG:-${INGEST_DJVU_OCR_LANG:-auto}}
+      INGEST_PDF_OCR_ENABLED: ${INGEST_PDF_OCR_ENABLED:-true}
       INGEST_DJVU_ENABLED: ${INGEST_DJVU_ENABLED:-true}
-      INGEST_DJVU_OCR_THREADS: ${INGEST_DJVU_OCR_THREADS:-16}
-      INGEST_DJVU_OCR_LANG: ${INGEST_DJVU_OCR_LANG:-auto}
       INGEST_DJVU_MAX_OUTPUT_BYTES: ${INGEST_DJVU_MAX_OUTPUT_BYTES:-419430400}
 
       # Async ingest queue — aggressively queue on CPU sidecars

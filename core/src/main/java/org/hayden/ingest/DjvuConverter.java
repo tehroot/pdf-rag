@@ -1,17 +1,11 @@
 package org.hayden.ingest;
 
-import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.IOUtils;
-import org.apache.pdfbox.multipdf.LayerUtility;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
-import org.apache.pdfbox.util.Matrix;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -20,30 +14,21 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import java.util.stream.IntStream;
 
 /**
  * Converts a DjVu file to a PDF with a searchable text layer, so that the rest
  * of the ingest (text extraction, page images) handles it as any other PDF.
  *
- * <p>Per page, as one task on a pool shared by all ingest workers:
+ * <p>Per page, as one task on the shared pool of {@link OcrEngine}:
  * {@code ddjvu} makes the page image, Tesseract makes an invisible text layer
  * from the full-resolution image, PDFBox puts the two together. Bitonal pages
  * keep their resolution; color pages become a JPEG of at most
@@ -62,29 +47,10 @@ public class DjvuConverter {
 
     private static final Logger LOG = Logger.getLogger(DjvuConverter.class);
 
-    static final String AUTO = "auto";
-    private static final String CYRILLIC_LANG = "rus";
-    private static final String LATIN_LANG = "eng";
-    private static final String MIXED_LANG = "rus+eng";
-    /** Share of Cyrillic letters: below the first value Latin, from the second value Cyrillic. */
-    private static final double MIXED_FROM = 0.25;
-    private static final double CYRILLIC_FROM = 0.60;
-    private static final int DETECT_PAGES = 5;
     private static final Pattern DPI = Pattern.compile("(\\d+) dpi");
 
     @ConfigProperty(name = "ingest.djvu.enabled", defaultValue = "true")
     boolean enabled = true;
-
-    /** OCR processes at the same time, over all documents. */
-    @ConfigProperty(name = "ingest.djvu.ocr-threads", defaultValue = "16")
-    int ocrThreads = 16;
-
-    /** {@value #AUTO}, or a fixed Tesseract language list such as {@code rus+eng}. */
-    @ConfigProperty(name = "ingest.djvu.ocr-lang", defaultValue = AUTO)
-    String ocrLang = AUTO;
-
-    @ConfigProperty(name = "ingest.djvu.page-timeout-seconds", defaultValue = "240")
-    long pageTimeoutSeconds = 240;
 
     @ConfigProperty(name = "ingest.djvu.max-pages", defaultValue = "5000")
     int maxPages = 5000;
@@ -96,7 +62,8 @@ public class DjvuConverter {
     @ConfigProperty(name = "ingest.djvu.max-output-bytes", defaultValue = "419430400")
     long maxOutputBytes = 419_430_400L;
 
-    private ExecutorService pool;   // created on first use; guarded by this
+    @Inject
+    OcrEngine ocr = new OcrEngine();
 
     /** The PDF plus the facts that go into the payload of its chunks. */
     public record Converted(FetchedFile file, Map<String, Object> metadata) {
@@ -133,7 +100,7 @@ public class DjvuConverter {
             throw new IngestException("DjVu conversion is off (ingest.djvu.enabled=false)");
         }
         for (String tool : List.of("ddjvu", "djvused", "tesseract")) {
-            if (!onPath(tool)) {
+            if (!OcrEngine.onPath(tool)) {
                 throw new IngestException("DjVu conversion needs '" + tool
                         + "' on the PATH (packages djvulibre-bin, tesseract-ocr, tesseract-ocr-rus)");
             }
@@ -154,7 +121,7 @@ public class DjvuConverter {
                             + size + " bytes (exceeds ingest.djvu.max-output-bytes=" + maxOutputBytes + ")");
                 }
                 byte[] pdf = Files.readAllBytes(saved);
-                String savedLang = readSavedLang(saved);
+                String savedLang = OcrEngine.readSavedLang(saved);
                 LOG.infof("DjVu %s: using the PDF of an earlier attempt", file.filename());
                 return converted(file, pdf, savedLang);
             } catch (IOException e) {
@@ -169,16 +136,16 @@ public class DjvuConverter {
             Path src = dir.resolve("in.djvu");
             Files.write(src, file.content());
             int pages = pageCount(src, dir, file.filename());
-            String lang = AUTO.equalsIgnoreCase(ocrLang.trim())
-                    ? detectLang(src, dir, pages) : ocrLang.trim();
+            Path work = dir;
+            OcrEngine.LangPlan plan = ocr.planLanguages(IntStream.rangeClosed(1, pages).boxed().toList(),
+                    page -> sampleText(src, work, page));
 
             List<Callable<PageTask>> tasks = new ArrayList<>(pages);
             for (int i = 1; i <= pages; i++) {
                 int page = i;
-                Path work = dir;
-                tasks.add(() -> convertPage(src, work, page, lang));
+                tasks.add(() -> convertPage(src, work, page, plan));
             }
-            List<PageTask> done = runAll(tasks);
+            List<PageTask> done = ocr.runAll(tasks);
             byte[] pdf = merge(done, dir, pages, file.filename());
 
             List<Integer> noText = new ArrayList<>();
@@ -191,11 +158,12 @@ public class DjvuConverter {
                 LOG.warnf("DjVu %s: OCR failed on page(s) %s; they have an image and no text",
                         file.filename(), noText);
             }
+            String lang = plan.label();
             LOG.infof("DjVu %s: %d pages, lang=%s, %d KB -> %d KB PDF in %d ms",
                     file.filename(), pages, lang, file.sizeBytes() / 1024, pdf.length / 1024,
                     (System.nanoTime() - t0) / 1_000_000);
             if (saved != null) {
-                save(pdf, lang, saved);
+                OcrEngine.save(pdf, lang, saved);
             }
             return converted(file, pdf, lang);
         } catch (IOException e) {
@@ -205,14 +173,7 @@ public class DjvuConverter {
             Thread.currentThread().interrupt();
             throw new IngestException("Interrupted converting " + file.filename(), e);
         } finally {
-            deleteTree(dir);
-        }
-    }
-
-    @PreDestroy
-    synchronized void stop() {
-        if (pool != null) {
-            pool.shutdownNow();
+            OcrEngine.deleteTree(dir);
         }
     }
 
@@ -230,7 +191,7 @@ public class DjvuConverter {
     }
 
     private int pageCount(Path src, Path dir, String name) throws IOException, InterruptedException {
-        String out = run(dir, "count", List.of("djvused", "-e", "n", src.toString())).trim();
+        String out = ocr.run(dir, "count", List.of("djvused", "-e", "n", src.toString())).trim();
         int pages;
         try {
             pages = Integer.parseInt(out);
@@ -244,54 +205,29 @@ public class DjvuConverter {
         return pages;
     }
 
-    /**
-     * OCR some pages with both alphabets and count the letters. Tesseract's own
-     * script detection was wrong on 1 of 12 Soviet documents, this on none
-     * (2026-12-31). Both languages together are for mixed documents only: on a
-     * poor Russian scan {@code rus+eng} read 13 % of the Russian words as Latin
-     * nonsense, and on an English text it gives wrong Cyrillic letters.
-     */
-    private String detectLang(Path src, Path dir, int pages) throws IOException, InterruptedException {
-        Set<Integer> sample = new LinkedHashSet<>();
-        for (int k = 1; k <= DETECT_PAGES; k++) {
-            sample.add(Math.max(1, Math.round((float) pages * k / (DETECT_PAGES + 1))));
+    /** Text of one page with both alphabets, for the language choice. */
+    private String sampleText(Path src, Path dir, int page) throws InterruptedException {
+        String base = "detect-" + page;
+        Path img = dir.resolve(base + ".pnm");
+        try {
+            ocr.run(dir, base, List.of("ddjvu", "-format=pnm", "-page=" + page,
+                    src.toString(), img.toString()));
+            return ocr.plainText(dir, base, img, dpiOf(src, dir, base, page));
+        } catch (IOException e) {
+            return "";   // the page conversion itself reports a bad page
+        } finally {
+            OcrEngine.deleteQuietly(img);
         }
-        List<Callable<String>> tasks = new ArrayList<>();
-        for (int page : sample) {
-            tasks.add(() -> {
-                String base = "detect-" + page;
-                Path img = dir.resolve(base + ".pnm");
-                try {
-                    run(dir, base, List.of("ddjvu", "-format=pnm", "-page=" + page,
-                            src.toString(), img.toString()));
-                    return run(dir, base, List.of("tesseract", img.toString(), "stdout",
-                            "--dpi", String.valueOf(dpiOf(src, dir, base, page)), "-l", MIXED_LANG));
-                } catch (IOException e) {
-                    return "";   // the page conversion itself reports a bad page
-                } finally {
-                    Files.deleteIfExists(img);
-                }
-            });
-        }
-        return langFor(String.join("\n", runAll(tasks)));
-    }
-
-    static String langFor(String text) {
-        long cyrillic = text.chars().filter(c -> c >= 0x0400 && c <= 0x04FF).count();
-        long latin = text.chars().filter(c -> (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')).count();
-        long all = cyrillic + latin;
-        double share = all == 0 ? MIXED_FROM : (double) cyrillic / all;
-        return share < MIXED_FROM ? LATIN_LANG : share < CYRILLIC_FROM ? MIXED_LANG : CYRILLIC_LANG;
     }
 
     private int dpiOf(Path src, Path dir, String base, int page) throws IOException, InterruptedException {
-        Matcher m = DPI.matcher(run(dir, base, List.of("djvused", "-e",
+        Matcher m = DPI.matcher(ocr.run(dir, base, List.of("djvused", "-e",
                 "select " + page + "; dump", src.toString())));
         int dpi = m.find() ? Integer.parseInt(m.group(1)) : 300;
         return dpi >= 72 && dpi <= 1200 ? dpi : 300;
     }
 
-    private PageTask convertPage(Path src, Path dir, int page, String lang)
+    private PageTask convertPage(Path src, Path dir, int page, OcrEngine.LangPlan plan)
             throws IOException, InterruptedException {
         String base = String.format(Locale.ROOT, "%05d", page);
         Path img = dir.resolve(base + ".pnm");
@@ -299,7 +235,7 @@ public class DjvuConverter {
         Path textPdf = dir.resolve(base + "-text.pdf");
         try {
             int dpi = dpiOf(src, dir, base, page);
-            run(dir, base, List.of("ddjvu", "-format=pnm", "-page=" + page,
+            ocr.run(dir, base, List.of("ddjvu", "-format=pnm", "-page=" + page,
                     src.toString(), img.toString()));
             List<String> cmd = new ArrayList<>(List.of("ddjvu", "-format=pdf", "-page=" + page));
             if (!isBitonal(img)) {
@@ -308,14 +244,12 @@ public class DjvuConverter {
             }
             cmd.add(src.toString());
             cmd.add(imagePdf.toString());
-            run(dir, base, cmd);
+            ocr.run(dir, base, cmd);
 
             boolean text = false;
             try {
-                run(dir, base, List.of("tesseract", img.toString(), dir.resolve(base + "-text").toString(),
-                        "--dpi", String.valueOf(dpi), "-l", lang, "--psm", "1",
-                        "-c", "textonly_pdf=1", "pdf"));
-                addText(imagePdf, textPdf);
+                ocr.textLayer(dir, base, img, dpi, plan.forPage(page), textPdf);
+                OcrEngine.addText(imagePdf, textPdf);
                 text = true;
             } catch (IOException e) {
                 LOG.debugf("OCR of page %d failed: %s", page, e.getMessage());
@@ -340,30 +274,6 @@ public class DjvuConverter {
         }
     }
 
-    /** Put the invisible text over the page image; the page sizes can differ by a rounding. */
-    private static void addText(Path imagePdf, Path textPdf) throws IOException {
-        Path out = imagePdf.resolveSibling(imagePdf.getFileName() + ".tmp");
-        try (PDDocument doc = Loader.loadPDF(imagePdf.toFile());
-             PDDocument text = Loader.loadPDF(textPdf.toFile())) {
-            PDPage page = doc.getPage(0);
-            PDFormXObject form = new LayerUtility(doc).importPageAsForm(text, 0);
-            PDRectangle to = page.getMediaBox();
-            PDRectangle from = text.getPage(0).getMediaBox();
-            if (from == null || from.getWidth() <= 0f || from.getHeight() <= 0f
-                    || to == null || to.getWidth() <= 0f || to.getHeight() <= 0f) {
-                throw new IOException("degenerate page box while overlaying OCR text");
-            }
-            try (PDPageContentStream cs = new PDPageContentStream(doc, page,
-                    PDPageContentStream.AppendMode.APPEND, true, true)) {
-                cs.transform(new Matrix(to.getWidth() / from.getWidth(), 0, 0,
-                        to.getHeight() / from.getHeight(), to.getLowerLeftX(), to.getLowerLeftY()));
-                cs.drawForm(form);
-            }
-            doc.save(out.toFile());
-        }
-        Files.move(out, imagePdf, StandardCopyOption.REPLACE_EXISTING);
-    }
-
     private byte[] merge(List<PageTask> parts, Path dir, int pages, String name) throws IOException {
         Path out = dir.resolve("out.pdf");
         PDFMergerUtility merger = new PDFMergerUtility();
@@ -384,166 +294,5 @@ public class DjvuConverter {
             }
         }
         return Files.readAllBytes(out);
-    }
-
-    private static void save(byte[] pdf, String lang, Path saved) {
-        Path part = saved.resolveSibling(saved.getFileName() + ".part");
-        try {
-            Files.createDirectories(saved.getParent());
-            Files.write(part, pdf);
-            Files.move(part, saved, StandardCopyOption.REPLACE_EXISTING);
-            if (lang != null && !lang.isBlank()) {
-                Path langFile = saved.resolveSibling("ocr_lang.txt");
-                Files.writeString(langFile, lang, StandardCharsets.UTF_8);
-            }
-        } catch (IOException e) {
-            LOG.warnf("Cannot keep the converted PDF for a retry (%s): %s", saved, e.getMessage());
-        }
-    }
-
-    private static String readSavedLang(Path saved) {
-        Path langFile = saved.resolveSibling("ocr_lang.txt");
-        if (!Files.isRegularFile(langFile)) {
-            return null;
-        }
-        try {
-            String s = Files.readString(langFile, StandardCharsets.UTF_8).trim();
-            return s.isEmpty() ? null : s;
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    // --- processes ----------------------------------------------------------
-
-    private synchronized ExecutorService pool() {
-        if (pool == null) {
-            pool = Executors.newFixedThreadPool(Math.max(1, ocrThreads),
-                    Thread.ofPlatform().daemon().name("djvu-ocr-", 0).factory());
-        }
-        return pool;
-    }
-
-    /** Results in task order. The first failure cancels and awaits all started tasks before returning. */
-    <T> List<T> runAll(List<Callable<T>> tasks) throws IOException, InterruptedException {
-        List<Future<T>> futures = new ArrayList<>(tasks.size());
-        final Object runLock = new Object();
-        final boolean[] state = new boolean[1]; // state[0] = cancelled
-        final int[] running = new int[1];
-        boolean ok = false;
-        try {
-            for (Callable<T> t : tasks) {
-                futures.add(pool().submit(() -> {
-                    synchronized (runLock) {
-                        if (state[0]) {
-                            return null;
-                        }
-                        running[0]++;
-                    }
-                    try {
-                        return t.call();
-                    } finally {
-                        synchronized (runLock) {
-                            running[0]--;
-                            if (running[0] == 0) {
-                                runLock.notifyAll();
-                            }
-                        }
-                    }
-                }));
-            }
-            List<T> out = new ArrayList<>(tasks.size());
-            for (Future<T> f : futures) {
-                out.add(f.get());
-            }
-            ok = true;
-            return out;
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof IOException io) {
-                throw io;
-            }
-            if (e.getCause() instanceof InterruptedException) {   // the pool stops
-                throw new InterruptedException("DjVu conversion stopped");
-            }
-            throw new IOException(e.getCause());
-        } finally {
-            if (!ok) {
-                synchronized (runLock) {
-                    state[0] = true;
-                }
-                futures.forEach(f -> f.cancel(true));
-                boolean interrupted = false;
-                synchronized (runLock) {
-                    while (running[0] > 0) {
-                        try {
-                            runLock.wait();
-                        } catch (InterruptedException e) {
-                            interrupted = true;
-                        }
-                    }
-                }
-                if (interrupted) {
-                    Thread.currentThread().interrupt();
-                }
-            }
-        }
-    }
-
-    /**
-     * Run one tool at low CPU priority and return its stdout. Output goes to
-     * files, so a full pipe cannot block the process. Arguments are never
-     * parsed by a shell, and all file names are names that this class makes.
-     */
-    private String run(Path dir, String base, List<String> command) throws IOException, InterruptedException {
-        List<String> full = new ArrayList<>();
-        if (onPath("nice")) {
-            full.addAll(List.of("nice", "-n", "10"));
-        }
-        full.addAll(command);
-        Path out = dir.resolve(base + ".out");
-        Path err = dir.resolve(base + ".err");
-        ProcessBuilder pb = new ProcessBuilder(full)
-                .redirectOutput(out.toFile()).redirectError(err.toFile());
-        pb.environment().put("OMP_THREAD_LIMIT", "1");   // one page = one CPU
-        Process p = pb.start();
-        try {
-            p.getOutputStream().close();
-            if (!p.waitFor(pageTimeoutSeconds, TimeUnit.SECONDS)) {
-                throw new IOException(command.get(0) + " took more than " + pageTimeoutSeconds + " s");
-            }
-            if (p.exitValue() != 0) {
-                String msg = Files.readString(err, StandardCharsets.ISO_8859_1).strip();
-                throw new IOException(command.get(0) + " exit " + p.exitValue() + ": "
-                        + msg.substring(Math.max(0, msg.length() - 200)));
-            }
-            return new String(Files.readAllBytes(out), StandardCharsets.UTF_8);
-        } finally {
-            if (p.isAlive()) {
-                p.destroyForcibly();
-            }
-            Files.deleteIfExists(out);
-            Files.deleteIfExists(err);
-        }
-    }
-
-    private static boolean onPath(String tool) {
-        String path = System.getenv("PATH");
-        return path != null && Stream.of(path.split(":"))
-                .anyMatch(d -> !d.isEmpty() && Files.isExecutable(Path.of(d, tool)));
-    }
-
-    private static void deleteTree(Path dir) {
-        if (dir == null) {
-            return;
-        }
-        try (Stream<Path> walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException ignored) {
-                }
-            });
-        } catch (IOException | java.io.UncheckedIOException ignored) {
-        }
     }
 }

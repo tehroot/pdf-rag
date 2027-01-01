@@ -33,7 +33,7 @@ RUN mvn -B -pl server-http -am package -DskipTests
 FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app
 
-# DjVu conversion (docs/components/djvu-converter.md). tesseract-ocr brings eng and osd.
+# OCR of DjVu files and scanned PDFs (docs/components/ocr.md). tesseract-ocr brings eng and osd.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends djvulibre-bin tesseract-ocr tesseract-ocr-rus \
     && rm -rf /var/lib/apt/lists/*

@@ -158,8 +158,8 @@ core/src/main/java/org/hayden/
 `quarkus-rest-jackson`) for bulk/operational use: `POST /ingest/directory`,
 `POST /ingest/upload` (multipart push into the durable `/documents` store;
 see [docs/components/upload-ingest.md](docs/components/upload-ingest.md)),
-DjVu files are converted to PDF with OCR in the worker, see
-[docs/components/djvu-converter.md](docs/components/djvu-converter.md),
+DjVu files and scanned PDFs without text get OCR in the worker, see
+[docs/components/ocr.md](docs/components/ocr.md),
 `GET /ingest/status/{jobId}`, `GET /ingest/jobs` (list, `?status=` filter),
 `DELETE /ingest/document` (by `doc_id` or `source_path`; add
 `&delete_source=true` — `doc_id` only — to also remove the stored file), plus KB status on

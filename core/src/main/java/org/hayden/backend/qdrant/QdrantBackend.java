@@ -20,6 +20,7 @@ import org.hayden.ingest.JobSourceSnapshots;
 import org.hayden.ingest.SearchRequest;
 import org.hayden.ingest.SearchResponse;
 import org.hayden.ingest.NoTextLayerException;
+import org.hayden.ingest.ScannedPdfOcr;
 import org.hayden.ingest.SidecarUnavailableException;
 import org.hayden.jobs.IngestJob;
 import org.hayden.jobs.IngestQueue;
@@ -79,6 +80,9 @@ public class QdrantBackend implements Backend {
 
     @Inject
     DjvuConverter djvu;
+
+    @Inject
+    ScannedPdfOcr pdfOcr;
 
     /**
      * Serializes writers on one doc id. Deterministic ids mean an upload batch
@@ -162,9 +166,18 @@ public class QdrantBackend implements Backend {
             }
             djvu.requireAvailable();
             if (syncThresholdPages > 0) {
-                return queueDjvu(req, docId, visualRequested);
+                return queueForOcr(req, docId, visualRequested);
             }
             DjvuConverter.Converted pdf = djvu.convert(file, null);
+            return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), docId, visualRequested);
+        }
+
+        // A PDF with scanned pages takes the same way: the OCR adds the missing text.
+        if (pdfOcr != null && isPdf(file) && pdfOcr.needed(file)) {
+            if (syncThresholdPages > 0) {
+                return queueForOcr(req, docId, visualRequested);
+            }
+            DjvuConverter.Converted pdf = pdfOcr.addTextLayer(file, null);
             return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), docId, visualRequested);
         }
 
@@ -233,11 +246,16 @@ public class QdrantBackend implements Backend {
                     : snapshots.derivedFile(job.jobId(), "converted.pdf"));
             return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), job.docId(), visualRequested);
         }
+        if (pdfOcr != null && isPdf(file) && pdfOcr.needed(file)) {
+            DjvuConverter.Converted pdf = pdfOcr.addTextLayer(file, snapshots == null ? null
+                    : snapshots.derivedFile(job.jobId(), "converted.pdf"));
+            return doIngest(withMetadata(req, pdf.metadata()), pdf.file(), job.docId(), visualRequested);
+        }
         return doIngest(req, file, job.docId(), visualRequested);
     }
 
-    /** Queue a DjVu document as one job for conversion, text and pages. */
-    private IngestResult queueDjvu(IngestRequest req, String docId, boolean visualRequested) {
+    /** Queue a document that needs OCR as one job for the OCR, the text and the pages. */
+    private IngestResult queueForOcr(IngestRequest req, String docId, boolean visualRequested) {
         if (visualRequested) {
             // Same reason as for a queued PDF: this collection marks the KB as visual.
             pages.ensureCollectionFor(req.kbName());

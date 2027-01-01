@@ -7,6 +7,7 @@ import org.hayden.backend.qdrant.TextExtractor;
 import org.hayden.ingest.DjvuConverter;
 import org.hayden.ingest.FetchedFile;
 import org.hayden.ingest.IngestException;
+import org.hayden.ingest.OcrEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -163,7 +164,7 @@ class DjvuConverterTest {
 
     @Test
     void runAll_waitsForCancelledTasksToExitBeforeReturning() throws Exception {
-        DjvuConverter c = converter("eng");
+        OcrEngine c = engine("eng");
         java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.atomic.AtomicBoolean cleanedUp = new java.util.concurrent.atomic.AtomicBoolean(false);
         List<java.util.concurrent.Callable<String>> tasks = List.of(
@@ -184,7 +185,7 @@ class DjvuConverterTest {
                     return "ok";
                 }
         );
-        Method runAll = DjvuConverter.class.getDeclaredMethod("runAll", List.class);
+        Method runAll = OcrEngine.class.getDeclaredMethod("runAll", List.class);
         runAll.setAccessible(true);
         assertThatThrownBy(() -> runAll.invoke(c, tasks))
                 .hasCauseInstanceOf(IOException.class);
@@ -206,7 +207,7 @@ class DjvuConverterTest {
             d2.addPage(bad);
             d2.save(txtPdf.toFile());
         }
-        Method addText = DjvuConverter.class.getDeclaredMethod("addText", Path.class, Path.class);
+        Method addText = OcrEngine.class.getDeclaredMethod("addText", Path.class, Path.class);
         addText.setAccessible(true);
         assertThatThrownBy(() -> addText.invoke(null, imgPdf, txtPdf))
                 .hasCauseInstanceOf(IOException.class);
@@ -230,18 +231,24 @@ class DjvuConverterTest {
 
     private static DjvuConverter converter(String lang) throws Exception {
         DjvuConverter c = new DjvuConverter();
-        set(c, "ocrLang", lang);
-        set(c, "ocrThreads", 2);
+        set(c, "ocr", engine(lang));
         return c;
     }
 
+    static OcrEngine engine(String lang) throws Exception {
+        OcrEngine e = new OcrEngine();
+        set(e, "lang", lang);
+        set(e, "threads", 2);
+        return e;
+    }
+
     private static String langFor(String text) throws Exception {
-        Method m = DjvuConverter.class.getDeclaredMethod("langFor", String.class);
+        Method m = OcrEngine.class.getDeclaredMethod("langFor", String.class);
         m.setAccessible(true);
         return (String) m.invoke(null, text);
     }
 
-    private static String text(PDDocument doc, int page) throws IOException {
+    static String text(PDDocument doc, int page) throws IOException {
         PDFTextStripper s = new PDFTextStripper();
         s.setStartPage(page);
         s.setEndPage(page);
@@ -255,14 +262,14 @@ class DjvuConverterTest {
         }
     }
 
-    private static String output(String... cmd) throws Exception {
+    static String output(String... cmd) throws Exception {
         Process p = new ProcessBuilder(List.of(cmd)).redirectErrorStream(true).start();
         String s = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         p.waitFor(20, TimeUnit.SECONDS);
         return s;
     }
 
-    private static void set(Object target, String name, Object value) throws Exception {
+    static void set(Object target, String name, Object value) throws Exception {
         Field f = target.getClass().getDeclaredField(name);
         f.setAccessible(true);
         f.set(target, value);
